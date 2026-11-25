@@ -25,7 +25,11 @@ export function watchLocation() {
   }
   watching = true
   navigator.geolocation.watchPosition(
-    (p) => set({ fix: toFix(p), error: null }),
+    (p) => {
+      const f = toFix(p)
+      set({ fix: f, error: null })
+      addToTrail(f)
+    },
     (e) => set({ fix: geo.fix, error: e.code === e.PERMISSION_DENIED ? 'denied' : 'unavailable' }),
     { enableHighAccuracy: true, maximumAge: 15_000, timeout: 30_000 },
   )
@@ -84,3 +88,43 @@ export function stopSharingPosition() {
   if (sharing) clearInterval(sharing)
   sharing = null
 }
+
+/* ---------------- my path today ----------------
+   Every good GPS reading at least 15 m from the last one, kept on the phone for today only. */
+const TRAIL_KEY = 'swas.trail'
+type Trail = { date: string; pts: [number, number][] }
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
+let trail: Trail = (() => {
+  try {
+    const t = JSON.parse(localStorage.getItem(TRAIL_KEY) ?? 'null') as Trail | null
+    return t?.date === today() ? t : { date: today(), pts: [] }
+  } catch {
+    return { date: today(), pts: [] }
+  }
+})()
+const trailListeners = new Set<() => void>()
+function addToTrail(f: Fix) {
+  if (f.accuracy > 50) return
+  if (trail.date !== today()) trail = { date: today(), pts: [] }
+  const last = trail.pts[trail.pts.length - 1]
+  if (last) {
+    const dy = (f.lat - last[0]) * 111_000
+    const dx = (f.lng - last[1]) * 111_000 * Math.cos((f.lat * Math.PI) / 180)
+    if (Math.hypot(dx, dy) < 15) return
+  }
+  trail = { date: trail.date, pts: [...trail.pts, [f.lat, f.lng] as [number, number]].slice(-1500) }
+  try {
+    localStorage.setItem(TRAIL_KEY, JSON.stringify(trail))
+  } catch {
+    /* storage full or blocked: the path still shows until the app closes */
+  }
+  trailListeners.forEach((l) => l())
+}
+export const useTrail = () =>
+  useSyncExternalStore(
+    (l) => {
+      trailListeners.add(l)
+      return () => trailListeners.delete(l)
+    },
+    () => trail.pts,
+  )

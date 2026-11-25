@@ -1,8 +1,8 @@
-/* Home: today's round. Sync status, the map (when there's network), the next stop, the rest in visiting order, and what's done. */
+/* Home: today's round. Sync status, the map (when there's network: stops, my path today, my area, bins reported full), the next stop, the rest in visiting order, and what's done. */
 import { useMemo, useState } from 'react'
-import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX } from 'lucide-react'
-import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, type Stop } from '../store'
-import { useLocation } from '../geo'
+import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert } from 'lucide-react'
+import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, type Stop } from '../store'
+import { useLocation, useTrail } from '../geo'
 import { useOnline } from '../online'
 import { RoundMap } from '../RoundMap'
 import { Button, Chip, Logo, cx } from '../ui'
@@ -24,6 +24,10 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
   const away = (s: Stop) => (fix ? distanceM([fix.lat, fix.lng], [s.household.lat, s.household.lng]) : null)
   const total = stops.length
   const doneN = done.length
+  const trail = useTrail()
+  const alerts = useMemo(() => fullBinsNearMe(st), [st.day]) // eslint-disable-line react-hooks/exhaustive-deps
+  const areas = useMemo(() => myAreas(st), [st.day]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mapExtras = { trail, alerts, areas }
 
   if (!st.day) {
     return (
@@ -65,20 +69,47 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
         </div>
       </section>
 
-      {/* Map: online only */}
-      {total > 0 &&
-        (online ? (
-          <section className="relative isolate overflow-hidden rounded-card bg-surface shadow-card">
-            <RoundMap ordered={ordered} done={done} me={fix} className="h-[190px] w-full" onPick={onDetails} />
+      {/* Map: online only. Always there, even on a day with no stops */}
+      {online ? (
+        <section className="isolate overflow-hidden rounded-card bg-surface shadow-card">
+          <div className="relative">
+            <RoundMap ordered={ordered} done={done} me={fix} className="h-[220px] w-full" onPick={onDetails} {...mapExtras} />
             <button type="button" onClick={() => setFull(true)} className="absolute top-3 right-3 z-[500] inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3 text-[13px] font-semibold shadow-pop">
               <Maximize2 className="size-4" /> Full screen
             </button>
-          </section>
-        ) : (
-          <section className="flex items-center gap-3 rounded-card bg-sunken px-4 py-3 text-[13px] text-ink-2">
-            <CloudOff className="size-5 shrink-0" /> The map needs network. Your stops below work offline.
-          </section>
-        ))}
+          </div>
+          <MapKey trail={trail.length > 1} alerts={alerts.length} areas={areas.length > 0} />
+        </section>
+      ) : (
+        <section className="flex items-center gap-3 rounded-card bg-sunken px-4 py-3 text-[13px] text-ink-2">
+          <CloudOff className="size-5 shrink-0" /> The map needs network. Your stops below work offline.
+        </section>
+      )}
+
+      {/* Bins reported full in my area, newest first. Refreshes every minute with network. */}
+      {alerts.length > 0 && (
+        <section className="overflow-hidden rounded-card bg-surface shadow-card">
+          <div className="flex items-center gap-2 bg-bad-50 px-4 py-2.5 text-[14px] font-semibold text-bad">
+            <TriangleAlert className="size-4" /> {alerts.length} bin{alerts.length === 1 ? '' : 's'} reported full in your area
+          </div>
+          <ul>
+            {alerts.slice(0, 5).map((a) => (
+              <li key={a.id} className="flex items-center gap-3 border-b border-line/70 px-4 py-3 last:border-0">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-bad text-[15px] font-extrabold text-white">!</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{a.address}</span>
+                  <span className="block truncate text-[12px] text-ink-2">
+                    {a.kind === 'Overflow' ? 'Overflowing' : 'Full'} · reported {ago(a.at).toLowerCase()}
+                    {fix && ` · ${fmtDistance(distanceM([fix.lat, fix.lng], [a.lat, a.lng]))} away`}
+                    {a.mine && ' · on your round'}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {alerts.length > 5 && <p className="px-4 pb-3 text-[12px] text-ink-2">And {alerts.length - 5} more on the map.</p>}
+        </section>
+      )}
 
       {/* Up next */}
       {next && (
@@ -191,7 +222,7 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
 
       {full && (
         <div className="fixed inset-0 z-40 bg-surface">
-          <RoundMap ordered={ordered} done={done} me={fix} className="absolute inset-0" onPick={(s) => (setFull(false), onDetails(s))} />
+          <RoundMap ordered={ordered} done={done} me={fix} className="absolute inset-0" onPick={(s) => (setFull(false), onDetails(s))} {...mapExtras} />
           <button type="button" onClick={() => setFull(false)} aria-label="Close map" className="absolute top-[max(14px,env(safe-area-inset-top))] right-4 z-[500] grid size-11 place-items-center rounded-full bg-white shadow-pop">
             <X className="size-5" />
           </button>
@@ -239,5 +270,24 @@ export function SyncStrip() {
         <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> {st.syncing ? 'Syncing' : 'Sync now'}
       </button>
     </section>
+  )
+}
+
+/* What's on the map */
+function MapKey({ trail, alerts, areas }: { trail: boolean; alerts: number; areas: boolean }) {
+  const item = (swatch: React.ReactNode, label: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      {swatch}
+      {label}
+    </span>
+  )
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-4 py-2.5 text-[12px] text-ink-2">
+      {item(<span className="size-3 rounded-full bg-[#2457c5] ring-2 ring-[#2457c5]/20" />, 'You')}
+      {item(<span className="h-1 w-4 rounded-full bg-[#2457c5]/60" />, trail ? 'Your path today' : 'Your path shows as you move')}
+      {item(<span className="grid size-3.5 place-items-center rounded-full border-2 border-brand text-[8px] font-bold text-brand">1</span>, 'Stops')}
+      {alerts > 0 && item(<span className="grid size-3.5 place-items-center rounded-full bg-bad text-[9px] font-extrabold text-white">!</span>, 'Bin full')}
+      {areas && item(<span className="h-2.5 w-4 rounded-sm border border-dashed border-brand bg-brand/5" />, 'Your area')}
+    </div>
   )
 }

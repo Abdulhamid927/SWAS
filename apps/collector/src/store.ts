@@ -46,11 +46,24 @@ interface Day {
   me: { id: string; code: string; name: string }
   today: string
   serverTime: string
-  areas: { id: string; name: string }[]
+  areas: { id: string; name: string; polygon: [number, number][] }[]
   households: Household[]
   bins: Bin[]
   todayScans: ServerScan[]
+  /** Problems reported by any collector that aren't resolved yet (bin full, dumping, ...) */
+  openReports?: OpenReport[]
   rules: { verifyRadiusM: number; duplicateRadiusM: number }
+}
+
+export interface OpenReport {
+  id: string
+  kind: string
+  bin_id: string | null
+  property_id: string | null
+  lat: number | null
+  lng: number | null
+  note: string | null
+  reported_at: string
 }
 
 export type SendState = 'waiting' | 'sent' | 'rejected'
@@ -199,7 +212,7 @@ function plainReason(r: string) {
   return r.replace(/^\w+: /, '')
 }
 
-/** Keep things moving by themselves: on start, when network comes back, and every minute */
+/** Keep things moving by themselves: on start, when network comes back, and every minute (so new reports show up live) */
 let started = false
 export function startAutoSync() {
   if (started) return
@@ -208,8 +221,8 @@ export function startAutoSync() {
   addEventListener('online', () => void syncNow())
   setInterval(() => {
     if (!navigator.onLine) return
-    const stale = !state.lastCheck || Date.now() - Date.parse(state.lastCheck) > 5 * 60_000
-    if (waitingCount(state) || stale) void syncNow()
+    const stale = !state.lastCheck || Date.now() - Date.parse(state.lastCheck) > 55_000
+    if (waitingCount(state) || (stale && document.visibilityState === 'visible')) void syncNow()
   }, 60_000)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void syncNow()
@@ -312,3 +325,58 @@ export function ago(iso: string | null) {
   return `${Math.floor(s / 86400)} days ago`
 }
 export const newId = () => crypto.randomUUID()
+
+/* ---------------- full bins in my area ---------------- */
+export const FULL_KINDS = ['Full bin', 'Overflow']
+export interface FullBinAlert {
+  id: string
+  lat: number
+  lng: number
+  address: string
+  kind: string
+  at: string
+  mine: boolean
+}
+function inside([lat, lng]: [number, number], poly: [number, number][]) {
+  let hit = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ai, bi] = poly[i]
+    const [aj, bj] = poly[j]
+    if (bi > lng !== bj > lng && lat < ((aj - ai) * (lng - bi)) / (bj - bi) + ai) hit = !hit
+  }
+  return hit
+}
+/**
+ * Open "bin full" reports in my patch: on a household of my round, inside a pilot area where I have households,
+ * or (when there are no areas) within 1 km of one of my households.
+ */
+export function fullBinsNearMe(s: State): FullBinAlert[] {
+  const d = s.day
+  if (!d?.openReports) return []
+  const myHouses = d.households.filter((h) => h.collector_id === d.me.id)
+  const myIds = new Set(myHouses.map((h) => h.id))
+  const myAreas = d.areas.filter((a) => myHouses.some((h) => h.area_id === a.id) && a.polygon?.length > 2)
+  const houseById = new Map(d.households.map((h) => [h.id, h]))
+  const binById = new Map(d.bins.map((b) => [b.id, b]))
+  const out: FullBinAlert[] = []
+  for (const r of d.openReports) {
+    if (!FULL_KINDS.includes(r.kind)) continue
+    const bin = r.bin_id ? binById.get(r.bin_id) : undefined
+    const house = houseById.get(r.property_id ?? bin?.property_id ?? '')
+    const lat = r.lat ?? bin?.lat ?? house?.lat
+    const lng = r.lng ?? bin?.lng ?? house?.lng
+    if (lat == null || lng == null) continue
+    const mine = !!house && myIds.has(house.id)
+    const near = mine || (myAreas.length ? myAreas.some((a) => inside([lat, lng], a.polygon)) : myHouses.some((h) => distanceM([lat, lng], [h.lat, h.lng]) < 1000))
+    if (near) out.push({ id: r.id, lat, lng, address: house?.address ?? 'Reported location', kind: r.kind, at: r.reported_at, mine })
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** The pilot areas I work in, for outlining on the map */
+export function myAreas(s: State) {
+  const d = s.day
+  if (!d) return []
+  const ids = new Set(d.households.filter((h) => h.collector_id === d.me.id).map((h) => h.area_id))
+  return d.areas.filter((a) => ids.has(a.id) && a.polygon?.length > 2)
+}
