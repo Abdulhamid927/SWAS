@@ -1,0 +1,1 @@
+Read `.github/copilot-instructions.md` before doing anything. It holds the SWAS project context, current status, next steps and the owner's rules (no real data on this PC, never show or commit secrets, no commits/pushes unless asked, confirm plans before big builds).

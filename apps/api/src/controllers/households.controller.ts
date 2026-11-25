@@ -1,0 +1,144 @@
+/* Admin: households (properties) registered in the field, their residents,
+   consent records, collection days, and data-protection requests. */
+import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
+import type { Request, Response } from 'express'
+import { z } from 'zod'
+import { AdminGuard, adminOf } from '../auth'
+import { Db } from '../db'
+import { addEvent } from '../events'
+import { parse } from '../lib'
+
+const Id = z.string().uuid()
+const Days = z.object({ days: z.array(z.number().int().min(0).max(6)).max(7) })
+const Round = z.object({ collectorId: z.string().uuid().nullable().optional(), accessNote: z.string().trim().max(200).nullable().optional() })
+const Erase = z.object({ reason: z.string().trim().min(3).max(300) })
+
+@Controller('api')
+@UseGuards(AdminGuard)
+export class HouseholdsController {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  @Get('households')
+  async list(@Query('q') q?: string, @Query('area') area?: string) {
+    const params: unknown[] = []
+    let where = 'p.removed_at is null'
+    if (q?.trim()) {
+      params.push(`%${q.trim().toLowerCase()}%`)
+      where += ` and (lower(p.address) like $${params.length} or exists (select 1 from residents r where r.property_id = p.id and (lower(r.full_name) like $${params.length} or r.phone like $${params.length})))`
+    }
+    if (area) {
+      params.push(area)
+      where += ` and p.area_id = $${params.length}`
+    }
+    const { rows } = await this.db.query(
+      `select p.id, p.address, p.district, p.lat, p.lng, p.area_id, a.name as area_name, p.collection_days, p.registered_at,
+              p.possible_duplicate_of, c.name as registered_by_name, p.collector_id, rc.name as collector_name, p.access_note,
+              (select json_agg(json_build_object('id', r.id, 'full_name', r.full_name, 'phone', r.phone, 'erased', r.erased_at is not null)) from residents r where r.property_id = p.id) as residents,
+              (select count(*)::int from bins b where b.property_id = p.id and b.retired_at is null) as bins,
+              (select max(s.scanned_at) from scans s join bins b on b.id = s.bin_id where b.property_id = p.id and s.result <> 'not_collected') as last_collected
+         from properties p
+         left join areas a on a.id = p.area_id
+         left join collectors c on c.id = p.registered_by
+         left join collectors rc on rc.id = p.collector_id
+        where ${where}
+        order by p.registered_at desc`,
+      params,
+    )
+    return { households: rows }
+  }
+
+  @Get('households/:id')
+  async detail(@Param('id') id: string) {
+    parse(Id, id)
+    const p = await this.db.one(
+      `select p.*, a.name as area_name, c.name as registered_by_name, c.code as registered_by_code, rc.name as collector_name, rc.code as collector_code
+         from properties p left join areas a on a.id = p.area_id left join collectors c on c.id = p.registered_by
+         left join collectors rc on rc.id = p.collector_id where p.id = $1`,
+      [id],
+    )
+    if (!p) throw new NotFoundException()
+    const residents = (
+      await this.db.query(
+        `select r.id, r.full_name, r.phone, r.consent, r.consent_at, r.erased_at, r.erase_reason, c.name as consent_by_name, c.code as consent_by_code
+           from residents r left join collectors c on c.id = r.consent_by where r.property_id = $1 order by r.consent_at`,
+        [id],
+      )
+    ).rows
+    const bins = (await this.db.query('select id, code, waste_type, size, qr_code, lat, lng, created_at, retired_at, retired_reason from bins where property_id = $1 order by created_at', [id])).rows
+    const photos = (await this.db.query(`select id, owner_type, owner_id, taken_at from photos where (owner_type = 'property' and owner_id = $1) or (owner_type = 'bin' and owner_id = any(select id from bins where property_id = $1)) order by taken_at`, [id])).rows
+    const scans = (
+      await this.db.query(
+        `select s.id, s.scanned_at, s.result, s.distance_m, s.reason, b.code as bin_code, c.name as collector_name
+           from scans s join bins b on b.id = s.bin_id join collectors c on c.id = s.collector_id
+          where b.property_id = $1 order by s.scanned_at desc limit 50`,
+        [id],
+      )
+    ).rows
+    return { household: p, residents, bins, photos, scans }
+  }
+
+  /** Custom collection days for one household (0 = Sunday … 6 = Saturday) */
+  @Put('households/:id/days')
+  async setDays(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(Days, body)
+    const days = [...new Set(b.days)].sort()
+    const p = await this.db.one('update properties set collection_days = $2 where id = $1 returning id, collection_days', [id, days])
+    if (!p) throw new NotFoundException()
+    return { household: p }
+  }
+
+  /** Which collector's round the household is on, and the note on how to reach the bin */
+  @Put('households/:id/round')
+  async setRound(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(Round, body)
+    if (b.collectorId && !(await this.db.one('select 1 from collectors where id = $1', [b.collectorId]))) throw new NotFoundException('Collector not found.')
+    const sets: string[] = []
+    const params: unknown[] = [id]
+    if (b.collectorId !== undefined) {
+      params.push(b.collectorId)
+      sets.push(`collector_id = $${params.length}`)
+    }
+    if (b.accessNote !== undefined) {
+      params.push(b.accessNote || null)
+      sets.push(`access_note = $${params.length}`)
+    }
+    if (!sets.length) return { ok: true }
+    const p = await this.db.one(`update properties set ${sets.join(', ')} where id = $1 returning id, collector_id, access_note`, params)
+    if (!p) throw new NotFoundException()
+    return { household: p }
+  }
+
+  /** Everything stored about the people in one household, as a file (data-protection request) */
+  @Get('households/:id/export')
+  async export(@Param('id') id: string, @Res() res: Response) {
+    const d = await this.detail(id)
+    const out = {
+      exported_at: new Date().toISOString(),
+      note: 'All personal data SWAS holds for this household (Urbanice waste collection pilot for AEPB).',
+      household: { address: d.household.address, district: d.household.district, location: [d.household.lat, d.household.lng], collection_days: d.household.collection_days, registered_at: d.household.registered_at },
+      residents: d.residents.map((r: any) => ({ full_name: r.full_name, phone: r.phone, consent: r.consent, consent_at: r.consent_at, consent_recorded_by: r.consent_by_name, erased_at: r.erased_at })),
+      bins: d.bins.map((b: any) => ({ code: b.code, waste_type: b.waste_type, size: b.size })),
+      collections: d.scans.map((s: any) => ({ at: s.scanned_at, result: s.result })),
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="swas-household-${id.slice(0, 8)}.json"`)
+    res.json(out)
+  }
+
+  /** Erase a resident's name and phone (they asked to be removed). The household and bin history stay, without the person. */
+  @Post('residents/:id/erase')
+  @HttpCode(200)
+  async erase(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(Erase, body)
+    const r = await this.db.one(
+      `update residents set full_name = null, phone = null, erased_at = now(), erased_by = $2, erase_reason = $3
+        where id = $1 and erased_at is null returning property_id`,
+      [id, adminOf(req).id, b.reason],
+    )
+    if (!r) throw new NotFoundException('Resident not found, or already erased.')
+    await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/pilot/households/${r.property_id}` })
+    return { ok: true }
+  }
+}

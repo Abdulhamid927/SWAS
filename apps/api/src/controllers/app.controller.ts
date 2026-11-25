@@ -1,0 +1,139 @@
+/* ------------------------------------------------------------------
+   The collector app's API (used by the phone app, not the dashboard).
+   Sign in → download what's needed for the day → work offline →
+   send everything back with /app/sync → upload photos last.
+------------------------------------------------------------------- */
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { FileInterceptor } from '@nestjs/platform-express'
+import type { Request } from 'express'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { z } from 'zod'
+import { AuthService, CollectorGuard, collectorOf, tokenFrom } from '../auth'
+import { Config } from '../config'
+import { Db } from '../db'
+import { localDate, parse, startOfLocal } from '../lib'
+import { SyncBody, runSync } from '../sync'
+
+const Email = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200) })
+const SignUp = Email.extend({ name: z.string().trim().min(2, 'Enter your full name').max(100), phone: z.string().trim().min(7, 'Enter your phone number').max(20) })
+const Position = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000).nullable().optional(), at: z.string().optional() })
+const Verify = Email.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') })
+const PhotoMeta = z.object({ id: z.string().uuid(), ownerType: z.enum(['property', 'bin', 'report', 'report_after']), ownerId: z.string().uuid(), takenAt: z.string().optional() })
+const OWNER_TABLE = { property: 'properties', bin: 'bins', report: 'reports', report_after: 'reports' } as const
+const MIME_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+@Controller('app')
+export class AppController {
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(Config) private readonly cfg: Config,
+  ) {}
+
+  /** New collector creates an account: emails a code to confirm the email, then an admin approves them */
+  @Post('auth/sign-up')
+  @HttpCode(200)
+  async signUp(@Body() body: unknown) {
+    return this.auth.signUp(parse(SignUp, body))
+  }
+
+  /** Step 1: email a 6-digit code (to collectors an admin added or approved) */
+  @Post('auth/request-code')
+  @HttpCode(200)
+  async requestCode(@Body() body: unknown) {
+    return this.auth.requestCode(parse(Email, body).email)
+  }
+
+  /** Step 2: check the code and sign in */
+  @Post('auth/verify')
+  @HttpCode(200)
+  async verify(@Body() body: unknown) {
+    const b = parse(Verify, body)
+    return this.auth.verifyCode(b.email, b.code)
+  }
+
+  @Get('me')
+  @UseGuards(CollectorGuard)
+  me(@Req() req: Request) {
+    return { collector: collectorOf(req) }
+  }
+
+  @Post('auth/logout')
+  @HttpCode(200)
+  async logout(@Req() req: Request) {
+    const t = tokenFrom(req)
+    if (t) await this.auth.endSession(t)
+    return { ok: true }
+  }
+
+  /** Everything the phone needs to work offline today. No resident names or phone numbers: the field work doesn't need them. */
+  @Get('bootstrap')
+  @UseGuards(CollectorGuard)
+  async bootstrap(@Req() req: Request) {
+    const me = collectorOf(req)
+    await this.db.query('update collectors set last_seen_at = now() where id = $1', [me.id])
+    const areas = (await this.db.query('select id, name, polygon from areas order by name')).rows
+    const households = (await this.db.query('select id, address, district, lat, lng, area_id, collection_days, collector_id, access_note from properties where removed_at is null')).rows
+    const bins = (
+      await this.db.query(
+        `select b.id, b.code, b.property_id, b.waste_type, b.size, b.qr_code, b.lat, b.lng,
+                (select max(s.scanned_at) from scans s where s.bin_id = b.id and s.result <> 'not_collected') as last_collected
+           from bins b where b.retired_at is null`,
+      )
+    ).rows
+    const openReports = (await this.db.query(`select id, kind, bin_id, property_id, lat, lng, note, reported_at from reports where status = 'open'`)).rows
+    // Today's pickups by anyone, so a stop another collector covered shows as done
+    const todayScans = (
+      await this.db.query(
+        `select s.id, s.bin_id, s.result, s.reason, s.scanned_at, s.distance_m, s.collector_id = $2 as mine
+           from scans s where s.scanned_at >= $1 order by s.scanned_at`,
+        [startOfLocal(localDate(Date.now())), me.id],
+      )
+    ).rows
+    return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, todayScans, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
+  }
+
+  @Post('sync')
+  @HttpCode(200)
+  @UseGuards(CollectorGuard)
+  async sync(@Req() req: Request, @Body() body: unknown) {
+    return runSync(this.db, this.cfg, collectorOf(req), parse(SyncBody, body))
+  }
+
+  /** One photo at a time, after the records it belongs to have synced. Safe to retry. */
+  @Post('photos')
+  @HttpCode(200)
+  @UseGuards(CollectorGuard)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2_500_000 } }))
+  async photo(@Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
+    const m = parse(PhotoMeta, body)
+    if (await this.db.one('select 1 from photos where id = $1', [m.id])) return { ok: true, already: true }
+    if (!file) throw new BadRequestException('file: missing')
+    const ext = MIME_EXT[file.mimetype]
+    if (!ext) throw new BadRequestException('file: must be a JPEG, PNG or WebP photo')
+    if (!(await this.db.one(`select 1 from ${OWNER_TABLE[m.ownerType]} where id = $1`, [m.ownerId]))) throw new ConflictException('owner_not_synced: send the record first, then the photo')
+    await mkdir(this.cfg.storageDir, { recursive: true })
+    const name = `${m.id}.${ext}`
+    await writeFile(join(this.cfg.storageDir, name), file.buffer)
+    const taken = m.takenAt && !Number.isNaN(Date.parse(m.takenAt)) ? new Date(Math.min(Date.parse(m.takenAt), Date.now())) : null
+    await this.db.query('insert into photos (id, owner_type, owner_id, path, mime, bytes, taken_at) values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing', [m.id, m.ownerType, m.ownerId, name, file.mimetype, file.size, taken])
+    return { ok: true }
+  }
+
+  /** Where the phone is, sent every half minute or so while the app is open, so admins can follow rounds on the dashboard map */
+  @Post('position')
+  @HttpCode(200)
+  @UseGuards(CollectorGuard)
+  async position(@Req() req: Request, @Body() body: unknown) {
+    const me = collectorOf(req)
+    const p = parse(Position, body)
+    const at = p.at && !Number.isNaN(Date.parse(p.at)) ? new Date(Math.min(Date.parse(p.at), Date.now())) : new Date()
+    // Ignore points closer than 10 seconds apart: one is plenty
+    const last = await this.db.one<{ at: string }>('select at from positions where collector_id = $1 order by at desc limit 1', [me.id])
+    if (last && Math.abs(at.getTime() - new Date(last.at).getTime()) < 10_000) return { ok: true, skipped: true }
+    await this.db.query('insert into positions (collector_id, at, lat, lng, accuracy) values ($1, $2, $3, $4, $5)', [me.id, at, p.lat, p.lng, p.accuracy ?? null])
+    await this.db.query('update collectors set last_seen_at = now() where id = $1', [me.id])
+    return { ok: true }
+  }
+}

@@ -1,0 +1,204 @@
+/* ------------------------------------------------------------------
+   Database tables, as ordered migrations. Never edit a migration that
+   has already shipped; add a new one to the end of the list instead.
+   Statements are separated by "--;".
+------------------------------------------------------------------- */
+export const SCHEMA: string[] = [
+  /* 1: pilot tables */ `
+create table admins (
+  id uuid primary key default gen_random_uuid(),
+  username text not null unique,
+  name text not null,
+  email text,
+  password_hash text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  last_active_at timestamptz
+);--;
+
+create sequence collector_code_seq;--;
+create table collectors (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique default ('COL-' || lpad(nextval('collector_code_seq')::text, 3, '0')),
+  name text not null,
+  phone text not null,
+  email text not null unique,
+  password_hash text not null,
+  must_change_password boolean not null default true,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz,
+  last_sync_at timestamptz,
+  pending_count int not null default 0,
+  app_version text
+);--;
+
+create table sessions (
+  token_hash text primary key,
+  kind text not null check (kind in ('admin', 'collector')),
+  user_id uuid not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);--;
+
+create table areas (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  polygon jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);--;
+
+create table properties (
+  id uuid primary key,
+  address text not null,
+  district text,
+  lat double precision not null,
+  lng double precision not null,
+  gps_accuracy real,
+  area_id uuid references areas(id) on delete set null,
+  collection_days smallint[] not null default '{}',
+  registered_by uuid references collectors(id),
+  registered_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  possible_duplicate_of uuid references properties(id),
+  removed_at timestamptz
+);--;
+
+create table residents (
+  id uuid primary key,
+  property_id uuid not null references properties(id),
+  full_name text,
+  phone text,
+  consent boolean not null,
+  consent_at timestamptz not null,
+  consent_by uuid references collectors(id),
+  received_at timestamptz not null default now(),
+  erased_at timestamptz,
+  erased_by uuid references admins(id),
+  erase_reason text
+);--;
+
+create sequence qr_seq;--;
+create table qr_codes (
+  code text primary key,
+  state text not null default 'unused' check (state in ('unused', 'linked', 'retired')),
+  created_at timestamptz not null default now(),
+  printed_count int not null default 0
+);--;
+
+create sequence bin_seq;--;
+create table bins (
+  id uuid primary key,
+  code text not null unique default ('BN-' || lpad(nextval('bin_seq')::text, 5, '0')),
+  property_id uuid not null references properties(id),
+  waste_type text not null check (waste_type in ('General', 'Recyclable', 'Organic')),
+  size text not null,
+  qr_code text unique references qr_codes(code),
+  lat double precision not null,
+  lng double precision not null,
+  created_by uuid references collectors(id),
+  created_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  retired_at timestamptz,
+  retired_reason text
+);--;
+
+create table scans (
+  id uuid primary key,
+  bin_id uuid not null references bins(id),
+  collector_id uuid not null references collectors(id),
+  scanned_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  lat double precision,
+  lng double precision,
+  accuracy real,
+  distance_m real,
+  result text not null check (result in ('collected', 'unverified', 'not_collected')),
+  reason text
+);--;
+create index scans_time on scans (scanned_at);--;
+create index scans_bin on scans (bin_id);--;
+
+create table reports (
+  id uuid primary key,
+  kind text not null check (kind in ('Overflow', 'Illegal dumping', 'Damaged bin', 'Missed pickup', 'Full bin')),
+  bin_id uuid references bins(id),
+  property_id uuid references properties(id),
+  lat double precision,
+  lng double precision,
+  note text,
+  collector_id uuid not null references collectors(id),
+  reported_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  status text not null default 'open' check (status in ('open', 'resolved')),
+  resolved_at timestamptz,
+  resolution text
+);--;
+create index reports_time on reports (reported_at);--;
+
+create table photos (
+  id uuid primary key,
+  owner_type text not null check (owner_type in ('property', 'bin', 'report', 'report_after')),
+  owner_id uuid not null,
+  path text not null,
+  mime text not null,
+  bytes int not null,
+  taken_at timestamptz,
+  received_at timestamptz not null default now()
+);--;
+create index photos_owner on photos (owner_type, owner_id);--;
+
+create table events (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  kind text not null,
+  title text not null,
+  detail text,
+  link text,
+  read_at timestamptz
+);--;
+create index events_time on events (at desc);
+`,
+  // 2: collectors sign in with a code sent to their email (no passwords)
+  `
+alter table collectors alter column password_hash drop not null;--;
+alter table collectors add column first_signed_in_at timestamptz;--;
+update collectors set first_signed_in_at = coalesce(last_seen_at, created_at) where not must_change_password;--;
+create table login_codes (
+  id bigint generated always as identity primary key,
+  collector_id uuid not null references collectors(id) on delete cascade,
+  code_hash text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  attempts int not null default 0,
+  used_at timestamptz
+);--;
+create index login_codes_collector on login_codes (collector_id, created_at desc);
+`,
+  // 3: each household is on one collector's round, with an optional note on how to get to the bin
+  `
+alter table properties add column collector_id uuid references collectors(id);--;
+alter table properties add column access_note text;--;
+update properties set collector_id = registered_by where collector_id is null;--;
+create index properties_collector on properties (collector_id);
+`,
+  // 4: collectors can sign up themselves (an admin approves them first), and phones share their position during rounds
+  `
+alter table collectors add column status text not null default 'approved' check (status in ('pending', 'approved', 'declined'));--;
+alter table collectors add column email_verified_at timestamptz;--;
+alter table collectors add column self_signup boolean not null default false;--;
+alter table collectors add column decided_at timestamptz;--;
+alter table collectors add column decided_by uuid references admins(id);--;
+update collectors set email_verified_at = first_signed_in_at where first_signed_in_at is not null;--;
+create table positions (
+  id bigint generated always as identity primary key,
+  collector_id uuid not null references collectors(id) on delete cascade,
+  at timestamptz not null,
+  lat double precision not null,
+  lng double precision not null,
+  accuracy real
+);--;
+create index positions_collector_time on positions (collector_id, at desc);
+`,
+]

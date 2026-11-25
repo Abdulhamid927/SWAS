@@ -1,0 +1,293 @@
+@import "tailwindcss";
+@import "@fontsource-variable/urbanist";
+@import "leaflet/dist/leaflet.css";
+
+/* ------------------------------------------------------------------
+   SWAS design tokens
+   Brand: Forest green #063B19 (leads) · Burnt orange #D34E15 (accent)
+   Status colours are deliberately distinct from the brand orange and
+   always paired with a text label.
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Urbanist Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand */
+  --color-brand: #063b19;
+  --color-brand-800: #0b4a22;
+  --color-brand-700: #13602f;
+  --color-brand-100: #dde9e0;
+  --color-brand-50: #eef4ef;
+  --color-accent: #d34e15;
+  --color-accent-dark: #b8410f;
+  --color-accent-50: #fcefe8;
+
+  /* Surfaces & ink */
+  --color-canvas: #f1f2ee;
+  --color-surface: #ffffff;
+  --color-sunken: #f5f6f3;
+  --color-line: #e7e9e4;
+  --color-ink: #121714;
+  --color-ink-2: #545c57; /* secondary text, ~6.9:1 on white */
+  --color-ink-3: #7c847f; /* tertiary, non-essential only */
+
+  /* Status (reserved; never used as series colours) */
+  --color-good: #1d8a4a;
+  --color-good-50: #e6f4ec;
+  --color-warn: #a16207;
+  --color-warn-50: #fdf3dc;
+  --color-bad: #b42335;
+  --color-bad-50: #fbe9ec;
+  --color-info: #2457c5;
+  --color-info-50: #e8eefb;
+  --color-idle: #6b7280;
+  --color-idle-50: #eef0f2;
+
+  --radius-card: 1.375rem;
+  /* Hairline edge + soft lift: crisp on light canvas without heavy shadows */
+  --shadow-card: 0 0 0 1px rgb(18 23 20 / 0), 0 1px 2px rgb(18 23 20 / 0.03), 0 10px 28px -18px rgb(18 23 20 / 0.12);
+  --shadow-pop: 0 0 0 1px rgb(18 23 20 / 0), 0 2px 4px rgb(18 23 20 / 0.04), 0 18px 40px -20px rgb(18 23 20 / 0.22);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-canvas font-sans text-ink antialiased;
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  /* A faint brand glow in the corners keeps the canvas from feeling flat */
+  background-image:
+    radial-gradient(900px 520px at -5% -10%, rgb(6 59 25 / 0.055), transparent 60%),
+    radial-gradient(700px 420px at 105% 0%, rgb(211 78 21 / 0.035), transparent 60%);
+  background-attachment: fixed;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--color-brand-100); color: var(--color-brand); }
+
+/* One consistent keyboard focus ring everywhere */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Headings: tighter, more confident */
+h1, h2, h3 { letter-spacing: -0.02em; }
+
+/* Table headers: small caps-style labels */
+thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+tbody tr { transition: background-color 0.15s; }
+
+/* Each page fades in gently. Fill mode is "backwards" on purpose: once the
+   animation ends it no longer applies, so it can't trap full-screen
+   (position: fixed) overlays inside the page. */
+@keyframes swas-page {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+main > * { animation: swas-page 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* Glossy finish for solid brand / accent surfaces */
+.swas-gloss {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 6px 14px -8px rgb(6 59 25 / 0.55);
+}
+.swas-gloss-accent {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 8px 18px -10px rgb(211 78 21 / 0.7);
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cfd3cd transparent;
+}
+
+/* Leaflet: blend the map into the card */
+.leaflet-container {
+  font-family: inherit;
+  background: #eef0ec;
+}
+/* Full-colour basemap (parks, water, roads), softened slightly so bin markers and routes still stand out */
+.leaflet-tile-pane {
+  filter: saturate(0.85) contrast(0.96) brightness(1.02);
+}
+.leaflet-control-attribution {
+  font-size: 10px;
+  background: rgb(255 255 255 / 0.7) !important;
+  border-radius: 8px 0 0 0;
+}
+.leaflet-control-zoom {
+  border: none !important;
+  box-shadow: var(--shadow-card) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+.leaflet-control-zoom a {
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  color: var(--color-ink) !important;
+  border: none !important;
+}
+.leaflet-tooltip.swas-tip {
+  border: none;
+  border-radius: 12px;
+  padding: 8px 10px;
+  box-shadow: 0 10px 30px -10px rgb(18 23 20 / 0.35);
+  font-family: inherit;
+  color: var(--color-ink);
+}
+.leaflet-tooltip.swas-tip::before {
+  display: none;
+}
+
+/* Live dot */
+@keyframes swas-ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: currentColor;
+  animation: swas-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes swas-enter {
+  from { opacity: 0; transform: translateY(-6px); background: var(--color-brand-50); }
+  to { opacity: 1; transform: none; }
+}
+.feed-enter {
+  animation: swas-enter 0.6s ease-out;
+}
+
+@keyframes swas-drawer {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes swas-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes swas-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after, .feed-enter, main > * { animation: none !important; }
+  [class*="animate-"] { animation: none !important; }
+}
+
+/* Crosshair while drawing a route area */
+.swas-drawing .leaflet-container { cursor: crosshair; }
+
+/* ---------------- QR labels (same layout on screen and on paper) ---------------- */
+.swas-label {
+  box-sizing: border-box;
+  width: 63mm;
+  height: 68mm;
+  padding: 4mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2mm;
+  background: #fff;
+  color: #121714;
+  border: 0.3mm dashed #c9cec9;
+  font-family: 'Urbanist Variable', system-ui, sans-serif;
+  text-align: center;
+  break-inside: avoid;
+}
+.swas-label-head { display: flex; align-items: center; gap: 1.5mm; font-size: 8pt; font-weight: 700; color: #063b19; }
+.swas-label-code { font: 700 13pt/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.04em; margin-top: 0.5mm; }
+.swas-label-prop { font-size: 8.5pt; font-weight: 600; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.swas-label-meta { font-size: 7.5pt; color: #545c57; }
+.swas-label-foot { margin-top: auto; font-size: 6.5pt; color: #7c847f; }
+.swas-label-preview { display: grid; place-items: center; padding: 16px; border-radius: 20px; background: var(--color-sunken); }
+.swas-label-preview .swas-label { border-style: solid; border-color: #e6e8e3; border-radius: 3mm; box-shadow: 0 10px 24px -14px rgb(18 23 20 / 0.35); }
+.swas-print, .swas-print-doc { display: none; }
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body > *:not(.swas-print):not(.swas-print-doc) { display: none !important; }
+  /* Pilot report: one A4 document */
+  .swas-print-doc { display: block !important; color: #121714; font-size: 12px; }
+  .swas-print-doc section { box-shadow: none !important; border: 1px solid #e7e9e4; break-inside: avoid; }
+  .swas-print-doc table { min-width: 0 !important; }
+  body { background: #fff !important; }
+  .swas-print { display: grid !important; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 68mm; gap: 0; justify-content: center; }
+  .swas-print .swas-label:nth-child(12n) { break-after: page; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---------------- Live map labels (LGA, zone, area) ---------------- */
+.swas-map-label-wrap { background: none; border: 0; }
+.swas-map-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-ink);
+  font: 600 12px/1.15 'Urbanist Variable', system-ui, sans-serif;
+  box-shadow: 0 6px 16px -8px rgb(18 23 20 / 0.45);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.swas-map-label:hover { transform: translate(-50%, -50%) scale(1.06); }
+.swas-map-label small { font-size: 10px; font-weight: 600; color: var(--color-ink-2); }
+.swas-map-label--lga { padding: 7px 14px; font-size: 13.5px; }
+.swas-map-label--live { background: var(--color-brand); color: #fff; }
+.swas-map-label--live small { color: rgb(255 255 255 / 0.75); }
+.swas-map-label--off { padding: 3px 9px; font-size: 11px; background: rgb(255 255 255 / 0.88); color: var(--color-ink-2); }
+.swas-map-label--area { padding: 3px 9px; font-size: 11px; background: rgb(255 255 255 / 0.9); color: var(--color-brand); border: 1px solid rgb(6 59 25 / 0.25); }
+
+/* Scrolling tables: keep hidden (screen-reader) labels inside the scroll area so they can't widen the page */
+.swas-scroll { position: relative; }
+
+/* ---------------- Phones: tables scroll sideways with the ID column pinned ---------------- */
+@media (max-width: 767px) {
+  .swas-scroll td:first-child:not([colspan]),
+  .swas-scroll th:first-child,
+  .swas-scroll--check td:nth-child(2),
+  .swas-scroll--check th:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+  .swas-scroll td:first-child:not([colspan]),
+  .swas-scroll--check td:nth-child(2),
+  .swas-scroll th:first-child:not(.bg-sunken) { background-color: var(--color-surface); }
+  /* Bins / QR codes: the tick box column is 40px, the ID column sits right after it */
+  .swas-scroll--check td:nth-child(2),
+  .swas-scroll--check th:nth-child(2) { left: 40px; }
+  /* Soft edge where the scrolling columns slide under the pinned one */
+  .swas-scroll:not(.swas-scroll--check) td:first-child:not([colspan]),
+  .swas-scroll:not(.swas-scroll--check) th:first-child,
+  .swas-scroll--check td:nth-child(2),
+  .swas-scroll--check th:nth-child(2) { box-shadow: 10px 0 10px -10px rgb(18 23 20 / 0.22); }
+  /* Sticky header (collector bins) stays above pinned cells */
+  .swas-scroll thead th { z-index: 3; }
+}
+
+/* Grid cells may shrink below their content's width, so long text or a wide
+   table scrolls inside its card instead of pushing the page sideways on phones */
+@layer base {
+  .grid > * { min-width: 0; }
+}

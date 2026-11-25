@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Sample dashboard login (never commit)
+SAMPLE-LOGIN.txt
+
+# API: local databases, uploaded photos, first-admin password file
+apps/api/data/
+apps/api/storage/
+apps/api/FIRST-ADMIN.txt
+*.tsbuildinfo

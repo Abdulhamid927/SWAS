@@ -1,0 +1,282 @@
+/* The signed-in app: bottom tabs (Home, Scan, Activity, Profile) and the scan flow on top */
+import { useEffect, useState } from 'react'
+import { House, ScanLine, ListChecks, CircleUser, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck } from 'lucide-react'
+import { sendPosition, signOut, type Collector } from '../api'
+import { useStore, startAutoSync, waitingCount, syncNow, clearStore, fmtTime, ago, todayAbujaOf, todayAbuja, APP_VERSION, getState, type Stop, type PickupRecord } from '../store'
+import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '../geo'
+import { useOnline } from '../online'
+import { Home, SyncStrip } from './Home'
+import { Scanner, ScanResult, StopDetails } from './Scan'
+import { Button, Chip, Toast, cx } from '../ui'
+
+type Tab = 'home' | 'activity' | 'profile'
+type Flow = null | { kind: 'scan'; expect?: Stop } | { kind: 'result'; code: string; expect?: Stop }
+
+export function SignedIn({ collector }: { collector: Collector }) {
+  const [tab, setTab] = useState<Tab>('home')
+  const [flow, setFlow] = useState<Flow>(null)
+  const [details, setDetails] = useState<Stop | null>(null)
+  const [toast, setToast] = useState<{ m: string; tone: 'good' | 'warn' } | null>(null)
+  const st = useStore()
+
+  useEffect(() => {
+    startAutoSync()
+    watchLocation()
+    // Admins follow rounds on the dashboard map while the app is open
+    sharePosition(sendPosition)
+    return () => stopSharingPosition()
+  }, [])
+  // Phone back button closes the scan flow instead of leaving the app.
+  // One history entry per open flow; closing with an on-screen button removes it again.
+  const open = !!flow
+  useEffect(() => {
+    if (!open) return
+    if (!history.state?.flow) history.pushState({ flow: true }, '')
+    const onPop = () => {
+      if (!history.state?.flow) setFlow(null)
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [open])
+  const closeFlow = () => {
+    setFlow(null)
+    if (history.state?.flow) history.back()
+  }
+
+  const finish = (m: string, tone: 'good' | 'warn' = 'good') => {
+    closeFlow()
+    setDetails(null)
+    setTab('home')
+    setToast({ m, tone })
+    scrollTo({ top: 0 })
+  }
+
+  if (flow?.kind === 'scan') return <Scanner expect={flow.expect} onBack={closeFlow}onCode={(code) => setFlow({ kind: 'result', code, expect: flow.expect })} />
+  if (flow?.kind === 'result') return <ScanResult code={flow.code} expect={flow.expect} onScanAgain={() => setFlow({ kind: 'scan', expect: flow.expect })} onDone={finish} />
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas pb-[calc(76px+env(safe-area-inset-bottom))]">
+      {tab === 'home' && <Home onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
+      {tab === 'activity' && <Activity />}
+      {tab === 'profile' && <Profile collector={collector} />}
+
+      <StopDetails stop={details} onClose={() => setDetails(null)} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onSaved={(m) => finish(m, 'warn')} />
+      <Toast message={toast?.m ?? null} tone={toast?.tone} onDone={() => setToast(null)} />
+
+      {/* Bottom tabs; Scan in the middle, big enough to hit without looking */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[440px] border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label="Main">
+        <div className="grid h-[68px] grid-cols-4 items-center">
+          <TabBtn icon={House} label="Home" on={tab === 'home'} onClick={() => setTab('home')} />
+          <button type="button" onClick={() => setFlow({ kind: 'scan' })} className="mx-auto flex flex-col items-center gap-0.5 text-[11px] font-semibold text-ink-2">
+            <span className="swas-gloss -mt-7 grid size-14 place-items-center rounded-full bg-brand text-white ring-4 ring-surface">
+              <ScanLine className="size-6" />
+            </span>
+            Scan
+          </button>
+          <TabBtn icon={ListChecks} label="Activity" on={tab === 'activity'} onClick={() => setTab('activity')} badge={waitingCount(st)} />
+          <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
+        </div>
+      </nav>
+    </div>
+  )
+}
+
+function TabBtn({ icon: Icon, label, on, onClick, badge }: { icon: typeof House; label: string; on: boolean; onClick: () => void; badge?: number }) {
+  return (
+    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} className={cx('relative mx-auto flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold', on ? 'text-brand' : 'text-ink-3')}>
+      <span className={cx('grid h-8 w-14 place-items-center rounded-full transition-colors', on && 'bg-brand-50')}>
+        <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} />
+      </span>
+      {label}
+      {!!badge && <span className="absolute top-1.5 left-1/2 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">{badge}</span>}
+    </button>
+  )
+}
+
+/* ---------------- Activity: what this phone recorded, and whether it reached the server ---------------- */
+function Activity() {
+  const st = useStore()
+  const today = todayAbuja()
+  const mine = [...st.records].sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))
+  const todays = mine.filter((r) => todayAbujaOf(r.scannedAt) === today)
+  const earlier = mine.filter((r) => todayAbujaOf(r.scannedAt) !== today).slice(0, 30)
+  const collected = todays.filter((r) => !r.notCollectedReason).length
+  const skipped = todays.length - collected
+  return (
+    <div className="flex flex-col gap-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-6">
+      <h1 className="px-1 text-[26px] font-semibold tracking-[-0.03em]">Activity</h1>
+      <SyncStrip />
+      <section className="grid grid-cols-3 gap-2">
+        <Stat n={collected} label="Collected" />
+        <Stat n={skipped} label="Couldn’t collect" />
+        <Stat n={waitingCount(st)} label="Waiting to send" accent />
+      </section>
+      <List title="Today" rows={todays} empty="Nothing recorded on this phone today yet. Pickups you log show here." />
+      {earlier.length > 0 && <List title="Earlier this week" rows={earlier} />}
+    </div>
+  )
+}
+
+const Stat = ({ n, label, accent }: { n: number; label: string; accent?: boolean }) => (
+  <div className="rounded-card bg-surface p-3 shadow-card">
+    <p className={cx('text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums', accent && n > 0 && 'text-accent')}>{n}</p>
+    <p className="mt-1.5 text-[12px] leading-tight text-ink-2">{label}</p>
+  </div>
+)
+
+function List({ title, rows, empty }: { title: string; rows: PickupRecord[]; empty?: string }) {
+  const radius = getState().day?.rules.verifyRadiusM ?? 50
+  return (
+    <section>
+      <h2 className="px-1 pb-2 text-[14px] font-semibold text-ink-2">{title}</h2>
+      {rows.length ? (
+        <ul className="overflow-hidden rounded-card bg-surface shadow-card">
+          {rows.map((r) => {
+            const skip = !!r.notCollectedReason
+            const unverified = !skip && !(r.distanceM != null && r.distanceM <= radius)
+            return (
+              <li key={r.id} className="flex items-start gap-3 border-b border-line/70 px-4 py-3 last:border-0">
+                <span className={cx('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', skip ? 'bg-warn-50 text-warn' : 'bg-brand text-white')}>{skip ? <CircleSlash className="size-4" /> : <Check className="size-4" strokeWidth={3} />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] font-semibold">{r.address}</span>
+                    <span className="shrink-0 text-[12px] text-ink-2 tabular-nums">{fmtTime(r.scannedAt)}</span>
+                  </span>
+                  <span className="block text-[13px] text-ink-2">{skip ? `Couldn’t collect · ${r.notCollectedReason}` : unverified ? 'Collected · GPS unverified' : 'Collected · verified'}</span>
+                  <span className="mt-1.5 block">
+                    {r.state === 'waiting' && (
+                      <Chip tone="warn">
+                        <CloudUpload className="size-3.5" /> Waiting to send
+                      </Chip>
+                    )}
+                    {r.state === 'sent' && (
+                      <Chip tone="good">
+                        <Check className="size-3.5" /> Sent
+                      </Chip>
+                    )}
+                    {r.state === 'rejected' && (
+                      <Chip tone="bad">
+                        <TriangleAlert className="size-3.5" /> Not accepted
+                      </Chip>
+                    )}
+                  </span>
+                  {r.state === 'rejected' && <span className="mt-1 block text-[12px] text-bad">{r.rejectReason}</span>}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="rounded-card bg-surface px-5 py-8 text-center text-[14px] text-ink-2 shadow-card">{empty}</p>
+      )}
+    </section>
+  )
+}
+
+/* ---------------- Profile: who's signed in, this phone, sign out ---------------- */
+function Profile({ collector }: { collector: Collector }) {
+  const st = useStore()
+  const online = useOnline()
+  const { fix, error } = useLocation()
+  const waiting = waitingCount(st)
+  const [confirm, setConfirm] = useState(false)
+  const initials = collector.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
+  const ios = /iphone|ipad/i.test(navigator.userAgent)
+  return (
+    <div className="flex flex-col gap-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-6">
+      <h1 className="px-1 text-[26px] font-semibold tracking-[-0.03em]">Profile</h1>
+      <section className="swas-gloss flex items-center gap-4 rounded-card bg-brand p-5 text-white">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-[20px] font-semibold">{initials}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-[19px] font-semibold">{collector.name}</span>
+          <span className="block truncate text-[13px] text-white/75">
+            {collector.code} · {collector.email}
+          </span>
+          <span className="block truncate text-[13px] text-white/75">Urbanice Firm Ltd. · AEPB pilot</span>
+        </span>
+      </section>
+
+      <section className="rounded-card bg-surface shadow-card">
+        <h2 className="px-4 pt-4 text-[15px] font-semibold">This phone</h2>
+        <dl className="divide-y divide-line/70 px-4 text-[14px]">
+          <Row k="Network" v={online ? 'Online' : 'Offline'} />
+          <Row k="Waiting to send" v={waiting ? `${waiting} record${waiting === 1 ? '' : 's'}` : 'Nothing'} />
+          <Row k="Last checked" v={ago(st.lastCheck)} />
+          <Row k="Location" v={error === 'denied' ? 'Blocked: allow it in settings' : fix ? `On · ±${fix.accuracy} m` : 'Looking…'} warn={error === 'denied'} />
+          <Row k="Live position" v={error === 'denied' ? 'Not shared' : 'Shared with admins while the app is open'} />
+          <Row k="App version" v={APP_VERSION} />
+        </dl>
+        <div className="p-4 pt-2">
+          <Button variant="ghost" className="!h-12" disabled={!online || st.syncing} onClick={() => void syncNow()}>
+            <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> Sync now
+          </Button>
+        </div>
+      </section>
+
+      {!standalone && (
+        <section className="flex gap-3 rounded-card bg-surface p-4 shadow-card">
+          <Download className="mt-0.5 size-5 shrink-0 text-brand" />
+          <div className="text-[14px]">
+            <p className="font-semibold">Put SWAS on your home screen</p>
+            <p className="mt-0.5 text-ink-2">{ios ? 'In Safari, tap Share, then “Add to Home Screen”.' : 'In Chrome, tap the ⋮ menu, then “Install app” or “Add to Home screen”.'} It then opens like a normal app and works offline.</p>
+          </div>
+        </section>
+      )}
+
+      <section className="flex gap-3 rounded-card bg-surface p-4 shadow-card">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
+        <p className="text-[14px] text-ink-2">Records are kept on this phone only until they’re sent. Your sign-in lasts 30 days on this phone.</p>
+      </section>
+
+      {confirm ? (
+        <section className="rounded-card bg-surface p-4 shadow-card">
+          {waiting ? (
+            <>
+              <p className="flex items-start gap-2 text-[14px] font-medium text-bad">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" /> {waiting} record{waiting === 1 ? ' hasn’t' : 's haven’t'} been sent yet. Signing out would delete {waiting === 1 ? 'it' : 'them'} from this phone.
+              </p>
+              <p className="mt-1 text-[14px] text-ink-2">Get network and tap Sync now first.</p>
+            </>
+          ) : (
+            <p className="text-[14px] text-ink-2">Sign out of this phone? You’ll need a new code from your email to sign back in.</p>
+          )}
+          <div className="mt-3 flex gap-2">
+            <Button variant="ghost" className="!h-12" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              className="!h-12"
+              onClick={async () => {
+                await signOut()
+                clearStore()
+              }}
+            >
+              {waiting ? 'Sign out anyway' : 'Sign out'}
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <Button variant="ghost" onClick={() => setConfirm(true)}>
+          <LogOut className="size-5" /> Sign out
+        </Button>
+      )}
+      <p className="flex items-center justify-center gap-1.5 text-[12px] text-ink-3">
+        <Smartphone className="size-3.5" /> SWAS Collector · Urbanice for AEPB
+      </p>
+    </div>
+  )
+}
+
+const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
+  <div className="flex items-center justify-between py-3">
+    <dt className="text-ink-2">{k}</dt>
+    <dd className={cx('font-semibold', warn && 'text-bad')}>{v}</dd>
+  </div>
+)

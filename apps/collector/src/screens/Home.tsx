@@ -1,0 +1,243 @@
+/* Home: today's round. Sync status, the map (when there's network), the next stop, the rest in visiting order, and what's done. */
+import { useMemo, useState } from 'react'
+import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX } from 'lucide-react'
+import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, type Stop } from '../store'
+import { useLocation } from '../geo'
+import { useOnline } from '../online'
+import { RoundMap } from '../RoundMap'
+import { Button, Chip, Logo, cx } from '../ui'
+
+export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDetails: (s: Stop) => void }) {
+  const st = useStore()
+  const { fix } = useLocation()
+  const online = useOnline()
+  const [full, setFull] = useState(false)
+  const [showDone, setShowDone] = useState(false)
+  const stops = useMemo(() => todaysStops(st), [st])
+  const pending = stops.filter((s) => s.status === 'pending')
+  const done = stops.filter((s) => s.status !== 'pending').sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''))
+  // Visiting order is worked out from where you are when the list changes, not on every GPS tick (so it doesn't jump around)
+  const anchor = useMemo<[number, number] | null>(() => (fix ? [fix.lat, fix.lng] : null), [pending.length, !!fix]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ordered = useMemo(() => routeOrder(pending, anchor), [pending.map((p) => p.household.id).join(), anchor]) // eslint-disable-line react-hooks/exhaustive-deps
+  const next = ordered[0]
+  const first = st.day?.me.name.split(/\s+/).find((w) => !/^demo$|^collector$/i.test(w)) ?? st.day?.me.name.split(/\s+/)[0] ?? ''
+  const away = (s: Stop) => (fix ? distanceM([fix.lat, fix.lng], [s.household.lat, s.household.lng]) : null)
+  const total = stops.length
+  const doneN = done.length
+
+  if (!st.day) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+        <RefreshCw className="size-8 animate-spin text-brand" />
+        <p className="mt-4 text-[16px] font-semibold">Getting today’s round</p>
+        <p className="mt-1 text-[14px] text-ink-2">{online ? 'This needs network once. After that the app works offline.' : 'Connect to the internet once to download your round.'}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-6">
+      {/* Greeting */}
+      <div className="flex items-center justify-between px-1">
+        <div>
+          <p className="text-[13px] text-ink-2">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
+          <h1 className="text-[24px] font-semibold tracking-[-0.03em]">{greeting()}, {first}</h1>
+        </div>
+        <Logo size={34} />
+      </div>
+
+      <SyncStrip />
+
+      {/* Today's progress */}
+      <section className="rounded-card bg-surface p-4 shadow-card">
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Today’s stops</h2>
+            <p className="text-[13px] text-ink-2">{total ? (pending.length ? `${pending.length} left to collect` : 'All done for today') : 'Nothing on your round today'}</p>
+          </div>
+          <p className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+            {doneN}
+            <span className="text-[16px] text-ink-3">/{total}</span>
+          </p>
+        </div>
+        <div className="mt-3 flex h-2 gap-1 overflow-hidden rounded-full">
+          {total ? stops.map((_, i) => <span key={i} className={cx('flex-1 rounded-full transition-colors', i < doneN ? 'bg-brand' : 'bg-line')} />) : <span className="flex-1 rounded-full bg-line" />}
+        </div>
+      </section>
+
+      {/* Map: online only */}
+      {total > 0 &&
+        (online ? (
+          <section className="relative isolate overflow-hidden rounded-card bg-surface shadow-card">
+            <RoundMap ordered={ordered} done={done} me={fix} className="h-[190px] w-full" onPick={onDetails} />
+            <button type="button" onClick={() => setFull(true)} className="absolute top-3 right-3 z-[500] inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3 text-[13px] font-semibold shadow-pop">
+              <Maximize2 className="size-4" /> Full screen
+            </button>
+          </section>
+        ) : (
+          <section className="flex items-center gap-3 rounded-card bg-sunken px-4 py-3 text-[13px] text-ink-2">
+            <CloudOff className="size-5 shrink-0" /> The map needs network. Your stops below work offline.
+          </section>
+        ))}
+
+      {/* Up next */}
+      {next && (
+        <section className="overflow-hidden rounded-card bg-surface shadow-card ring-2 ring-accent/70">
+          <div className="flex items-center justify-between bg-accent-50 px-4 py-2 text-[13px] font-semibold text-accent-dark">
+            <span>Up next · stop {doneN + 1} of {total}</span>
+            {away(next) != null && (
+              <span className="inline-flex items-center gap-1">
+                <Navigation className="size-3.5" /> {fmtDistance(away(next)!)} away
+              </span>
+            )}
+          </div>
+          <div className="p-4">
+            <h3 className="text-[20px] leading-tight font-semibold tracking-[-0.02em]">{next.household.address}</h3>
+            {next.household.district && <p className="text-[13px] text-ink-2">{next.household.district}</p>}
+            {next.household.access_note && (
+              <p className="mt-2.5 flex items-start gap-2 rounded-2xl bg-sunken px-3 py-2 text-[14px]">
+                <Info className="mt-0.5 size-4 shrink-0 text-brand" /> {next.household.access_note}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {next.bins.map((b) => (
+                <Chip key={b.id} tone="brand">
+                  {b.size} · {b.waste_type}
+                </Chip>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+              <Button onClick={() => onScan(next)}>
+                <ScanLine className="size-5" /> Scan QR
+              </Button>
+              <Button variant="ghost" className="!w-auto px-5" onClick={() => onDetails(next)}>
+                Details
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {total > 0 && !pending.length && (
+        <section className="flex flex-col items-center rounded-card bg-brand-50 px-6 py-8 text-center">
+          <PartyPopper className="size-9 text-brand" />
+          <p className="mt-3 text-[18px] font-semibold">Round complete</p>
+          <p className="mt-1 text-[14px] text-ink-2">{waitingCount(st) ? 'Some pickups are still waiting to send. They go by themselves when you have network.' : 'Everything is sent. Well done today.'}</p>
+        </section>
+      )}
+
+      {!total && (
+        <section className="flex flex-col items-center rounded-card bg-surface px-6 py-8 text-center shadow-card">
+          <CalendarX className="size-9 text-ink-3" />
+          <p className="mt-3 text-[17px] font-semibold">No stops today</p>
+          <p className="mt-1 text-[14px] text-ink-2">None of your households are due today. If that’s wrong, ask your admin to check your round.</p>
+        </section>
+      )}
+
+      {/* Later stops, in visiting order */}
+      {ordered.length > 1 && (
+        <section>
+          <h3 className="px-1 pb-2 text-[14px] font-semibold text-ink-2">Later</h3>
+          <ul className="overflow-hidden rounded-card bg-surface shadow-card">
+            {ordered.slice(1).map((s, i) => (
+              <li key={s.household.id} className="border-b border-line/70 last:border-0">
+                <button type="button" onClick={() => onDetails(s)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-sunken">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-brand text-[13px] font-bold text-brand tabular-nums">{doneN + i + 2}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{s.household.address}</span>
+                    <span className="block text-[12px] text-ink-2">
+                      {s.bins.length} bin{s.bins.length === 1 ? '' : 's'}
+                      {away(s) != null && ` · ${fmtDistance(away(s)!)}`}
+                    </span>
+                  </span>
+                  <ChevronRight className="size-5 text-ink-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Done today */}
+      {done.length > 0 && (
+        <section>
+          <button type="button" onClick={() => setShowDone(!showDone)} className="flex w-full items-center justify-between px-1 pb-2 text-[14px] font-semibold text-ink-2">
+            Done today ({done.length})
+            <ChevronDown className={cx('size-4 transition-transform', showDone && 'rotate-180')} />
+          </button>
+          {showDone && (
+            <ul className="overflow-hidden rounded-card bg-surface shadow-card">
+              {done.map((s) => (
+                <li key={s.household.id} className="flex items-center gap-3 border-b border-line/70 px-4 py-3 last:border-0">
+                  {s.status === 'done' ? (
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-white">
+                      <Check className="size-4" strokeWidth={3} />
+                    </span>
+                  ) : (
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warn-50 text-warn">
+                      <CircleSlash className="size-4" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{s.household.address}</span>
+                    <span className="block truncate text-[12px] text-ink-2">{s.status === 'done' ? `Collected ${fmtTime(s.at!)}${s.unverified ? ' · GPS unverified' : ''}` : `Couldn’t collect · ${s.reason}`}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {full && (
+        <div className="fixed inset-0 z-40 bg-surface">
+          <RoundMap ordered={ordered} done={done} me={fix} className="absolute inset-0" onPick={(s) => (setFull(false), onDetails(s))} />
+          <button type="button" onClick={() => setFull(false)} aria-label="Close map" className="absolute top-[max(14px,env(safe-area-inset-top))] right-4 z-[500] grid size-11 place-items-center rounded-full bg-white shadow-pop">
+            <X className="size-5" />
+          </button>
+          {next && (
+            <div className="absolute inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-[500] flex items-center gap-3 rounded-card bg-white p-3 shadow-pop">
+              <span className="grid size-10 place-items-center rounded-2xl bg-accent text-white">
+                <MapPin className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] font-semibold text-accent">Up next{away(next) != null && ` · ${fmtDistance(away(next)!)}`}</span>
+                <span className="block truncate text-[15px] font-semibold">{next.household.address}</span>
+              </span>
+              <Button className="!h-11 !w-auto px-4" onClick={() => (setFull(false), onScan(next))}>
+                <ScanLine className="size-4" /> Scan
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function greeting() {
+  const h = Number(new Date().toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Lagos' }))
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+/* What's waiting to send, when the app last heard from the server, and a manual "Sync now" */
+export function SyncStrip() {
+  const st = useStore()
+  const online = useOnline()
+  const waiting = waitingCount(st)
+  return (
+    <section className={cx('flex items-center gap-3 rounded-full py-2 pr-2 pl-3', online ? 'bg-surface shadow-card' : 'bg-warn-50')}>
+      <span className={cx('relative grid size-9 shrink-0 place-items-center rounded-full', online ? 'bg-brand-50 text-brand' : 'bg-white text-warn')}>
+        {online ? <CloudUpload className="size-[18px]" /> : <CloudOff className="size-[18px]" />}
+        {waiting > 0 && <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{waiting}</span>}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-[14px] font-semibold">{!online ? 'Offline' : waiting ? `${waiting} waiting to send` : 'Everything sent'}</span>
+        <span className="block truncate text-[12px] text-ink-2">{!online ? 'Pickups are saved on this phone' : st.lastError ? st.lastError : `Checked ${ago(st.lastCheck)} · automatic`}</span>
+      </span>
+      <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-45">
+        <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> {st.syncing ? 'Syncing' : 'Sync now'}
+      </button>
+    </section>
+  )
+}

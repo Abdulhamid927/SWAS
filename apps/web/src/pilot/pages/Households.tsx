@@ -1,0 +1,483 @@
+/* Households registered in the field, and one household's full record:
+   residents with their consent, collection days, bins, photos, pickups,
+   and the data-protection actions (export, erase on request). */
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff } from 'lucide-react'
+import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
+import { Button, Modal, Toast } from '../../components/overlay'
+import { Field, inputCls, pillSelectCls } from '../../components/form'
+import { api, apiUrl, useApi, ApiError, type Area, type Collector, type HouseholdDetail, type HouseholdRow, type Resident } from '../api'
+import { PageHeader, PilotGate, Loading, ErrorLine, Empty, Table, RowLink, fmtDate, fmtDateTime, ago, daysLabel, DAY_SHORT, RESULT_LABEL, RESULT_TONE } from '../ui'
+import { PilotMap } from '../PilotMap'
+
+export function Households() {
+  return (
+    <PilotGate>
+      <List />
+    </PilotGate>
+  )
+}
+
+function List() {
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') ?? ''
+  const area = params.get('area') ?? ''
+  const [text, setText] = useState(q)
+  const query = new URLSearchParams()
+  if (q) query.set('q', q)
+  if (area) query.set('area', area)
+  const { data, error, loading, reload } = useApi<{ households: HouseholdRow[] }>(`/households?${query}`, { pollMs: 60_000 })
+  const areas = useApi<{ areas: Area[] }>('/areas')
+  const rows = data?.households ?? []
+  const set = (k: string, v: string) => {
+    const p = new URLSearchParams(params)
+    if (v) p.set(k, v)
+    else p.delete(k)
+    setParams(p, { replace: true })
+  }
+
+  return (
+    <div>
+      <PageHeader title="Households" subtitle="Registered by the collectors in the field, with the resident’s consent." />
+      <ErrorLine error={error} onRetry={reload} />
+      <Card>
+        <form
+          className="flex flex-wrap items-center gap-2 p-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            set('q', text.trim())
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search address, resident or phone" aria-label="Search households" className="h-10 min-w-[220px] flex-1 rounded-full bg-sunken px-4 text-[14px] outline-none focus:bg-surface focus:ring-2 focus:ring-brand/20" />
+          <select aria-label="Area" value={area} onChange={(e) => set('area', e.target.value)} className={pillSelectCls}>
+            <option value="">All areas</option>
+            {(areas.data?.areas ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <span className="ml-auto text-[13px] text-ink-2">{loading ? 'Loading…' : `${rows.length} household${rows.length === 1 ? '' : 's'}`}</span>
+        </form>
+        {rows.length ? (
+          <Table head={['Address', 'Resident', 'Area', 'Collection days', 'Bins', 'Last collected', 'Registered']}>
+            {rows.map((h) => {
+              const r = h.residents?.find((x) => !x.erased)
+              return (
+                <tr key={h.id} className="hover:bg-sunken/60">
+                  <td>
+                    <RowLink to={`/pilot/households/${h.id}`}>{h.address}</RowLink>
+                    {h.possible_duplicate_of && (
+                      <span className="ml-2 align-middle">
+                        <StatusChip tone="warn">Possible duplicate</StatusChip>
+                      </span>
+                    )}
+                    {h.district && <div className="text-[12px] text-ink-2">{h.district}</div>}
+                  </td>
+                  <td>
+                    {r ? (
+                      <>
+                        <div>{r.full_name}</div>
+                        <div className="text-[12px] text-ink-2">{r.phone}</div>
+                      </>
+                    ) : (
+                      <span className="text-ink-3">Removed on request</span>
+                    )}
+                  </td>
+                  <td>{h.area_name ?? <span className="text-ink-3">Not in an area</span>}</td>
+                  <td className="whitespace-nowrap">
+                    {daysLabel(h.collection_days)}
+                    <div className="text-[12px] text-ink-2">{h.collector_name ?? <span className="text-bad">No collector</span>}</div>
+                  </td>
+                  <td className="tabular-nums">{h.bins}</td>
+                  <td className="whitespace-nowrap">{ago(h.last_collected)}</td>
+                  <td className="whitespace-nowrap">
+                    {fmtDate(h.registered_at)}
+                    <div className="text-[12px] text-ink-2">{h.registered_by_name}</div>
+                  </td>
+                </tr>
+              )
+            })}
+          </Table>
+        ) : (
+          !loading && <Empty title={q || area ? 'No households match' : 'No households yet'}>{q || area ? 'Try another search or area.' : 'Collectors register households with the app. Each one appears here once their phone syncs.'}</Empty>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- */
+
+export function HouseholdPage() {
+  return (
+    <PilotGate>
+      <Detail />
+    </PilotGate>
+  )
+}
+
+function Detail() {
+  const { id = '' } = useParams()
+  const { data, error, loading, reload } = useApi<HouseholdDetail>(`/households/${id}`)
+  const [toast, setToast] = useState<string | null>(null)
+  const [erasing, setErasing] = useState<Resident | null>(null)
+  const [photo, setPhoto] = useState<string | null>(null)
+
+  if (loading && !data) return <Loading />
+  if (!data) return <ErrorLine error={error ?? new ApiError(404, 'Household not found.')} />
+  const { household: h, residents, bins, photos, scans } = data
+
+  return (
+    <div>
+      <Link to="/pilot/households" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+        <ArrowLeft className="size-4" /> Households
+      </Link>
+      <PageHeader title={h.address} subtitle={[h.district, h.area_name ?? 'Not in a pilot area yet'].filter(Boolean).join(' · ')}>
+        {/* Data-protection request: everything held about this household, as a file */}
+        <a href={apiUrl(`/households/${h.id}/export`)} download className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-[14px] font-semibold hover:bg-sunken">
+          <Download className="size-4" /> Export data
+        </a>
+      </PageHeader>
+
+      {h.possible_duplicate_of && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-50 px-4 py-3 text-[13px] font-medium text-warn">
+          <Copy className="size-4" /> Registered within 20 m of another household. Check it isn’t the same place.
+          <Link to={`/pilot/households/${h.possible_duplicate_of}`} className="font-semibold underline">
+            Open the other household
+          </Link>
+        </div>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
+        <div className="flex flex-col gap-4">
+          {/* Residents and consent */}
+          <Card className="p-5">
+            <CardHeader title="Resident and consent" subtitle="Consent is required before the app saves anyone’s details." />
+            <div className="mt-4 flex flex-col gap-3">
+              {residents.map((r) => (
+                <div key={r.id} className="rounded-2xl border border-line p-4">
+                  {r.erased_at ? (
+                    <div className="flex items-start gap-3">
+                      <ShieldOff className="mt-0.5 size-5 text-ink-3" />
+                      <div>
+                        <p className="text-[14px] font-semibold">Details removed on request</p>
+                        <p className="text-[13px] text-ink-2">
+                          {fmtDateTime(r.erased_at)} · {r.erase_reason}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[16px] font-semibold">{r.full_name}</p>
+                        <p className="text-[14px] text-ink-2">{r.phone}</p>
+                        <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-good">
+                          <CircleCheck className="size-4" /> Consent given {fmtDateTime(r.consent_at)}
+                          {r.consent_by_name && <span className="text-ink-2">· recorded by {r.consent_by_name}</span>}
+                        </p>
+                      </div>
+                      <Button variant="quiet" className="h-9 px-3 text-[13px]" onClick={() => setErasing(r)}>
+                        <ShieldOff className="size-4" /> Remove details
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {!residents.length && <p className="text-[13px] text-ink-2">No resident recorded.</p>}
+            </div>
+          </Card>
+
+          <DaysCard id={h.id} days={h.collection_days} onSaved={() => (setToast('Collection days saved'), reload())} />
+          <RoundCard key={`${h.collector_id}|${h.access_note}`} id={h.id} collectorId={h.collector_id} accessNote={h.access_note} onSaved={(m) => (setToast(m), reload())} />
+
+          {/* Pickups */}
+          <Card className="pb-2">
+            <div className="p-5 pb-2">
+              <CardHeader title="Pickups" subtitle="Latest 50 scans of this household’s bins" />
+            </div>
+            {scans.length ? (
+              <Table head={['When', 'Result', 'Distance from bin', 'Bin', 'Collector']}>
+                {scans.map((s) => (
+                  <tr key={s.id}>
+                    <td className="whitespace-nowrap">{fmtDateTime(s.scanned_at)}</td>
+                    <td>
+                      <StatusChip tone={RESULT_TONE[s.result]}>{RESULT_LABEL[s.result]}</StatusChip>
+                      {s.reason && <div className="mt-1 text-[12px] text-ink-2">{s.reason}</div>}
+                    </td>
+                    <td className="tabular-nums">{s.distance_m == null ? '-' : `${Math.round(s.distance_m)} m`}</td>
+                    <td>{s.bin_code}</td>
+                    <td>{s.collector_name}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <Empty title="No pickups yet" />
+            )}
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <Card className="p-5">
+            <CardHeader title="Location" subtitle={`GPS ${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}${h.gps_accuracy ? ` · ±${Math.round(h.gps_accuracy)} m` : ''}`}>
+              <a href={`https://www.google.com/maps?q=${h.lat},${h.lng}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+                <MapPin className="size-3.5" /> Open in Maps
+              </a>
+            </CardHeader>
+            <div className="mt-4">
+              <PilotMap height={260} points={[{ id: h.id, lat: h.lat, lng: h.lng, color: '#063B19', label: h.address }, ...bins.filter((b) => !b.retired_at).map((b) => ({ id: b.id, lat: b.lat, lng: b.lng, color: '#D34E15', label: `${b.code} (bin)` }))]} />
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
+              <div>
+                <dt className="text-ink-2">Registered</dt>
+                <dd className="font-semibold">{fmtDateTime(h.registered_at)}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-2">By</dt>
+                <dd className="font-semibold">
+                  {h.registered_by_name} {h.registered_by_code && <span className="font-normal text-ink-2">({h.registered_by_code})</span>}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card className="p-5">
+            <CardHeader title="Bins" />
+            <ul className="mt-3 flex flex-col gap-2">
+              {bins.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-sunken px-4 py-3">
+                  <div>
+                    <p className="text-[14px] font-semibold">
+                      {b.code} <span className="font-normal text-ink-2">· {b.qr_code}</span>
+                    </p>
+                    <p className="text-[12px] text-ink-2">
+                      {b.waste_type} · {b.size}
+                    </p>
+                  </div>
+                  {b.retired_at ? <StatusChip tone="idle">Retired · {b.retired_reason}</StatusChip> : <StatusChip tone="good">In service</StatusChip>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card className="p-5">
+            <CardHeader title="Photos" subtitle="Taken in the field. No people in photos." />
+            {photos.length ? (
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {photos.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setPhoto(p.id)} className="group relative aspect-square overflow-hidden rounded-2xl bg-sunken">
+                    <PhotoImg id={p.id} className="size-full object-cover transition-transform group-hover:scale-[1.03]" />
+                    <span className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] font-semibold text-white capitalize">{p.owner_type}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-[13px] text-ink-2">No photos yet. They upload after the text records, once the phone has network.</p>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {erasing && (
+        <EraseDialog
+          r={erasing}
+          onClose={() => setErasing(null)}
+          onDone={() => {
+            setErasing(null)
+            setToast('Resident details removed')
+            void reload()
+          }}
+        />
+      )}
+      <PhotoViewer id={photo} onClose={() => setPhoto(null)} />
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  )
+}
+
+/* Each household has its own collection days; missed pickups are worked out from them */
+function DaysCard({ id, days, onSaved }: { id: string; days: number[]; onSaved: () => void }) {
+  const [sel, setSel] = useState<number[]>(days ?? [])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const changed = [...sel].sort().join() !== [...(days ?? [])].sort().join()
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  const presets: [string, number[]][] = [
+    ['Mon · Wed · Fri', [1, 3, 5]],
+    ['Tue · Thu · Sat', [2, 4, 6]],
+    ['Daily', [0, 1, 2, 3, 4, 5, 6]],
+    ['Weekly (Sat)', [6]],
+  ]
+  const save = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await api(`/households/${id}/days`, { method: 'PUT', body: { days: sel } })
+      onSaved()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="p-5">
+      <CardHeader title="Collection days" subtitle={`Now: ${daysLabel(days)}. A bin due on one of these days and not scanned by midnight counts as missed.`} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        {order.map((d) => {
+          const on = sel.includes(d)
+          return (
+            <button key={d} type="button" aria-pressed={on} onClick={() => setSel((s) => (on ? s.filter((x) => x !== d) : [...s, d]))} className={cx('h-10 w-14 rounded-full text-[13px] font-semibold transition-colors', on ? 'swas-gloss bg-brand text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
+              {DAY_SHORT[d]}
+            </button>
+          )
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {presets.map(([label, v]) => (
+          <button key={label} type="button" onClick={() => setSel(v)} className="rounded-full border border-line px-3 py-1 text-[12px] font-medium text-ink-2 hover:border-brand hover:text-brand">
+            {label}
+          </button>
+        ))}
+      </div>
+      {err && <p className="mt-3 text-[13px] font-medium text-bad">{err}</p>}
+      <div className="mt-4 flex justify-end gap-2">
+        {changed && (
+          <Button variant="ghost" onClick={() => setSel(days ?? [])}>
+            Undo
+          </Button>
+        )}
+        <Button disabled={!changed || busy} onClick={save}>
+          {busy ? 'Saving…' : 'Save days'}
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+/* Whose round the household is on, and the note the collector sees on how to reach the bin.
+   A change reaches the collector's phone the next time it syncs. */
+function RoundCard({ id, collectorId, accessNote, onSaved }: { id: string; collectorId: string | null; accessNote: string | null; onSaved: (m: string) => void }) {
+  const team = useApi<{ collectors: Collector[] }>('/collectors')
+  const [who, setWho] = useState(collectorId ?? '')
+  const [note, setNote] = useState(accessNote ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const whoChanged = who !== (collectorId ?? '')
+  const noteChanged = note.trim() !== (accessNote ?? '')
+  // Active collectors, plus the current one even if they've since been switched off
+  const options = (team.data?.collectors ?? []).filter((c) => c.active || c.id === collectorId)
+  const current = options.find((c) => c.id === collectorId)
+
+  const save = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      const body: { collectorId?: string | null; accessNote?: string | null } = {}
+      if (whoChanged) body.collectorId = who || null
+      if (noteChanged) body.accessNote = note.trim() || null
+      await api(`/households/${id}/round`, { method: 'PUT', body })
+      const name = options.find((c) => c.id === who)?.name
+      onSaved(whoChanged ? (name ? `Moved to ${name}’s round` : 'Taken off every round') : 'Access note saved')
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <CardHeader title="Collector and access" subtitle="The household shows on this collector’s phone on its collection days. Changes reach the phone at its next sync." />
+      <div className="mt-4 flex flex-col gap-4">
+        <Field label="Collector" error={!who && 'On nobody’s round, so pickups here aren’t planned or counted as missed.'}>
+          <select value={who} onChange={(e) => setWho(e.target.value)} disabled={team.loading && !team.data} className={cx(inputCls, 'cursor-pointer')}>
+            <option value="">No collector</option>
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.code}){c.active ? '' : ', switched off'}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {current && !current.active && who === collectorId && <p className="-mt-2 text-[13px] font-medium text-warn">{current.name} is switched off, so nobody is collecting here. Move the household to someone active.</p>}
+        <Field label="Access note" hint={`${note.trim().length}/200`}>
+          <textarea value={note} maxLength={200} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="For example: Ask the security man at the gate" className={cx(inputCls, 'h-auto resize-none py-3 leading-snug')} />
+        </Field>
+        {err && <p className="text-[13px] font-medium text-bad">{err}</p>}
+        <div className="flex justify-end gap-2">
+          {(whoChanged || noteChanged) && (
+            <Button variant="ghost" onClick={() => (setWho(collectorId ?? ''), setNote(accessNote ?? ''))}>
+              Undo
+            </Button>
+          )}
+          <Button disabled={!(whoChanged || noteChanged) || busy} onClick={save}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/* Remove a resident's name and phone when they ask. The household and bin history stay, without the person. */
+function EraseDialog({ r, onClose, onDone }: { r: Resident; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const ok = reason.trim().length >= 3
+  const go = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await api(`/residents/${r.id}/erase`, { body: { reason: reason.trim() } })
+      onDone()
+    } catch (e) {
+      setErr((e as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Remove ${r.full_name}’s details?`}
+      subtitle="Their name and phone number are deleted for good. The household, bins and pickup history stay, without the person. Export the data first if they asked for a copy."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" disabled={!ok || busy} onClick={go}>
+            {busy ? 'Removing…' : 'Remove details'}
+          </Button>
+        </>
+      }
+    >
+      <Field label="Reason" hint="Kept with the record" error={err ?? undefined}>
+        <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Resident called and asked to be removed" autoFocus />
+      </Field>
+    </Modal>
+  )
+}
+
+/* Photos come from the API with the sign-in cookie */
+export function PhotoImg({ id, className }: { id: string; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed)
+    return (
+      <span className={cx('grid place-items-center text-ink-3', className)}>
+        <ImageOff className="size-6" />
+      </span>
+    )
+  return <img src={apiUrl(`/photos/${id}`)} alt="" loading="lazy" onError={() => setFailed(true)} className={className} />
+}
+
+export function PhotoViewer({ id, onClose }: { id: string | null; onClose: () => void }) {
+  return (
+    <Modal open={!!id} onClose={onClose} title="Photo" footer={<a href={id ? apiUrl(`/photos/${id}`) : '#'} target="_blank" rel="noreferrer" className="text-[13px] font-semibold text-brand hover:underline">Open full size</a>}>
+      {id && <PhotoImg id={id} className="max-h-[65vh] w-full rounded-2xl object-contain" />}
+    </Modal>
+  )
+}

@@ -1,0 +1,10 @@
+{
+  "name": "swas",
+  "private": true,
+  "description": "SWAS - Smart Waste Administration System (Urbanice Firm Ltd.)",
+  "scripts": {
+    "dev": "pnpm --filter @swas/web dev",
+    "build": "pnpm --filter @swas/web build"
+  },
+  "packageManager": "pnpm@12.21.0"
+}
