@@ -69,22 +69,22 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
         </div>
       </section>
 
-      {/* Map: online only. Always there, even on a day with no stops */}
-      {online ? (
-        <section className="isolate overflow-hidden rounded-card bg-surface shadow-card">
+      {/* Map: always there, even on a day with no stops. It stays put when the network blinks
+          (so it doesn't reset its zoom); with no network it says so over the map. */}
+      <section className="isolate overflow-hidden rounded-card bg-surface shadow-card">
           <div className="relative">
             <RoundMap ordered={ordered} done={done} me={fix} className="h-[220px] w-full" onPick={onDetails} {...mapExtras} />
+            {!online && (
+              <div className="absolute inset-x-3 bottom-3 z-[500] flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 text-[12px] text-ink-2 shadow-pop">
+                <CloudOff className="size-4 shrink-0" /> No network: the map may be incomplete. Your stops below work offline.
+              </div>
+            )}
             <button type="button" onClick={() => setFull(true)} className="absolute top-3 right-3 z-[500] inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3 text-[13px] font-semibold shadow-pop">
               <Maximize2 className="size-4" /> Full screen
             </button>
           </div>
           <MapKey trail={trail.length > 1} alerts={alerts.length} areas={areas.length > 0} />
-        </section>
-      ) : (
-        <section className="flex items-center gap-3 rounded-card bg-sunken px-4 py-3 text-[13px] text-ink-2">
-          <CloudOff className="size-5 shrink-0" /> The map needs network. Your stops below work offline.
-        </section>
-      )}
+      </section>
 
       {/* Bins reported full in my area, newest first. Refreshes every minute with network. */}
       {alerts.length > 0 && (

@@ -5,7 +5,7 @@ import { ArrowLeft, Check, CircleAlert } from 'lucide-react'
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 /** Page background behind the cards (same as --color-canvas in index.css) */
-export const CANVAS = '#f6f7f4'
+export const CANVAS = '#f1f3ef'
 
 /** Colours the phone's status bar (time, battery) to match the screen, so the app reaches the top edge.
     Puts the previous colour back when the screen closes. */

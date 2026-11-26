@@ -16,7 +16,7 @@
   --color-accent-50: #fcefe8;
 
   /* Surfaces & ink */
-  --color-canvas: #f6f7f4; /* light page background; keep CANVAS in ui.tsx the same */
+  --color-canvas: #f1f3ef; /* light page background; keep CANVAS in ui.tsx the same */
   --color-surface: #ffffff;
   --color-sunken: #f5f6f3;
   --color-line: #e7e9e4;
@@ -38,8 +38,8 @@
 
   --radius-card: 1.375rem;
   /* Hairline edge + soft lift: crisp on light canvas without heavy shadows */
-  /* No outline: a soft shadow alone lifts white cards off the light background */
-  --shadow-card: 0 1px 3px rgb(18 23 20 / 0.05), 0 12px 28px -14px rgb(18 23 20 / 0.16);
+  /* Flat cards: no outline, no shadow. The page background is just dark enough to show them. */
+  --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(18 23 20 / 0), 0 2px 4px rgb(18 23 20 / 0.04), 0 18px 40px -20px rgb(18 23 20 / 0.22);
 }
 

@@ -27,6 +27,9 @@ const fullIcon = (mine: boolean) =>
 const esc = (t: string) => t.replace(/[<>&"]/g, '')
 const meIcon = L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div style="width:18px;height:18px;border-radius:999px;background:#2457c5;box-shadow:0 0 0 3px #fff,0 0 0 9px rgb(36 87 197/.18)"></div>' })
 
+/** Where each map (Home card, full screen) was last looking, kept while the app is open */
+const lastView: Record<string, { center: L.LatLng; zoom: number; fitted: 'none' | 'me' | 'all' }> = {}
+
 export function RoundMap({
   ordered,
   done,
@@ -50,6 +53,7 @@ export function RoundMap({
   areas?: { id: string; polygon: [number, number][] }[]
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const id = (className ?? '').includes('absolute') ? 'full' : 'card'
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   // 'none' → not placed yet; 'me' → placed on my position only; 'all' → fitted to the round
@@ -66,8 +70,13 @@ export function RoundMap({
     layer.current = L.layerGroup().addTo(m)
     map.current = m
     fitted.current = 'none'
-    // Somewhere sensible until the stops are drawn (Abuja)
-    m.setView([9.0579, 7.4951], 13)
+    // Same place and zoom as last time this map was open (it is redrawn when the network drops and comes back)
+    const last = lastView[id]
+    if (last) {
+      m.setView(last.center, last.zoom)
+      fitted.current = last.fitted
+    } else m.setView([9.0579, 7.4951], 13) // Abuja, until my position or the round is known
+    m.on('moveend', () => (lastView[id] = { center: m.getCenter(), zoom: m.getZoom(), fitted: fitted.current }))
     const ro = new ResizeObserver(() => m.invalidateSize())
     ro.observe(box.current)
     return () => {
@@ -115,8 +124,9 @@ export function RoundMap({
       m.fitBounds(L.latLngBounds(pts), { padding: [28, 28], maxZoom: 16 })
       fitted.current = 'all'
     } else if (fitted.current === 'none' && me) {
-      // Nothing on the round yet: show my neighbourhood wide enough for road and area names
-      m.setView([me.lat, me.lng], 15)
+      // Nothing on the round yet: my neighbourhood, wide enough to show main roads and area names.
+      // Only once: after that the collector's own zooming and panning are kept.
+      m.setView([me.lat, me.lng], 14)
       fitted.current = 'me'
     }
   }, [ordered, done, me, onPick, trail, alerts, areas])
