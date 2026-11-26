@@ -52,15 +52,20 @@ export function RoundMap({
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
-  const fitted = useRef(false)
+  // 'none' → not placed yet; 'me' → placed on my position only; 'all' → fitted to the round
+  const fitted = useRef<'none' | 'me' | 'all'>('none')
 
   useEffect(() => {
     if (!box.current) return
-    const m = L.map(box.current, { zoomControl: false, attributionControl: true })
+    const m = L.map(box.current, { zoomControl: false, attributionControl: true, maxZoom: 19 })
+    // OpenStreetMap credit is required; the "Leaflet" prefix is not
+    m.attributionControl.setPrefix(false)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m)
+    // + and − buttons, as well as pinch to zoom
+    L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom in', zoomOutTitle: 'Zoom out' }).addTo(m)
     layer.current = L.layerGroup().addTo(m)
     map.current = m
-    fitted.current = false
+    fitted.current = 'none'
     // Somewhere sensible until the stops are drawn (Abuja)
     m.setView([9.0579, 7.4951], 13)
     const ro = new ResizeObserver(() => m.invalidateSize())
@@ -76,6 +81,7 @@ export function RoundMap({
     const g = layer.current
     if (!m || !g) return
     g.clearLayers()
+    // Points of the round itself (areas, stops, full bins); my position and path are handled apart
     const pts: L.LatLngExpression[] = []
     areas.forEach((a) => {
       L.polygon(a.polygon, { color: '#063B19', weight: 2, dashArray: '6 5', fillColor: '#063B19', fillOpacity: 0.05, interactive: false }).addTo(g)
@@ -102,13 +108,16 @@ export function RoundMap({
     })
     // A line through the stops still to do, in visiting order
     if (ordered.length > 1) L.polyline(ordered.map((s) => [s.household.lat, s.household.lng] as L.LatLngExpression), { color: '#063B19', weight: 3, opacity: 0.55, dashArray: '6 8' }).addTo(g)
-    if (me) {
-      L.marker([me.lat, me.lng], { icon: meIcon, zIndexOffset: 2000 }).addTo(g)
-      pts.push([me.lat, me.lng])
-    }
-    if (!fitted.current && pts.length) {
-      m.fitBounds(L.latLngBounds(pts), { padding: [28, 28], maxZoom: 17 })
-      fitted.current = true
+    if (me) L.marker([me.lat, me.lng], { icon: meIcon, zIndexOffset: 2000 }).addTo(g)
+    if (fitted.current !== 'all' && pts.length) {
+      // A round to show: fit it, with me in view too
+      if (me) pts.push([me.lat, me.lng])
+      m.fitBounds(L.latLngBounds(pts), { padding: [28, 28], maxZoom: 16 })
+      fitted.current = 'all'
+    } else if (fitted.current === 'none' && me) {
+      // Nothing on the round yet: show my neighbourhood wide enough for road and area names
+      m.setView([me.lat, me.lng], 15)
+      fitted.current = 'me'
     }
   }, [ordered, done, me, onPick, trail, alerts, areas])
 

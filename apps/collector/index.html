@@ -3,7 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Light-only app: phones in dark mode must not darken the status bar -->
+    <meta name="color-scheme" content="light" />
+    <!-- Status bar colour; each screen sets it to match its own background (see useStatusBar) -->
     <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SWAS" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

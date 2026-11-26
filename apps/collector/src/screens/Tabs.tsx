@@ -7,7 +7,7 @@ import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '
 import { useOnline } from '../online'
 import { Home, SyncStrip } from './Home'
 import { Scanner, ScanResult, StopDetails } from './Scan'
-import { Button, Chip, Toast, cx } from '../ui'
+import { Button, CANVAS, Chip, Toast, cx, useStatusBar } from '../ui'
 
 type Tab = 'home' | 'activity' | 'profile'
 type Flow = null | { kind: 'scan'; expect?: Stop } | { kind: 'result'; code: string; expect?: Stop }
@@ -17,6 +17,8 @@ export function SignedIn({ collector }: { collector: Collector }) {
   const [flow, setFlow] = useState<Flow>(null)
   const [details, setDetails] = useState<Stop | null>(null)
   const [toast, setToast] = useState<{ m: string; tone: 'good' | 'warn' } | null>(null)
+  // The status bar takes the page colour, so the app runs right up to the time and battery
+  useStatusBar(CANVAS)
   const st = useStore()
 
   useEffect(() => {
@@ -103,7 +105,7 @@ function Activity() {
   const collected = todays.filter((r) => !r.notCollectedReason).length
   const skipped = todays.length - collected
   return (
-    <div className="flex flex-col gap-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-6">
+    <div className="flex flex-col gap-4 px-4 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6">
       <h1 className="px-1 text-[26px] font-semibold tracking-[-0.03em]">Activity</h1>
       <SyncStrip />
       <section className="grid grid-cols-3 gap-2">
@@ -189,7 +191,7 @@ function Profile({ collector }: { collector: Collector }) {
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
   const ios = /iphone|ipad/i.test(navigator.userAgent)
   return (
-    <div className="flex flex-col gap-4 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-6">
+    <div className="flex flex-col gap-4 px-4 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6">
       <h1 className="px-1 text-[26px] font-semibold tracking-[-0.03em]">Profile</h1>
       <section className="swas-gloss flex items-center gap-4 rounded-card bg-brand p-5 text-white">
         <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-[20px] font-semibold">{initials}</span>

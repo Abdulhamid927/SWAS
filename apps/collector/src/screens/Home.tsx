@@ -40,12 +40,12 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
   }
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-6">
-      {/* Greeting */}
-      <div className="flex items-center justify-between px-1">
+    <div className="flex flex-col gap-4 px-4 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6">
+      {/* Greeting: room above it so it doesn't sit tight against the status bar */}
+      <div className="flex items-center justify-between px-1 pb-2">
         <div>
-          <p className="text-[13px] text-ink-2">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
-          <h1 className="text-[24px] font-semibold tracking-[-0.03em]">{greeting()}, {first}</h1>
+          <p className="text-[14px] text-ink-2">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
+          <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.03em]">{greeting()}, {first}</h1>
         </div>
         <Logo size={34} />
       </div>

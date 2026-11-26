@@ -4,6 +4,20 @@ import { ArrowLeft, Check, CircleAlert } from 'lucide-react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
+/** Page background behind the cards (same as --color-canvas in index.css) */
+export const CANVAS = '#f6f7f4'
+
+/** Colours the phone's status bar (time, battery) to match the screen, so the app reaches the top edge.
+    Puts the previous colour back when the screen closes. */
+export function useStatusBar(color: string) {
+  useEffect(() => {
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')]
+    const before = metas.map((m) => m.content)
+    metas.forEach((m) => (m.content = color))
+    return () => metas.forEach((m, i) => (m.content = before[i]))
+  }, [color])
+}
+
 /** One phone-width column with room for the notch and the home bar */
 export function Screen({ children, className }: { children: ReactNode; className?: string }) {
   return (
