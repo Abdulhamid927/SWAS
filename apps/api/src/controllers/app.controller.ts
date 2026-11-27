@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { AuthService, CollectorGuard, collectorOf, tokenFrom } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
+import { writeAudit } from '../audit'
 import { localDate, parse, startOfLocal } from '../lib'
 import { SyncBody, runSync } from '../sync'
 
@@ -91,14 +92,38 @@ export class AppController {
         [startOfLocal(localDate(Date.now())), me.id],
       )
     ).rows
-    return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, todayScans, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
+    // My correction requests from the last 30 days, so the phone can show what the admin decided
+    const myCorrections = (
+      await this.db.query(
+        `select id, status, decision_note, decided_at from corrections where collector_id = $1 and created_at > now() - interval '30 days' order by created_at desc limit 100`,
+        [me.id],
+      )
+    ).rows
+    return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, todayScans, myCorrections, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
   }
 
   @Post('sync')
   @HttpCode(200)
   @UseGuards(CollectorGuard)
   async sync(@Req() req: Request, @Body() body: unknown) {
-    return runSync(this.db, this.cfg, collectorOf(req), parse(SyncBody, body))
+    const me = collectorOf(req)
+    const r = await runSync(this.db, this.cfg, me, parse(SyncBody, body))
+    const a = r.accepted
+    const parts = [[a.properties.length, 'household'], [a.bins.length, 'bin'], [a.scans.length, 'scan'], [a.reports.length, 'report'], [a.resolutions.length, 'report closed'], [a.corrections.length, 'correction']]
+      .filter(([n]) => (n as number) > 0)
+      .map(([n, w]) => `${n} ${w}${n === 1 || String(w).endsWith('closed') ? '' : 's'}`)
+    if (parts.length) {
+      await writeAudit(this.db, {
+        actorKind: 'collector',
+        actorId: me.id,
+        actorName: `${me.name} (${me.code})`,
+        action: 'collector.sync',
+        entity: 'sync',
+        summary: `Phone sent ${parts.join(', ')}${r.rejected.length ? `; ${r.rejected.length} refused` : ''}`,
+        after: { households: a.properties.length, residents: a.residents.length, bins: a.bins.length, scans: a.scans.length, reports: a.reports.length, closed: a.resolutions.length, corrections: a.corrections.length, refused: r.rejected.length },
+      }).catch((e) => console.error('AUDIT LOG WRITE FAILED', 'collector.sync', e))
+    }
+    return r
   }
 
   /** One photo at a time, after the records it belongs to have synced. Safe to retry. */

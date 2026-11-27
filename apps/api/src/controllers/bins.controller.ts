@@ -63,7 +63,7 @@ export class BinsController {
       }
       return out
     })
-    await addEvent(this.db, 'qr', `${codes.length} QR codes created`, { detail: `${codes[0]} to ${codes[codes.length - 1]}`, link: '/pilot/qr' })
+    await addEvent(this.db, 'qr', `${codes.length} QR codes created`, { detail: `${codes[0]} to ${codes[codes.length - 1]}`, link: '/qr-codes' })
     return { codes }
   }
 

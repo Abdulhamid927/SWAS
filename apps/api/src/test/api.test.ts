@@ -390,6 +390,387 @@ describe('areas and notifications', () => {
   })
 })
 
+describe('review queue', () => {
+  const now = () => new Date().toISOString()
+  const fix = (corrections: unknown[]) => call('/app/sync', { token: collectorToken, body: { corrections } })
+  const review = async () => (await call('/api/review', { cookie })).data
+  const C_SCAN = randomUUID()
+  const C_SIZE = randomUUID()
+  const C_ADDR = randomUUID()
+
+  test('a collector asks to fix their own pickup, a bin size and an address; nothing changes yet', async () => {
+    const r = await fix([
+      { id: C_SCAN, kind: 'scan_result', targetId: S_FAR, to: 'collected', note: 'I was at the bin, GPS was slow', createdAt: now() },
+      { id: C_SIZE, kind: 'bin_size', targetId: B1, to: '120 L', createdAt: now() },
+      { id: C_ADDR, kind: 'address', targetId: H1, to: 'Plot 1A, Test Street', createdAt: now() },
+    ])
+    assert.deepEqual(r.data.accepted.corrections, [C_SCAN, C_SIZE, C_ADDR])
+    assert.equal((await db.one('select result from scans where id = $1', [S_FAR])).result, 'unverified')
+    assert.equal((await db.one('select size from bins where id = $1', [B1])).size, '240 L')
+    const boot = await call('/app/bootstrap', { token: collectorToken })
+    assert.equal(boot.data.myCorrections.find((c: any) => c.id === C_SIZE).status, 'pending')
+  })
+
+  test('the server refuses fixes that make no sense', async () => {
+    const r = await fix([
+      { id: randomUUID(), kind: 'waste_type', targetId: B1, to: 'General', createdAt: now() },
+      { id: randomUUID(), kind: 'bin_size', targetId: B1, to: '1,100 L', createdAt: now() },
+      { id: randomUUID(), kind: 'bin_size', targetId: randomUUID(), to: '120 L', createdAt: now() },
+      { id: randomUUID(), kind: 'waste_type', targetId: B1, to: 'Glass', createdAt: now() },
+      { id: randomUUID(), kind: 'scan_result', targetId: S_NEAR, to: 'not_collected', createdAt: now() },
+    ])
+    assert.deepEqual(r.data.rejected.map((x: any) => x.reason.split(':')[0]), ['no_change', 'already_waiting', 'unknown_record', 'bad_value', 'note_needed'])
+  })
+
+  test('admins see each request with the value before and after, in words', async () => {
+    const counts = (await call('/api/review/counts', { cookie })).data
+    assert.equal(counts.corrections, 3)
+    const c = (await review()).corrections.find((x: any) => x.id === C_SCAN)
+    assert.equal(c.from_words, 'Collected, GPS unverified')
+    assert.equal(c.to_words, 'Collected')
+    assert.equal(c.collector_name, 'Test Collector One')
+    assert.equal(c.scan.bin_code.startsWith('BN-'), true)
+  })
+
+  test('approving applies the fix and keeps the original pickup result', async () => {
+    assert.equal((await call(`/api/review/corrections/${C_SCAN}/approve`, { cookie, body: {} })).status, 200)
+    const s = await db.one('select result, original_result from scans where id = $1', [S_FAR])
+    assert.equal(s.result, 'collected')
+    assert.equal(s.original_result, 'unverified')
+    assert.equal((await call(`/api/review/corrections/${C_SIZE}/approve`, { cookie, body: {} })).status, 200)
+    assert.equal((await db.one('select size from bins where id = $1', [B1])).size, '120 L')
+    assert.equal((await call(`/api/review/corrections/${C_SIZE}/approve`, { cookie, body: {} })).status, 409)
+  })
+
+  test('rejecting needs a reason, changes nothing, and the collector sees why', async () => {
+    assert.equal((await call(`/api/review/corrections/${C_ADDR}/reject`, { cookie, body: {} })).status, 400)
+    assert.equal((await call(`/api/review/corrections/${C_ADDR}/reject`, { cookie, body: { note: 'The plot number on the gate is 1' } })).status, 200)
+    assert.equal((await db.one('select address from properties where id = $1', [H1])).address, 'Plot 1, Test Street')
+    const mine = (await call('/app/bootstrap', { token: collectorToken })).data.myCorrections.find((c: any) => c.id === C_ADDR)
+    assert.equal(mine.status, 'rejected')
+    assert.equal(mine.decision_note, 'The plot number on the gate is 1')
+    assert.equal((await review()).decided.corrections.length, 3)
+  })
+
+  const H3 = randomUUID()
+  const H4 = randomUUID()
+  const B3 = randomUUID()
+  const B4 = randomUUID()
+  let labels: string[] = []
+  test('possible duplicates show both households side by side', async () => {
+    labels = (await call('/api/qr/generate', { cookie, body: { count: 3 } })).data.codes
+    const far = off(800)
+    await call('/app/sync', {
+      token: collectorToken,
+      body: {
+        properties: [
+          { id: H3, address: 'Plot 30, Merge Street', lat: far[0], lng: G[1], days: [2], registeredAt: daysAgo(2) },
+          { id: H4, address: 'Plot 30 Merge St', lat: far[0] + 4 / 111_000, lng: G[1], days: [4], accessNote: 'Blue gate', registeredAt: daysAgo(1) },
+        ],
+        residents: [{ id: randomUUID(), propertyId: H4, fullName: 'Second Registration', phone: '0800 000 3333', consent: true, consentAt: daysAgo(1) }],
+        bins: [
+          { id: B3, propertyId: H3, wasteType: 'General', size: '240 L', qrCode: labels[0], lat: far[0], lng: G[1], createdAt: daysAgo(2) },
+          { id: B4, propertyId: H4, wasteType: 'Recyclable', size: '120 L', qrCode: labels[1], lat: far[0], lng: G[1], createdAt: daysAgo(1) },
+        ],
+      },
+    })
+    const d = (await review()).duplicates.find((x: any) => x.id === H4)
+    assert.equal(d.existing.id, H3)
+    assert.ok(d.distance_m <= 5)
+    assert.equal(d.incoming.bins.length, 1)
+    assert.equal((await call('/api/review/counts', { cookie })).data.duplicates, 2)
+  })
+
+  test('same place: merging moves residents and bins to the household kept', async () => {
+    const r = await call(`/api/review/duplicates/${H4}/merge`, { cookie, body: { keep: 'existing' } })
+    assert.equal(r.status, 200)
+    assert.equal(r.data.kept, H3)
+    const gone = await db.one('select removed_at, merged_into from properties where id = $1', [H4])
+    assert.ok(gone.removed_at)
+    assert.equal(gone.merged_into, H3)
+    const kept = (await call(`/api/households/${H3}`, { cookie })).data
+    assert.equal(kept.bins.length, 2)
+    assert.equal(kept.residents.length, 1)
+    assert.equal(kept.household.access_note, 'Blue gate')
+    assert.ok(!(await call('/api/households', { cookie })).data.households.some((h: any) => h.id === H4))
+    assert.equal((await call(`/api/review/duplicates/${H4}/merge`, { cookie, body: { keep: 'existing' } })).status, 409)
+  })
+
+  test('a phone that still has the merged household sends records to the one kept', async () => {
+    const lateBin = randomUUID()
+    const rep = randomUUID()
+    await call('/app/sync', {
+      token: collectorToken,
+      body: {
+        bins: [{ id: lateBin, propertyId: H4, wasteType: 'Organic', size: '120 L', qrCode: labels[2], lat: off(800)[0], lng: G[1], createdAt: now() }],
+        reports: [{ id: rep, kind: 'Full bin', propertyId: H4, reportedAt: now() }],
+      },
+    })
+    assert.equal((await db.one('select property_id from bins where id = $1', [lateBin])).property_id, H3)
+    assert.equal((await db.one('select property_id from reports where id = $1', [rep])).property_id, H3)
+    assert.ok(!(await call('/app/bootstrap', { token: collectorToken })).data.households.some((h: any) => h.id === H4))
+  })
+
+  test('different places: the warning clears and both households stay', async () => {
+    assert.equal((await call(`/api/review/duplicates/${H2}/separate`, { cookie, body: {} })).status, 200)
+    const hs = (await call('/api/households', { cookie })).data.households
+    assert.equal(hs.find((h: any) => h.id === H2).possible_duplicate_of, null)
+    assert.ok(hs.some((h: any) => h.id === H1))
+    assert.equal((await call(`/api/review/duplicates/${H2}/separate`, { cookie, body: {} })).status, 409)
+    assert.deepEqual((await call('/api/review/counts', { cookie })).data, { duplicates: 0, corrections: 0 })
+  })
+
+  test('every decision is in the audit log, with no resident names', async () => {
+    const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
+    for (const a of ['duplicate.merge', 'duplicate.separate', 'correction.approve', 'correction.reject']) assert.ok(entries.some((e: any) => e.action === a), a)
+    const merge = entries.find((e: any) => e.action === 'duplicate.merge')
+    assert.match(merge.summary, /Plot 30 Merge St and Plot 30, Merge Street/)
+    assert.ok(!JSON.stringify(entries).includes('Second Registration'))
+    const appr = entries.find((e: any) => e.action === 'correction.approve' && /Bin size/.test(e.summary))
+    assert.match(appr.summary, /240 L → 120 L/)
+  })
+})
+
+describe('contractors', () => {
+  let K = ''
+  test('an admin adds a contractor; names are unique and details are checked', async () => {
+    const r = await call('/api/contractors', { cookie, body: { name: 'Test Waste Ltd', contactName: 'Test Manager', phone: '0800 000 4444', email: 'ops@waste.example' } })
+    assert.equal(r.status, 201)
+    K = r.data.contractor.id
+    assert.equal((await call('/api/contractors', { cookie, body: { name: 'test waste LTD' } })).status, 409)
+    assert.equal((await call('/api/contractors', { cookie, body: { name: 'Other Ltd', email: 'not-an-email' } })).status, 400)
+  })
+
+  test('a collector is linked to one contractor', async () => {
+    assert.equal((await call(`/api/collectors/${collectorId}/contractor`, { cookie, method: 'PUT', body: { contractorId: K } })).status, 200)
+    const c = (await call('/api/collectors', { cookie })).data.collectors.find((x: any) => x.id === collectorId)
+    assert.equal(c.contractor_name, 'Test Waste Ltd')
+    assert.equal((await call(`/api/collectors/${collectorId}/contractor`, { cookie, method: 'PUT', body: { contractorId: randomUUID() } })).status, 400)
+  })
+
+  test('the scorecard adds up the work on its collectors’ rounds', async () => {
+    const r = (await call('/api/contractors', { cookie })).data
+    const k = r.contractors.find((x: any) => x.id === K)
+    const homes = (await db.one('select count(*)::int as n from properties where collector_id = $1 and removed_at is null', [collectorId])).n
+    const verified = (await db.one(`select count(*)::int as n from scans where collector_id = $1 and result = 'collected'`, [collectorId])).n
+    assert.equal(k.stats.collectors, 1)
+    assert.equal(k.stats.households, homes)
+    assert.equal(k.stats.verified, verified)
+    assert.equal(k.stats.due, k.stats.collected + k.stats.missed)
+    assert.ok(k.stats.due > 0)
+    assert.equal(k.stats.rate, k.stats.collected / k.stats.due)
+    assert.equal(r.unassigned.households + k.stats.households, (await db.one('select count(*)::int as n from properties where collector_id is not null and removed_at is null')).n)
+  })
+
+  test('one contractor’s page shows each collector and every day', async () => {
+    const d = (await call(`/api/contractors/${K}`, { cookie })).data
+    assert.equal(d.contractor.name, 'Test Waste Ltd')
+    assert.equal(d.collectors.length, 1)
+    assert.equal(d.collectors[0].name, 'Test Collector One')
+    assert.equal(d.series.length, 30)
+    assert.equal(d.series.reduce((a: number, x: any) => a + x.due, 0), d.stats.due)
+    assert.equal((await call(`/api/contractors/${randomUUID()}`, { cookie })).status, 404)
+  })
+
+  test('scorecards download as CSV', async () => {
+    const one = await call(`/api/contractors/${K}?format=csv&from=2026-01-01&to=2026-01-31`, { cookie })
+    assert.equal(one.status, 200)
+    assert.match(one.res.headers.get('content-disposition') ?? '', /swas-scorecard-test-waste-ltd-2026-01-01-to-2026-01-31\.csv/)
+    assert.match(one.data, /Scorecard: Test Waste Ltd/)
+    assert.match(one.data, /Collection rate/)
+    const all = await call('/api/contractors?format=csv', { cookie })
+    assert.match(all.data, /Test Waste Ltd,Active/)
+  })
+
+  test('a switched-off contractor gets no new collectors, and can be switched back on', async () => {
+    assert.equal((await call(`/api/contractors/${K}`, { cookie, method: 'PATCH', body: { name: 'Test Waste Services' } })).status, 200)
+    await call(`/api/contractors/${K}/deactivate`, { cookie, body: {} })
+    assert.equal((await call(`/api/collectors/${collectorId}/contractor`, { cookie, method: 'PUT', body: { contractorId: K } })).status, 400)
+    await call(`/api/contractors/${K}/reactivate`, { cookie, body: {} })
+    assert.equal((await call(`/api/collectors/${collectorId}/contractor`, { cookie, method: 'PUT', body: { contractorId: K } })).status, 200)
+  })
+
+  test('contractor changes are in the audit log', async () => {
+    const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
+    for (const a of ['contractor.add', 'contractor.edit', 'contractor.deactivate', 'contractor.reactivate', 'collector.contractor']) assert.ok(entries.some((e: any) => e.action === a), a)
+    assert.ok(entries.some((e: any) => /from no contractor to Test Waste Ltd/.test(e.summary)))
+    assert.ok(entries.some((e: any) => e.action === 'contractor.edit' && e.before.name === 'Test Waste Ltd' && e.after.name === 'Test Waste Services'))
+  })
+})
+
+describe('admin team and roles', () => {
+  const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
+  const login = async (username: string, password: string) => {
+    const r = await call('/api/auth/login', { body: { username, password } })
+    return { status: r.status, cookie: (r.res.headers.get('set-cookie') ?? '').split(';')[0], data: r.data }
+  }
+  let viewerId = ''
+  let viewerCookie = ''
+  let opsId = ''
+  let opsCookie = ''
+  let me = ''
+
+  test('the first admin is a super admin, and sign-in says the role', async () => {
+    const r = await call('/api/auth/me', { cookie })
+    assert.equal(r.data.admin.role, 'super_admin')
+    me = r.data.admin.id
+  })
+  test('a super admin invites a viewer by email; no password exists until they choose one', async () => {
+    const r = await call('/api/admins', { cookie, body: { name: 'Test Viewer', username: 'viewer1', email: 'viewer@test.example', role: 'viewer' } })
+    assert.equal(r.status, 201)
+    assert.equal(r.data.emailed, true)
+    assert.equal(r.data.link, undefined, 'the link only goes by email')
+    viewerId = r.data.admin.id
+    assert.equal(mailer.sent.at(-1)!.to, 'viewer@test.example')
+    assert.match(mailer.sent.at(-1)!.text, /\/set-password\?token=/)
+    assert.equal((await login('viewer1', 'anything-at-all')).status, 401)
+  })
+  test('usernames and emails must be unique', async () => {
+    assert.equal((await call('/api/admins', { cookie, body: { name: 'Again', username: 'viewer1', email: 'other@test.example', role: 'viewer' } })).status, 409)
+    assert.equal((await call('/api/admins', { cookie, body: { name: 'Again', username: 'viewer2', email: 'VIEWER@test.example', role: 'viewer' } })).status, 409)
+  })
+  test('the link greets them, sets the password once, and then stops working', async () => {
+    const token = linkToken()
+    const info = await call(`/api/auth/link?token=${token}`)
+    assert.equal(info.data.username, 'viewer1')
+    assert.equal(info.data.purpose, 'invite')
+    assert.equal((await call('/api/auth/set-password', { body: { token, password: 'short' } })).status, 400)
+    assert.equal((await call('/api/auth/set-password', { body: { token, password: 'viewer-password-1' } })).status, 200)
+    assert.equal((await call('/api/auth/set-password', { body: { token, password: 'viewer-password-2' } })).status, 400)
+    assert.equal((await call(`/api/auth/link?token=${token}`)).status, 400)
+    const l = await login('viewer1', 'viewer-password-1')
+    assert.equal(l.status, 200)
+    assert.equal(l.data.admin.role, 'viewer')
+    viewerCookie = l.cookie
+  })
+  test('a viewer can look and download but not change anything', async () => {
+    assert.equal((await call('/api/households', { cookie: viewerCookie })).status, 200)
+    assert.equal((await call('/api/collections?format=csv', { cookie: viewerCookie })).status, 200)
+    const r = await call('/api/qr/generate', { cookie: viewerCookie, body: { count: 1 } })
+    assert.equal(r.status, 403)
+    assert.equal(r.data.code, 'view_only')
+    assert.equal((await call('/api/admins', { cookie: viewerCookie, body: { name: 'Sneaky', username: 'sneaky', email: 's@test.example', role: 'super_admin' } })).status, 403)
+    // ...but can still mark notifications read
+    assert.equal((await call('/api/events/read-all', { cookie: viewerCookie, body: {} })).status, 200)
+  })
+  test('operations can do day-to-day work but not manage the team', async () => {
+    const r = await call('/api/admins', { cookie, body: { name: 'Test Ops', username: 'ops1', email: 'ops@test.example', role: 'operations' } })
+    opsId = r.data.admin.id
+    await call('/api/auth/set-password', { body: { token: linkToken(), password: 'ops-password-123' } })
+    opsCookie = (await login('ops1', 'ops-password-123')).cookie
+    assert.ok([200, 201].includes((await call('/api/qr/generate', { cookie: opsCookie, body: { count: 1 } })).status))
+    assert.equal((await call(`/api/admins/${viewerId}`, { method: 'PATCH', cookie: opsCookie, body: { role: 'super_admin' } })).status, 403)
+    assert.equal((await call('/api/admins', { cookie: opsCookie })).status, 200, 'everyone can see the team')
+  })
+  test('a role change applies straight away', async () => {
+    assert.equal((await call(`/api/admins/${viewerId}`, { method: 'PATCH', cookie, body: { role: 'operations' } })).status, 200)
+    assert.ok([200, 201].includes((await call('/api/qr/generate', { cookie: viewerCookie, body: { count: 1 } })).status))
+    await call(`/api/admins/${viewerId}`, { method: 'PATCH', cookie, body: { role: 'viewer' } })
+  })
+  test('nobody changes their own role or switches themselves off, and one super admin always stays', async () => {
+    assert.equal((await call(`/api/admins/${me}`, { method: 'PATCH', cookie, body: { role: 'viewer' } })).status, 400)
+    assert.equal((await call(`/api/admins/${me}/deactivate`, { cookie, body: {} })).status, 400)
+    // With a second super admin, the first one can be changed by them
+    await call(`/api/admins/${opsId}`, { method: 'PATCH', cookie, body: { role: 'super_admin' } })
+    assert.equal((await call(`/api/admins/${me}`, { method: 'PATCH', cookie: opsCookie, body: { role: 'operations' } })).status, 200)
+    // Now ops is the only super admin: they can't demote themselves
+    assert.equal((await call(`/api/admins/${opsId}`, { method: 'PATCH', cookie: opsCookie, body: { role: 'operations' } })).status, 400)
+    // Put things back
+    await call(`/api/admins/${me}`, { method: 'PATCH', cookie: opsCookie, body: { role: 'super_admin' } })
+    assert.equal((await call(`/api/admins/${opsId}`, { method: 'PATCH', cookie, body: { role: 'operations' } })).status, 200)
+  })
+  test('the last super admin can’t be switched off or demoted', async () => {
+    await call(`/api/admins/${opsId}`, { method: 'PATCH', cookie, body: { role: 'super_admin' } })
+    await call(`/api/admins/${opsId}/deactivate`, { cookie, body: {} })
+    const r = await call(`/api/admins/${me}`, { method: 'PATCH', cookie: opsCookie, body: { role: 'viewer' } })
+    assert.equal(r.status, 401, 'switched-off ops is signed out')
+    await call(`/api/admins/${opsId}/reactivate`, { cookie, body: {} })
+    await call(`/api/admins/${opsId}`, { method: 'PATCH', cookie, body: { role: 'operations' } })
+  })
+  test('switching an admin off signs them out; a reset link sets a new password', async () => {
+    assert.equal((await call(`/api/admins/${viewerId}/deactivate`, { cookie, body: {} })).status, 200)
+    assert.equal((await call('/api/auth/me', { cookie: viewerCookie })).status, 401)
+    assert.equal((await login('viewer1', 'viewer-password-1')).status, 401)
+    assert.equal((await call(`/api/admins/${viewerId}/send-link`, { cookie, body: {} })).status, 400, 'switch on first')
+    await call(`/api/admins/${viewerId}/reactivate`, { cookie, body: {} })
+    const r = await call(`/api/admins/${viewerId}/send-link`, { cookie, body: {} })
+    assert.equal(r.data.purpose, 'reset')
+    await call('/api/auth/set-password', { body: { token: linkToken(), password: 'viewer-password-new' } })
+    assert.equal((await login('viewer1', 'viewer-password-1')).status, 401)
+    assert.equal((await login('viewer1', 'viewer-password-new')).status, 200)
+  })
+  test('only the newest link works', async () => {
+    await call(`/api/admins/${viewerId}/send-link`, { cookie, body: {} })
+    const first = linkToken()
+    await call(`/api/admins/${viewerId}/send-link`, { cookie, body: {} })
+    assert.equal((await call(`/api/auth/link?token=${first}`)).status, 400)
+    assert.equal((await call(`/api/auth/link?token=${linkToken()}`)).status, 200)
+  })
+})
+
+describe('audit log', () => {
+  const log = async (q = '') => (await call(`/api/audit${q}`, { cookie })).data
+  test('admin changes are recorded with who, what and the state before and after', async () => {
+    const r = await log('?entity=household')
+    const days = r.entries.find((e: any) => e.action === 'household.days')
+    assert.ok(days, 'collection days change is logged')
+    assert.equal(days.actor_name, 'Test Admin')
+    assert.equal(days.actor_kind, 'admin')
+    assert.ok(Array.isArray(days.before.collection_days) && Array.isArray(days.after.collection_days))
+    assert.match(days.summary, /Changed collection days for/)
+  })
+  test('the team, sign-ins, collector syncs and data downloads are recorded', async () => {
+    const all = (await log('?limit=500')).entries.map((e: any) => e.action)
+    for (const a of ['admin.invite', 'admin.edit', 'admin.deactivate', 'admin.joined', 'admin.sign_in', 'collector.sync', 'collector.approve', 'resident.export', 'resident.erase', 'qr.generate', 'area.add']) assert.ok(all.includes(a), `${a} is logged`)
+  })
+  test('a role change says from and to', async () => {
+    const e = (await log('?entity=admin&limit=500')).entries.find((x: any) => x.action === 'admin.edit' && /role from/.test(x.summary))
+    assert.ok(e)
+    assert.notEqual(e.before.role, e.after.role)
+  })
+  test('erasing a resident leaves no name or phone in the log', async () => {
+    const text = JSON.stringify((await log('?limit=500')).entries)
+    assert.ok(!text.includes('Test Resident'))
+    assert.ok(!text.includes('0800 000 1111'))
+    const er = (await log('?entity=resident')).entries[0]
+    assert.equal(er.before.erased, false)
+    assert.equal(er.after.erased, true)
+  })
+  test('failed sign-ins are recorded with the username, never the password', async () => {
+    await call('/api/auth/login', { body: { username: 'nobody-here', password: 'secret-guess-123' } })
+    const e = (await log('?q=nobody-here')).entries[0]
+    assert.equal(e.action, 'admin.sign_in_failed')
+    assert.ok(!JSON.stringify(e).includes('secret-guess-123'))
+  })
+  test('the chain checks out', async () => {
+    const v = (await call('/api/audit/verify', { cookie })).data
+    assert.equal(v.ok, true)
+    assert.ok(v.count > 10)
+  })
+  test('the database refuses to change or delete entries', async () => {
+    await assert.rejects(db.query("update audit_log set summary = 'nothing happened' where id = 1"))
+    await assert.rejects(db.query('delete from audit_log where id = 1'))
+  })
+  test('if someone gets round that and edits an entry, the check finds it', async () => {
+    const orig = (await db.one<{ summary: string }>('select summary from audit_log where id = 2'))!.summary
+    await db.query('alter table audit_log disable trigger audit_log_no_update')
+    await db.query("update audit_log set summary = 'nothing happened' where id = 2")
+    const v = (await call('/api/audit/verify', { cookie })).data
+    assert.equal(v.ok, false)
+    assert.equal(v.brokenAt, 2)
+    await db.query('update audit_log set summary = $1 where id = 2', [orig])
+    await db.query('alter table audit_log enable trigger audit_log_no_update')
+    assert.equal((await call('/api/audit/verify', { cookie })).data.ok, true)
+  })
+  test('the log downloads as CSV, safe to open in Excel', async () => {
+    await call('/api/bins/' + B1 + '/retire', { cookie, body: { reason: '=HYPERLINK("http://bad.example")' } })
+    const r = await call('/api/audit?format=csv', { cookie })
+    assert.equal(r.status, 200)
+    assert.match(r.data, /What happened/)
+    assert.ok(!/,"?=HYPERLINK/.test(r.data), 'formula is not left at the start of a cell')
+  })
+})
+
 describe('passwords and sign-out', () => {
   test('admin changes password; the old one stops working', async () => {
     assert.equal((await call('/api/auth/password', { cookie, body: { current: ADMIN_PW, next: 'short' } })).status, 400)

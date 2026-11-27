@@ -33,6 +33,8 @@ interface Props {
   height?: number | string
   /** Collectors' phones right now, with the path each took today */
   live?: LivePosition[]
+  /** Move the map here (change `key` to move again to the same place) */
+  focus?: { at: [number, number]; zoom?: number; key: number } | null
 }
 
 export const STATUS_COLOR = { collected: '#1d8a4a', missed: '#b42335', pending: '#8a9190', none: '#2457c5' } as const
@@ -110,7 +112,7 @@ function loadGoogle(): Promise<any> {
   return loading
 }
 
-function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [] }: Props) {
+function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [], focus }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const drawn = useRef<any[]>([])
@@ -140,6 +142,14 @@ function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 4
       gestureHandling: 'cooperative',
     })
   }, [g])
+
+  // Move to a chosen place when asked
+  useEffect(() => {
+    const m = map.current
+    if (!g || !m || !focus) return
+    m.panTo({ lat: focus.at[0], lng: focus.at[1] })
+    m.setZoom(focus.zoom ?? Math.max(m.getZoom() ?? 12, 16))
+  }, [g, focus?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fit to everything once there is something to show, and when the set of things changes
   const fitKey = `${points.length}:${areas.map((a) => a.id).join()}`
@@ -270,7 +280,7 @@ const liveIcon = (c: LivePosition) =>
     html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:${isStale(c.at) ? STALE_COLOR : LIVE_COLOR};color:#fff;font:700 11px 'Urbanist Variable',sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3)">${initials(c.name)}</span>`,
   })
 
-function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [] }: Props) {
+function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [], focus }: Props) {
   const all: [number, number][] = [...points.map((p) => [p.lat, p.lng] as [number, number]), ...areas.flatMap((a) => a.polygon)]
   const fitKey = `${points.length}:${areas.map((a) => a.id).join()}`
   return (
@@ -278,6 +288,7 @@ function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 
       <MapContainer center={ABUJA} zoom={12} scrollWheelZoom className={onMapClick ? 'h-full w-full cursor-crosshair' : 'h-full w-full'}>
         <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' maxZoom={19} />
         <FitTo points={all} fitKey={fitKey} />
+        {focus && <FocusOn focus={focus} />}
         {areas.map((a) => (
           <Polygon key={a.id} positions={a.polygon} pathOptions={{ color: '#063B19', weight: a.highlight ? 3 : 2, fillColor: '#063B19', fillOpacity: a.highlight ? 0.14 : 0.06, dashArray: a.highlight ? undefined : '6 4' }}>
             <Tooltip sticky>{a.name}</Tooltip>
@@ -308,4 +319,13 @@ function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 
       </MapContainer>
     </div>
   )
+}
+
+/* Fly to a place when asked (e.g. "show this collector" on the Map view) */
+function FocusOn({ focus }: { focus: NonNullable<Props['focus']> }) {
+  const map = useMap()
+  useEffect(() => {
+    map.flyTo(focus.at, focus.zoom ?? Math.max(map.getZoom(), 16), { duration: 0.6 })
+  }, [focus.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }

@@ -48,7 +48,7 @@ function List() {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <RowLink to={`/pilot/reports/${r.id}`}>{r.kind}</RowLink>
+                  <RowLink to={`/reports/${r.id}`}>{r.kind}</RowLink>
                   {r.note && <div className="max-w-[320px] truncate text-[12px] text-ink-2">{r.note}</div>}
                 </td>
                 <td>{r.address ?? (r.bin_code ? r.bin_code : 'GPS only')}</td>
@@ -86,7 +86,7 @@ function Detail() {
   const after = photos.filter((p) => p.owner_type === 'report_after')
   return (
     <div>
-      <Link to="/pilot/reports" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+      <Link to="/reports" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
         <ArrowLeft className="size-4" /> Reports
       </Link>
       <PageHeader title={r.kind} subtitle={`Reported ${fmtDateTime(r.reported_at)} by ${r.collector_name}`}>
@@ -104,7 +104,7 @@ function Detail() {
               </div>
               <div>
                 <dt className="text-ink-2">Household</dt>
-                <dd className="font-semibold">{r.property_id ? <RowLink to={`/pilot/households/${r.property_id}`}>{r.address}</RowLink> : '-'}</dd>
+                <dd className="font-semibold">{r.property_id ? <RowLink to={`/households/${r.property_id}`}>{r.address}</RowLink> : '-'}</dd>
               </div>
               <div>
                 <dt className="text-ink-2">Arrived on server</dt>

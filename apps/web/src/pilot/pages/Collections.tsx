@@ -119,7 +119,7 @@ function Log({ params, from, to, set }: { params: URLSearchParams; from: string;
                   <div className="text-[12px] text-ink-2">{s.qr_code}</div>
                 </td>
                 <td>
-                  <RowLink to={`/pilot/households/${s.property_id}`}>{s.address}</RowLink>
+                  <RowLink to={`/households/${s.property_id}`}>{s.address}</RowLink>
                   {s.area_name && <div className="text-[12px] text-ink-2">{s.area_name}</div>}
                 </td>
                 <td className="whitespace-nowrap">{s.collector_name}</td>
@@ -170,7 +170,7 @@ function Missed({ from, to }: { from: string; to: string }) {
               <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
               <td>{r.bin_code}</td>
               <td>
-                <RowLink to={`/pilot/households/${r.property_id}`}>{r.address}</RowLink>
+                <RowLink to={`/households/${r.property_id}`}>{r.address}</RowLink>
               </td>
               <td>{r.area_name ?? '-'}</td>
             </tr>

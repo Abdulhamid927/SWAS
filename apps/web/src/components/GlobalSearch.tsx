@@ -40,7 +40,7 @@ const pages: { title: string; to: string; icon: LucideIcon; words: string }[] = 
   { title: 'Schedules', to: '/schedules', icon: CalendarDays, words: 'pickup days calendar' },
   { title: 'Contractors', to: '/contractors', icon: Building2, words: 'companies scorecards' },
   { title: 'Audit log', to: '/audit', icon: ScrollText, words: 'history changes activity' },
-  { title: 'Admin team & roles', to: '/settings', icon: Settings, words: 'settings staff permissions invite' },
+  { title: 'Admin team & roles', to: '/team', icon: Settings, words: 'settings staff permissions invite' },
   { title: 'Help & support', to: '/help', icon: LifeBuoy, words: 'how to guide faq contact' },
 ]
 

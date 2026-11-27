@@ -79,7 +79,6 @@ export function AuthLayout({ eyebrow, title, subtitle, children }: { eyebrow: st
                 <p className="mt-1 text-[9px] font-medium tracking-[0.16em] text-ink-3 uppercase">by Urbanice · AEPB</p>
               </div>
             </div>
-            <span className="rounded-full border border-line px-3 py-1.5 text-[11px] font-medium text-ink-2">Prototype</span>
           </header>
 
           <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-10 md:py-12">

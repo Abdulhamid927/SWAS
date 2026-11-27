@@ -18,6 +18,8 @@ export interface DueRow {
   property_id: string
   address: string
   area_name: string | null
+  /** Whose round the household is on now */
+  collector_id: string | null
   status: 'collected' | 'missed' | 'pending'
 }
 
@@ -26,8 +28,8 @@ export async function dueBetween(db: Db, from: string, to: string): Promise<DueR
   const end = to > today ? today : to
   if (from > end) return []
   const bins = (
-    await db.query<{ id: string; code: string; property_id: string; address: string; area_name: string | null; days: number[]; created_at: string; retired_at: string | null }>(
-      `select b.id, b.code, b.property_id, p.address, a.name as area_name, p.collection_days as days, b.created_at, b.retired_at
+    await db.query<{ id: string; code: string; property_id: string; address: string; area_name: string | null; collector_id: string | null; days: number[]; created_at: string; retired_at: string | null }>(
+      `select b.id, b.code, b.property_id, p.address, a.name as area_name, p.collector_id, p.collection_days as days, b.created_at, b.retired_at
          from bins b join properties p on p.id = b.property_id left join areas a on a.id = p.area_id
         where p.removed_at is null`,
     )
@@ -48,7 +50,7 @@ export async function dueBetween(db: Db, from: string, to: string): Promise<DueR
       if (b.retired_at && localDate(b.retired_at) <= date) continue
       if (!(b.days ?? []).includes(wd)) continue
       const collected = done.has(`${b.id}|${date}`)
-      out.push({ date, bin_id: b.id, bin_code: b.code, property_id: b.property_id, address: b.address, area_name: b.area_name, status: collected ? 'collected' : date < today ? 'missed' : 'pending' })
+      out.push({ date, bin_id: b.id, bin_code: b.code, property_id: b.property_id, address: b.address, area_name: b.area_name, collector_id: b.collector_id, status: collected ? 'collected' : date < today ? 'missed' : 'pending' })
     }
   }
   return out

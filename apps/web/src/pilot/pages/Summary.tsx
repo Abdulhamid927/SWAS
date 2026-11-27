@@ -157,7 +157,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 /* Stacked bars: collected (green) + missed (red); grey = due but today, not decided yet */
-function DailyChart({ series }: { series: SummaryData['series'] }) {
+export function DailyChart({ series }: { series: { date: string; due: number; collected: number; missed: number }[] }) {
   const max = Math.max(1, ...series.map((d) => d.due))
   const H = 160
   const w = Math.max(6, Math.min(28, Math.floor(860 / Math.max(series.length, 1)) - 4))

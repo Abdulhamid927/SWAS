@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router'
-import { FlaskConical } from 'lucide-react'
+import { Outlet, useLocation } from 'react-router'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
-import { verifySession } from '../auth/auth'
-import { isPilotPath, setMode, useMode } from '../pilot/mode'
+import { verifySession, useRole } from '../auth/auth'
+import { Eye } from 'lucide-react'
 
 const KEY = 'swas.sidebarCollapsed'
 const NARROW = '(max-width: 1023px)'
@@ -37,6 +36,7 @@ export function AppShell() {
   const phone = useMedia(PHONE)
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const role = useRole()
   // A saved server sign-in may have expired: check once on load
   useEffect(() => {
     void verifySession()
@@ -76,8 +76,13 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col gap-5 sm:gap-6">
         <TopBar onMenu={phone ? () => setMenuOpen(true) : undefined} />
         <main className="min-w-0 flex-1">
+          {role === 'viewer' && (
+            <p role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-info-50 px-4 py-2.5 text-[13px] font-medium text-info">
+              <Eye className="size-4 shrink-0" />
+              You can look at everything and download reports. Your role can’t change anything.
+            </p>
+          )}
           <ScrollToTop />
-          {!isPilotPath(pathname) && <DemoBanner />}
           <Outlet />
         </main>
       </div>
@@ -92,20 +97,4 @@ function ScrollToTop() {
     window.scrollTo(0, 0)
   }, [pathname])
   return null
-}
-
-/* Every page that shows sample data says so, so nobody mistakes it for pilot results */
-function DemoBanner() {
-  const mode = useMode()
-  return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-accent-50 px-4 py-2.5 text-[13px] text-accent-dark">
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold tracking-[0.04em] text-white uppercase">
-        <FlaskConical className="size-3" /> Demo
-      </span>
-      <span className="flex-1 font-medium">Sample city data showing the full product. These are not pilot results.</span>
-      <Link to="/pilot" onClick={() => setMode('pilot')} className="font-semibold underline">
-        {mode === 'pilot' ? 'Back to the pilot' : 'Switch to pilot data'}
-      </Link>
-    </div>
-  )
 }

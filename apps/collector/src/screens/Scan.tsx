@@ -11,6 +11,7 @@ import { ArrowLeft, Keyboard, Flashlight, CircleCheck, TriangleAlert, CircleHelp
 import { useStore, getState, binForLabel, householdOf, parseLabel, todaysStops, distanceM, fmtDistance, fmtTime, addPickup, addReport, newId, type Bin, type Household, type Stop } from '../store'
 import { currentFix, useLocation, type Fix } from '../geo'
 import { Button, Chip, ErrorNote, Sheet, cx } from '../ui'
+import { FixChip, FixHouseholdSheet } from './Fix'
 
 /* ================= 1. Scanner ================= */
 type CamState = 'starting' | 'on' | 'denied' | 'none'
@@ -376,13 +377,14 @@ export function SkipSheet({ open, onClose, bins, house, fix, code, onSaved }: { 
 export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | null; onClose: () => void; onScan: (s: Stop) => void; onSaved: (m: string) => void }) {
   const { fix } = useLocation()
   const [skip, setSkip] = useState(false)
+  const [fixing, setFixing] = useState(false)
   if (!stop) return null
   const h = stop.household
   const away = fix ? distanceM([fix.lat, fix.lng], [h.lat, h.lng]) : null
   const area = getState().day?.areas.find((a) => a.id === h.area_id)?.name
   return (
     <>
-      <Sheet open={!skip} onClose={onClose} title={h.address}>
+      <Sheet open={!skip && !fixing} onClose={onClose} title={h.address}>
         <p className="mt-0.5 text-[14px] text-ink-2">{[h.district, area, away != null && `${fmtDistance(away)} away`].filter(Boolean).join(' · ')}</p>
         {stop.status !== 'pending' && (
           <p className="mt-3">
@@ -403,6 +405,9 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
                 <span className="text-[13px] text-ink-2">
                   {b.size} · {b.waste_type}
                 </span>
+                <span className="mt-1 block empty:hidden">
+                  <FixChip targetId={b.id} />
+                </span>
               </span>
               {b.qr_code && <Chip tone="brand">{b.qr_code}</Chip>}
             </li>
@@ -420,8 +425,12 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
               <CircleSlash className="size-5" /> Couldn’t collect or blocked
             </Button>
           )}
+          <Button variant="link" className="w-full" onClick={() => setFixing(true)}>
+            Address or bin details wrong? Report a mistake
+          </Button>
         </div>
       </Sheet>
+      <FixHouseholdSheet stop={stop} open={fixing} onClose={() => setFixing(false)} onSaved={(m) => (setFixing(false), onSaved(m))} />
       {stop.bins.length > 0 && <SkipSheet open={skip} onClose={() => setSkip(false)} bins={stop.bins} house={h} fix={fix} onSaved={(m) => (setSkip(false), onSaved(m))} />}
     </>
   )

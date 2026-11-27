@@ -15,6 +15,7 @@ import type { Config } from './config'
 import type { Db, Queryable } from './db'
 import { addEvent } from './events'
 import { distanceM, inPolygon, type LatLng } from './lib'
+import { CORRECTION_KINDS, KIND_LABEL, SCAN_TO, SIZES, WASTE_TYPES, currentTarget, liveHousehold, valueWords } from './review'
 
 const When = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'must be a date and time')
 const Lat = z.number().min(-90).max(90)
@@ -45,10 +46,15 @@ export const SyncBody = z.object({
     .max(500)
     .default([]),
   resolutions: z.array(z.object({ reportId: z.string().uuid(), resolution: z.string().trim().min(3).max(1000), resolvedAt: When })).max(500).default([]),
+  /** A collector asking an admin to fix a record that already reached the server */
+  corrections: z
+    .array(z.object({ id: z.string().uuid(), kind: z.enum(CORRECTION_KINDS), targetId: z.string().uuid(), to: z.string().trim().min(1).max(200), note: z.string().trim().max(500).optional(), createdAt: When }))
+    .max(200)
+    .default([]),
 })
 export type SyncBatch = z.infer<typeof SyncBody>
 
-type Kind = 'properties' | 'residents' | 'bins' | 'scans' | 'reports' | 'resolutions'
+type Kind = 'properties' | 'residents' | 'bins' | 'scans' | 'reports' | 'resolutions' | 'corrections'
 export interface SyncResult {
   accepted: Record<Kind, string[]>
   rejected: { type: Kind; id: string; reason: string }[]
@@ -65,7 +71,7 @@ async function exists(q: Queryable, sql: string, params: unknown[]) {
 }
 
 export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBatch): Promise<SyncResult> {
-  const out: SyncResult = { accepted: { properties: [], residents: [], bins: [], scans: [], reports: [], resolutions: [] }, rejected: [], serverTime: new Date().toISOString() }
+  const out: SyncResult = { accepted: { properties: [], residents: [], bins: [], scans: [], reports: [], resolutions: [], corrections: [] }, rejected: [], serverTime: new Date().toISOString() }
   const counts = { households: 0, duplicates: 0, scans: 0, unverified: 0, reports: 0 }
   const areas = (await db.query<{ id: string; polygon: LatLng[] }>('select id, polygon from areas')).rows
 
@@ -97,7 +103,7 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     counts.households++
     if (near) {
       counts.duplicates++
-      await addEvent(q, 'duplicate', 'Possible duplicate household', { detail: `${p.address} is within ${cfg.duplicateRadiusM} m of another registered household`, link: `/pilot/households/${p.id}` })
+      await addEvent(q, 'duplicate', 'Possible duplicate household', { detail: `${p.address} is within ${cfg.duplicateRadiusM} m of another registered household`, link: '/review' })
     }
   })
 
@@ -105,7 +111,7 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (await exists(q, 'select 1 from residents where id = $1', [r.id])) return
     if (!r.consent) throw new Reject('consent_missing: the resident has not agreed to their details being stored')
     if (!(await exists(q, 'select 1 from properties where id = $1', [r.propertyId]))) throw new Reject('unknown_household: send the household first')
-    await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by) values ($1, $2, $3, $4, true, $5, $6)', [r.id, r.propertyId, r.fullName, r.phone, deviceTime(r.consentAt), me.id])
+    await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by) values ($1, $2, $3, $4, true, $5, $6)', [r.id, await liveHousehold(q, r.propertyId), r.fullName, r.phone, deviceTime(r.consentAt), me.id])
   })
 
   await each('bins', b.bins, async (q, x) => {
@@ -116,7 +122,7 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (!qr) throw new Reject(`unknown_qr: ${x.qrCode} isn't one of our labels`)
     if (qr.state === 'retired') throw new Reject(`qr_retired: ${x.qrCode} was retired`)
     if (qr.state === 'linked') throw new Reject(`qr_in_use: ${x.qrCode} is already on another bin`)
-    await q.query('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_by, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [x.id, x.propertyId, x.wasteType, x.size, x.qrCode, x.lat, x.lng, me.id, deviceTime(x.createdAt)])
+    await q.query('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_by, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [x.id, await liveHousehold(q, x.propertyId), x.wasteType, x.size, x.qrCode, x.lat, x.lng, me.id, deviceTime(x.createdAt)])
     await q.query(`update qr_codes set state = 'linked' where code = $1`, [x.qrCode])
   })
 
@@ -145,10 +151,10 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (r.binId && !(await exists(q, 'select 1 from bins where id = $1', [r.binId]))) throw new Reject('unknown_bin')
     if (r.propertyId && !(await exists(q, 'select 1 from properties where id = $1', [r.propertyId]))) throw new Reject('unknown_household')
     await q.query('insert into reports (id, kind, bin_id, property_id, lat, lng, note, collector_id, reported_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-      r.id, r.kind, r.binId ?? null, r.propertyId ?? null, r.lat ?? null, r.lng ?? null, r.note ?? null, me.id, deviceTime(r.reportedAt),
+      r.id, r.kind, r.binId ?? null, r.propertyId ? await liveHousehold(q, r.propertyId) : null, r.lat ?? null, r.lng ?? null, r.note ?? null, me.id, deviceTime(r.reportedAt),
     ])
     counts.reports++
-    await addEvent(q, 'report', `${r.kind} reported`, { detail: `By ${me.name}${r.note ? ` · ${r.note.slice(0, 80)}` : ''}`, link: `/pilot/reports/${r.id}` })
+    await addEvent(q, 'report', `${r.kind} reported`, { detail: `By ${me.name}${r.note ? ` · ${r.note.slice(0, 80)}` : ''}`, link: `/reports/${r.id}` })
   })
 
   await each('resolutions', b.resolutions, async (q, r) => {
@@ -156,7 +162,29 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (!rep) throw new Reject('unknown_report')
     if (rep.status === 'resolved') return
     await q.query(`update reports set status = 'resolved', resolved_at = $2, resolution = $3 where id = $1`, [r.reportId, deviceTime(r.resolvedAt), r.resolution])
-    await addEvent(q, 'report_resolved', `${rep.kind} resolved`, { detail: `By ${me.name}`, link: `/pilot/reports/${r.reportId}` })
+    await addEvent(q, 'report_resolved', `${rep.kind} resolved`, { detail: `By ${me.name}`, link: `/reports/${r.reportId}` })
+  })
+
+  await each('corrections', b.corrections, async (q, c) => {
+    if (await exists(q, 'select 1 from corrections where id = $1', [c.id])) return
+    const cur = await currentTarget(q, c.kind, c.targetId)
+    if (!cur) throw new Reject('unknown_record: the record you want to fix isn’t on the server, or was removed')
+    if (c.kind === 'scan_result') {
+      if ((cur as { collector_id?: string }).collector_id !== me.id) throw new Reject('not_yours: you can only correct your own pickups')
+      if (!SCAN_TO.includes(c.to)) throw new Reject('bad_value: choose collected or couldn’t collect')
+      if (c.to === 'not_collected' && (c.note ?? '').length < 3) throw new Reject('note_needed: say why it couldn’t be collected')
+    }
+    if (c.kind === 'bin_size' && !SIZES.includes(c.to)) throw new Reject('bad_value: not a bin size we use')
+    if (c.kind === 'waste_type' && !WASTE_TYPES.includes(c.to)) throw new Reject('bad_value: not a waste type we use')
+    if (c.kind === 'address' && c.to.length < 3) throw new Reject('bad_value: the address is too short')
+    if (cur.value === c.to) throw new Reject('no_change: the record already says that')
+    if (await exists(q, `select 1 from corrections where target_id = $1 and kind = $2 and status = 'pending'`, [c.targetId, c.kind]))
+      throw new Reject('already_waiting: a fix for this is already waiting for an admin')
+    await q.query(
+      'insert into corrections (id, collector_id, kind, target_id, property_id, from_value, to_value, note, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [c.id, me.id, c.kind, c.targetId, cur.property_id, cur.value, c.to, c.note || null, deviceTime(c.createdAt)],
+    )
+    await addEvent(q, 'review', 'Correction to review', { detail: `${me.name}: ${KIND_LABEL[c.kind]} for ${cur.label}, ${valueWords(c.kind, cur.value)} → ${valueWords(c.kind, c.to)}`, link: '/review?tab=corrections' })
   })
 
   await db.query('update collectors set last_sync_at = now(), last_seen_at = now(), pending_count = $2, app_version = coalesce($3, app_version) where id = $1', [me.id, b.pendingAfter ?? 0, b.appVersion ?? null])
@@ -164,7 +192,7 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
   const total = Object.values(out.accepted).reduce((s, a) => s + a.length, 0)
   if (counts.households || counts.scans) {
     const parts = [counts.households && `${counts.households} household${counts.households === 1 ? '' : 's'} registered`, counts.scans && `${counts.scans} scan${counts.scans === 1 ? '' : 's'}`, counts.unverified && `${counts.unverified} GPS unverified`].filter(Boolean)
-    await addEvent(db, counts.unverified ? 'unverified' : 'sync', `${me.name} synced ${total} record${total === 1 ? '' : 's'}`, { detail: parts.join(' · '), link: '/pilot/collectors' })
+    await addEvent(db, counts.unverified ? 'unverified' : 'sync', `${me.name} synced ${total} record${total === 1 ? '' : 's'}`, { detail: parts.join(' · '), link: '/collectors' })
   }
   return out
 }

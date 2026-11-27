@@ -18,8 +18,9 @@ export function Login() {
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
   const signedOut = params.get('out') === '1'
+  const passwordSet = params.get('set') === '1'
 
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(() => (params.get('set') === '1' ? (params.get('u') ?? '') : ''))
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [remember, setRemember] = useState(false)
@@ -30,7 +31,7 @@ export function Login() {
   const passRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    userRef.current?.focus()
+    ;(params.get("set") === "1" && params.get("u") ? passRef : userRef).current?.focus()
     clearSignedOutFlag()
   }, [])
   // Count down while the form is locked
@@ -65,6 +66,12 @@ export function Login() {
 
   return (
     <AuthLayout eyebrow="Smart Waste Administration System" title={<>Sign in to the<br />SWAS dashboard</>} subtitle="For AEPB and Urbanice admins on the waste pilot.">
+      {passwordSet && !error && (
+        <div role="status" className="mb-4 flex items-center justify-center gap-2 rounded-full bg-good-50 px-4 py-2.5 text-[13px] font-medium text-good">
+          <CircleCheck className="size-4 shrink-0" />
+          Password saved. Sign in with it now.
+        </div>
+      )}
       {signedOut && !error && (
         <div role="status" className="mb-4 flex items-center justify-center gap-2 rounded-full bg-good-50 px-4 py-2.5 text-[13px] font-medium text-good">
           <CircleCheck className="size-4 shrink-0" />

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { LifeBuoy, Search, ChevronDown, ArrowRight, Keyboard, BookOpen, MessageCircle, Info } from 'lucide-react'
+import { LifeBuoy, Search, ChevronDown, ArrowRight, Keyboard, BookOpen, MessageCircle } from 'lucide-react'
 import { Card, CardHeader, cx } from '../components/ui'
 
 /* ------------------------------------------------------------------
@@ -10,76 +10,93 @@ import { Card, CardHeader, cx } from '../components/ui'
 
 const guides: { q: string; steps: string[]; to: string; cta: string }[] = [
   {
-    q: 'Register a new bin',
-    steps: ['Go to Bins and press Create bin.', 'Choose the LGA, zone and area, then search for the property (or add a new one).', 'Pick the waste type and size. A collector from that zone is suggested automatically.', 'Print its QR label. The collector activates it with their first scan on site, which locks the bin’s GPS.'],
-    to: '/bins',
-    cta: 'Open Bins',
-  },
-  {
-    q: 'Add a collector and draw their route',
-    steps: ['Go to Collectors and press New collector.', 'Fill in their details, contractor and home zone (where they live).', 'Click on the map to draw their route area. It must stay inside their home zone and can’t overlap anyone else’s.', 'Review the bins inside and assign them in one click.'],
-    to: '/collectors/new',
-    cta: 'New collector',
-  },
-  {
-    q: 'Change the order a collector walks their route',
-    steps: ['Open the collector’s profile and find Today’s walking path.', 'Drag a stop up or down (or use the arrows on a phone).', 'The card shows how much extra walking your order adds. Reset order goes back to the suggested one.'],
+    q: 'Approve a new collector',
+    steps: ['The collector installs the SWAS Collector app and taps “Create an account” with their own email.', 'Once they confirm their email, they appear at the top of Collectors under “Waiting for approval”. The menu shows a number while anyone is waiting.', 'Press Approve. They get an email and can sign in. Decline anyone who isn’t on your field team.'],
     to: '/collectors',
     cta: 'Open Collectors',
   },
   {
-    q: 'Handle a resident’s report',
-    steps: ['Go to Reports. Overdue ones are marked in red.', 'Open the report and assign (or reassign) a collector.', 'The collector fixes it in the field and closes it from their app with an after photo. You don’t close reports yourself.'],
-    to: '/reports',
-    cta: 'Open Reports',
+    q: 'See where collectors are right now',
+    steps: ['Open Map view. Each collector’s phone shows while their app is open, with the path they walked today.', 'Tap a name on the right to go to them on the map.', 'Grey means the phone hasn’t sent a position for over 10 minutes.'],
+    to: '/live-map',
+    cta: 'Open Map view',
   },
   {
-    q: 'Approve corrections and duplicate registrations',
-    steps: ['Go to Review. Corrections are fixes collectors asked for; merges are possible duplicate properties from the field.', 'Check the before and after (or the two records side by side), then approve or decline.', 'Records only change when you approve.'],
-    to: '/review',
-    cta: 'Open Review',
+    q: 'Put a household on a collector’s round',
+    steps: ['Open the household from Households.', 'Under Round, choose the collector and add a short note on how to reach the bin if it helps.', 'To find households nobody collects, use the “Not on a round” filter on Households.'],
+    to: '/households?quick=noround',
+    cta: 'Households not on a round',
   },
   {
-    q: 'Change a zone’s pickup days',
-    steps: ['Go to Schedules and press Edit next to the area.', 'Choose the days and start time. It tells you how many properties will change.', 'Properties with their own schedule aren’t affected. Approve or decline residents’ requests on the same page.'],
+    q: 'Change collection days',
+    steps: ['Go to Schedules. Tap a day next to a household to switch it on or off. It saves straight away.', 'To change many at once, filter by area or collector, then press “Set days for…”.', 'A bin due on one of its days and not scanned by midnight counts as missed.'],
     to: '/schedules',
     cta: 'Open Schedules',
   },
   {
-    q: 'A collector leaves, or a bin is damaged',
-    steps: ['Open the collector, bin or resident and press Deactivate, Retire or Remove.', 'Choose a reason. For a collector, choose who takes over their bins.', 'Nothing is deleted. The record keeps its history and can be brought back.'],
-    to: '/collectors',
-    cta: 'Open Collectors',
+    q: 'Check a possible duplicate household',
+    steps: ['A household registered within 20 m of another shows in Review under “Possible duplicates”, side by side with the one next to it.', 'Compare the address, resident and map. Ask the collector if you’re unsure.', '“Same place: merge” keeps one household and moves the residents, bins and history onto it. “Different places” clears the warning.'],
+    to: '/review?tab=duplicates',
+    cta: 'Open Review',
   },
   {
-    q: 'Send contractors their scorecards',
-    steps: ['On the Overview, press the download button on Contractor scorecards to get all of them in one file.', 'Or open one contractor and press Export scorecard for a per-collector breakdown.', 'Files open in Excel or Google Sheets.'],
+    q: 'Set up contractors and send them a scorecard',
+    steps: ['Go to Contractors and press “Add contractor”. Only the company name is needed.', 'Open the contractor and press “Link collectors”, or pick the contractor on a collector’s page.', 'Choose the dates, then “Download scorecard” for a spreadsheet to send them. “Compare all” puts every contractor side by side.'],
     to: '/contractors',
     cta: 'Open Contractors',
   },
   {
-    q: 'See who changed something',
-    steps: ['Go to Audit log. Every change is listed with who made it and when.', 'Filter by area or person, or search for a bin ID or name.', '“Chain intact” means no entry has been edited or deleted since it was written.'],
-    to: '/audit',
-    cta: 'Open Audit log',
+    q: 'Approve a collector’s correction',
+    steps: ['Collectors can ask to fix a pickup, a bin’s size or waste type, or an address from the app. Requests show in Review under “Corrections”.', 'Each one shows what the record says now and what the collector asked for, with their note.', 'Approve to fix the record. Reject with a reason: the collector sees it on their phone. Both go into the audit log.'],
+    to: '/review?tab=corrections',
+    cta: 'Open Review',
+  },
+  {
+    q: 'Handle a collector’s report',
+    steps: ['Go to Reports. Collectors report full, overflowing or damaged bins from the app, with photos.', 'Open a report to see the photos and where it was sent from. Call the collector if it needs a follow-up.', 'The collector closes it from the app once it’s cleared, saying what was done. It then shows as resolved here.'],
+    to: '/reports',
+    cta: 'Open Reports',
+  },
+  {
+    q: 'A resident asks for their data, or to be removed',
+    steps: ['Find them in Residents and open their household.', 'Download their data to send it to them, or press Erase and write the reason.', 'Erasing removes the name and phone for good. The household and its pickup history stay.'],
+    to: '/users',
+    cta: 'Open Residents',
+  },
+  {
+    q: 'Print QR labels for bins',
+    steps: ['Go to QR codes and generate as many new codes as you need.', 'Print the sheet and give the labels to collectors.', 'A label links to a bin when the collector scans it while registering a household.'],
+    to: '/qr-codes',
+    cta: 'Open QR codes',
+  },
+  {
+    q: 'A phone is lost, or a collector leaves',
+    steps: ['Go to Collectors. For a lost phone, press “Sign their phone out”. Records still on the phone send after they sign in again.', 'For someone leaving, press “Switch off”. They can’t sign in, and everything they recorded stays.', 'Move their households to another collector from each household’s page.'],
+    to: '/collectors',
+    cta: 'Open Collectors',
+  },
+  {
+    q: 'Share results with AEPB',
+    steps: ['Open Pilot report for the totals over any dates, ready to print or save as PDF.', 'Collections and the Overview scorecards download as CSV files that open in Excel.', 'Every number comes from real scans on the server.'],
+    to: '/pilot-report',
+    cta: 'Open Pilot report',
   },
 ]
 
 const terms: { term: string; meaning: string; dot?: string }[] = [
-  { term: 'Collected', meaning: 'Scanned by the collector at the bin today, within 50 m of its locked GPS.', dot: 'bg-good' },
-  { term: 'Pending', meaning: 'Due today and not collected yet.', dot: 'bg-idle' },
-  { term: 'Missed', meaning: 'Due but not scanned on the route, or a resident reported it wasn’t emptied.', dot: 'bg-bad' },
-  { term: 'GPS unverified', meaning: 'Scanned, but too far from the bin’s locked GPS to count as verified.', dot: 'bg-warn' },
-  { term: 'Outside any route', meaning: 'The bin isn’t inside any collector’s route area, so nobody passes it.' },
-  { term: 'QR linked / active', meaning: 'Linked: the label is on the bin but hasn’t been scanned on site yet. Active: first scan done and GPS locked.' },
-  { term: 'Home zone', meaning: 'The zone a collector lives in. Their route area must stay inside it.' },
-  { term: 'Own schedule', meaning: 'A property that doesn’t follow its zone’s pickup days.' },
+  { term: 'Collected', meaning: 'Scanned by the collector at the bin, within 50 m of where it was registered.', dot: 'bg-good' },
+  { term: 'Still to do', meaning: 'Due today and not scanned yet.', dot: 'bg-idle' },
+  { term: 'Missed', meaning: 'Due on a day and not scanned by midnight.', dot: 'bg-bad' },
+  { term: 'GPS unverified', meaning: 'Scanned, but more than 50 m from the bin, or the phone had no GPS fix. It still counts as collected, marked so you can check.', dot: 'bg-warn' },
+  { term: 'Couldn’t collect', meaning: 'The collector was there but couldn’t empty the bin, and chose a reason in the app.' },
+  { term: 'Round', meaning: 'The households one collector looks after.' },
+  { term: 'Area', meaning: 'A pilot area you drew on the map. Households inside it are grouped under its name.' },
+  { term: 'Waiting on phone', meaning: 'Records the collector made offline that haven’t reached the server yet. They send when the phone has network.' },
 ]
 
 const shortcuts: [string, string][] = [
-  ['Ctrl K or /', 'Search for anything'],
-  ['↑ ↓ then Enter', 'Pick a search result'],
-  ['Esc', 'Close a dialog, menu or search'],
+  ['Enter', 'Search households from the top bar'],
+  ['Esc', 'Close a dialog or menu'],
 ]
 
 function Guide({ g, open, onToggle }: { g: (typeof guides)[number]; open: boolean; onToggle: () => void }) {
@@ -133,19 +150,15 @@ export function Help() {
             {shown.map(({ g, i }) => (
               <Guide key={g.q} g={g} open={openIdx === i || (!!q.trim() && shown.length <= 2)} onToggle={() => setOpenIdx(openIdx === i ? null : i)} />
             ))}
-            {!shown.length && <li className="rounded-2xl bg-sunken p-4 text-[13px] text-ink-2">No guide matches that. Try the top-bar search (Ctrl K) to find a record instead.</li>}
+            {!shown.length && <li className="rounded-2xl bg-sunken p-4 text-[13px] text-ink-2">No guide matches that. To find a household, use the search in the top bar.</li>}
           </ul>
         </Card>
 
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-4">
           <Card className="p-5">
             <CardHeader title={<span className="inline-flex items-center gap-2"><MessageCircle className="size-[18px] text-brand" />Contact support</span>} />
-            <p className="mt-3 text-[13px] text-ink-2">For problems with SWAS, or to request a change, contact the Urbanice support team.</p>
-            <div className="mt-3 flex items-start gap-2 rounded-2xl bg-accent-50 p-3 text-[12px] text-accent-dark">
-              <Info className="mt-0.5 size-3.5 shrink-0" />
-              <span>Prototype: the support email, phone and hours are added before the pilot starts.</span>
-            </div>
-            <p className="mt-3 text-[12px] text-ink-2">When you report a problem, include the bin, collector or report ID and what you expected to happen.</p>
+            <p className="mt-3 text-[13px] text-ink-2">For problems with SWAS, or to ask for a change, contact the Urbanice Firm Ltd. project team.</p>
+            <p className="mt-3 text-[12px] text-ink-2">Say which page you were on, the household address or collector ID, and what you expected to happen. A screenshot helps.</p>
           </Card>
 
           <Card className="p-5">

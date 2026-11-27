@@ -201,4 +201,95 @@ create table positions (
 );--;
 create index positions_collector_time on positions (collector_id, at desc);
 `,
+  // 5: an admin team with roles; new admins are invited by email and set their own password
+  `
+alter table admins add column role text not null default 'super_admin' check (role in ('super_admin', 'operations', 'viewer'));--;
+alter table admins alter column password_hash drop not null;--;
+alter table admins add column invited_by uuid references admins(id);--;
+alter table admins add column password_set_at timestamptz;--;
+alter table admins add column deactivated_at timestamptz;--;
+create table admin_links (
+  id bigint generated always as identity primary key,
+  admin_id uuid not null references admins(id) on delete cascade,
+  token_hash text not null unique,
+  purpose text not null check (purpose in ('invite', 'reset')),
+  created_by uuid references admins(id),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);--;
+create index admin_links_admin on admin_links (admin_id, created_at desc);
+`,
+  // 6: audit log: append-only and hash-chained (each entry carries the previous entry's fingerprint)
+  `
+create table audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null,
+  actor_kind text not null check (actor_kind in ('admin', 'collector', 'system')),
+  actor_id uuid,
+  actor_name text not null,
+  action text not null,
+  entity text,
+  entity_id text,
+  summary text not null,
+  before text,
+  after text,
+  prev_hash text not null,
+  hash text not null unique
+);--;
+create index audit_log_time on audit_log (at desc);--;
+create index audit_log_actor on audit_log (actor_id, at desc);--;
+create index audit_log_entity on audit_log (entity, entity_id);--;
+create function audit_log_append_only() returns trigger language plpgsql as $$
+begin
+  raise exception 'The audit log can only be added to. Entries can''t be changed or deleted.';
+end
+$$;--;
+create trigger audit_log_no_update before update or delete on audit_log for each row execute function audit_log_append_only();--;
+create trigger audit_log_no_truncate before truncate on audit_log for each statement execute function audit_log_append_only();
+`,
+  // 7: review queue: collectors propose corrections, admins decide on possible duplicate households
+  `
+alter table properties add column duplicate_decision text check (duplicate_decision in ('different', 'merged'));--;
+alter table properties add column duplicate_decided_at timestamptz;--;
+alter table properties add column duplicate_decided_by uuid references admins(id);--;
+alter table properties add column merged_into uuid references properties(id);--;
+alter table scans add column original_result text;--;
+alter table scans add column original_reason text;--;
+alter table scans add column corrected_at timestamptz;--;
+create table corrections (
+  id uuid primary key,
+  collector_id uuid not null references collectors(id),
+  kind text not null check (kind in ('scan_result', 'bin_size', 'waste_type', 'address')),
+  target_id uuid not null,
+  property_id uuid references properties(id),
+  from_value text,
+  to_value text not null,
+  note text,
+  created_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  decided_at timestamptz,
+  decided_by uuid references admins(id),
+  decision_note text
+);--;
+create index corrections_status on corrections (status, created_at desc);--;
+create index corrections_collector on corrections (collector_id, created_at desc);
+`,
+  // 8: contractors (the companies collectors work for), so AEPB can see each one's results
+  `
+create table contractors (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  contact_name text,
+  phone text,
+  email text,
+  notes text,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);--;
+create unique index contractors_name on contractors (lower(name));--;
+alter table collectors add column contractor_id uuid references contractors(id);--;
+create index collectors_contractor on collectors (contractor_id);
+`,
 ]

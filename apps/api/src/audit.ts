@@ -1,0 +1,250 @@
+/* ------------------------------------------------------------------
+   Audit log: who changed what, and when. Append-only and hash-chained.
+   - Each entry stores a SHA-256 fingerprint of its own contents plus
+     the previous entry's fingerprint. Editing or deleting any entry
+     breaks the chain from that point on, and verify() finds it.
+   - The database also refuses UPDATE, DELETE and TRUNCATE on the table.
+   - Never write residents' names or phone numbers here: erasing a
+     resident on request must leave nothing behind.
+   - The recorder (AuditInterceptor) logs every successful admin change
+     with the record's state before and after. Sign-ins, collector syncs
+     and resident-data downloads are recorded where they happen.
+------------------------------------------------------------------- */
+import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor } from '@nestjs/common'
+import type { Request } from 'express'
+import { from, lastValueFrom, Observable } from 'rxjs'
+import type { AdminUser } from './auth'
+import { Db, Queryable } from './db'
+import { sha256 } from './lib'
+import { KIND_LABEL, currentTarget, valueWords } from './review'
+
+export interface AuditEntry {
+  actorKind: 'admin' | 'collector' | 'system'
+  actorId?: string | null
+  actorName: string
+  /** Short machine name, e.g. "household.days" */
+  action: string
+  entity?: string | null
+  entityId?: string | null
+  /** One plain sentence for people, e.g. "Changed collection days for Plot 12, Sample Street" */
+  summary: string
+  before?: unknown
+  after?: unknown
+}
+
+interface Row {
+  id: string
+  at: Date | string
+  actor_kind: string
+  actor_id: string | null
+  actor_name: string
+  action: string
+  entity: string | null
+  entity_id: string | null
+  summary: string
+  before: string | null
+  after: string | null
+  prev_hash: string
+  hash: string
+}
+
+const GENESIS = '0'.repeat(64)
+const iso = (d: Date | string) => new Date(d).toISOString()
+/** What the fingerprint covers: every field, in a fixed order */
+const fingerprint = (r: Omit<Row, 'id' | 'hash'>) =>
+  sha256([r.prev_hash, iso(r.at), r.actor_kind, r.actor_id ?? '', r.actor_name, r.action, r.entity ?? '', r.entity_id ?? '', r.summary, r.before ?? '', r.after ?? ''].join('␞'))
+
+/** before/after are stored as the exact JSON text that was fingerprinted */
+const asText = (v: unknown) => (v === undefined || v === null ? null : JSON.stringify(v))
+
+export async function writeAudit(db: Db, e: AuditEntry) {
+  await db.tx(async (q: Queryable) => {
+    // One writer at a time, so every entry links to the true previous one
+    await q.query('select pg_advisory_xact_lock(7421)')
+    const last = (await q.query<{ hash: string }>('select hash from audit_log order by id desc limit 1')).rows[0]
+    const r = {
+      prev_hash: last?.hash ?? GENESIS,
+      // Whole milliseconds, so the stored time reads back exactly as fingerprinted
+      at: new Date(Math.floor(Date.now())),
+      actor_kind: e.actorKind,
+      actor_id: e.actorId ?? null,
+      actor_name: e.actorName,
+      action: e.action,
+      entity: e.entity ?? null,
+      entity_id: e.entityId ?? null,
+      summary: e.summary.slice(0, 500),
+      before: asText(e.before),
+      after: asText(e.after),
+    }
+    await q.query(
+      `insert into audit_log (at, actor_kind, actor_id, actor_name, action, entity, entity_id, summary, before, after, prev_hash, hash)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [r.at, r.actor_kind, r.actor_id, r.actor_name, r.action, r.entity, r.entity_id, r.summary, r.before, r.after, r.prev_hash, fingerprint(r)],
+    )
+  })
+}
+
+/** Recompute every fingerprint in order. ok: false names the first entry that doesn't match. */
+export async function verifyAudit(db: Db) {
+  let prev = GENESIS
+  let count = 0
+  let lastId = 0
+  // Page through so a long log doesn't load at once
+  for (;;) {
+    const { rows } = await db.query<Row>('select * from audit_log where id > $1 order by id limit 2000', [lastId])
+    if (!rows.length) break
+    for (const r of rows) {
+      if (r.prev_hash !== prev || fingerprint(r) !== r.hash) return { ok: false as const, count, brokenAt: Number(r.id), at: iso(r.at) }
+      prev = r.hash
+      count++
+      lastId = Number(r.id)
+    }
+  }
+  return { ok: true as const, count, checkedAt: new Date().toISOString() }
+}
+
+/* ======================= the recorder ======================= */
+
+type Snap = { label: string; state: Record<string, unknown> } | null
+interface Rule {
+  action: string
+  entity: string
+  /** The record's state, read before and after the change */
+  load?: (db: Db, req: Request) => Promise<Snap>
+  summary: (label: string, req: Request, before: Snap, after: Snap) => string
+}
+
+const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const dayList = (d: unknown) => (Array.isArray(d) && d.length ? [...d].sort((x, y) => ((x as number) + 6) % 7 - ((y as number) + 6) % 7).map((x) => days[x as number]).join(', ') : 'no days')
+const id = (req: Request) => String(req.params.id ?? '')
+const body = (req: Request) => (req.body ?? {}) as Record<string, any>
+
+const household: Rule['load'] = async (db, req) => {
+  const p = await db.one(
+    'select p.address, p.collection_days, p.collector_id, c.name as collector_name, p.access_note from properties p left join collectors c on c.id = p.collector_id where p.id = $1',
+    [id(req)],
+  )
+  return p && { label: p.address, state: { collection_days: p.collection_days, collector: p.collector_name, access_note: p.access_note } }
+}
+const collector: Rule['load'] = async (db, req) => {
+  const c = await db.one('select c.name, c.code, c.phone, c.email, c.active, c.status, k.name as contractor from collectors c left join contractors k on k.id = c.contractor_id where c.id = $1', [id(req)])
+  return c && { label: `${c.name} (${c.code})`, state: { name: c.name, phone: c.phone, email: c.email, active: c.active, status: c.status, contractor: c.contractor ?? 'none' } }
+}
+const admin: Rule['load'] = async (db, req) => {
+  const a = await db.one('select name, username, email, role, active from admins where id = $1', [id(req)])
+  return a && { label: `${a.name} (${a.username})`, state: { name: a.name, email: a.email, role: a.role, active: a.active } }
+}
+const area: Rule['load'] = async (db, req) => {
+  const a = await db.one('select name, polygon from areas where id = $1', [id(req)])
+  return a && { label: a.name, state: { name: a.name, corners: Array.isArray(a.polygon) ? a.polygon.length : null } }
+}
+const bin: Rule['load'] = async (db, req) => {
+  const b = await db.one('select b.code, b.retired_at, b.retired_reason, p.address from bins b join properties p on p.id = b.property_id where b.id = $1', [id(req)])
+  return b && { label: `${b.code} at ${b.address}`, state: { retired: !!b.retired_at, reason: b.retired_reason } }
+}
+// Only whether the person is erased: never their name or phone
+const resident: Rule['load'] = async (db, req) => {
+  const r = await db.one('select r.erased_at, p.address from residents r join properties p on p.id = r.property_id where r.id = $1', [id(req)])
+  return r && { label: `a resident at ${r.address}`, state: { erased: !!r.erased_at } }
+}
+
+const contractor: Rule['load'] = async (db, req) => {
+  const c = await db.one('select name, contact_name, phone, email, notes, active from contractors where id = $1', [id(req)])
+  return c && { label: c.name, state: { name: c.name, contact: c.contact_name, phone: c.phone, email: c.email, notes: c.notes, active: c.active } }
+}
+// Both households of a possible duplicate: no names or phones, only counts
+const duplicate: Rule['load'] = async (db, req) => {
+  const p = await db.one(
+    `select p.address, p.duplicate_decision, p.removed_at, p.merged_into, e.address as other_address, e.removed_at as other_removed,
+            (select count(*)::int from bins b where b.property_id = p.id) as bins, (select count(*)::int from bins b where b.property_id = e.id) as other_bins
+       from properties p left join properties e on e.id = p.possible_duplicate_of where p.id = $1`,
+    [id(req)],
+  )
+  return p && { label: `${p.address} and ${p.other_address ?? 'the household next to it'}`, state: { decision: p.duplicate_decision ?? 'waiting', [p.address]: p.removed_at ? 'merged away' : `kept, ${p.bins} bins`, [p.other_address ?? 'other']: p.other_removed ? 'merged away' : `kept, ${p.other_bins} bins` } }
+}
+const correction: Rule['load'] = async (db, req) => {
+  const c = await db.one('select c.kind, c.target_id, c.status, c.from_value, c.to_value, col.name as collector from corrections c join collectors col on col.id = c.collector_id where c.id = $1', [id(req)])
+  if (!c) return null
+  const cur = await currentTarget(db, c.kind, c.target_id)
+  return { label: `${KIND_LABEL[c.kind as keyof typeof KIND_LABEL]} for ${cur?.label ?? 'a removed record'} (asked by ${c.collector})`, state: { status: c.status, value: valueWords(c.kind, cur?.value ?? null), asked_for: valueWords(c.kind, c.to_value) } }
+}
+
+/** Every admin change, keyed by "METHOD /route". Routes not listed (marking notifications read) aren't recorded. */
+const RULES: Record<string, Rule> = {
+  'PUT /api/households/:id/days': { action: 'household.days', entity: 'household', load: household, summary: (l, _r, b, a) => `Changed collection days for ${l} from ${dayList(b?.state.collection_days)} to ${dayList(a?.state.collection_days)}` },
+  'PUT /api/households/:id/round': {
+    action: 'household.round',
+    entity: 'household',
+    load: household,
+    summary: (l, _r, b, a) => (b?.state.collector !== a?.state.collector ? `Moved ${l} from ${b?.state.collector ?? 'no round'} to ${a?.state.collector ?? 'no round'}` : `Changed the access note for ${l}`),
+  },
+  'GET /api/households/:id/export': { action: 'resident.export', entity: 'household', load: household, summary: (l) => `Downloaded the residents’ data for ${l} (data request)` },
+  'POST /api/residents/:id/erase': { action: 'resident.erase', entity: 'resident', load: resident, summary: (l, r) => `Erased the details of ${l} on request. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
+  'POST /api/collectors': { action: 'collector.add', entity: 'collector', summary: (_l, r) => `Added collector ${String(body(r).name ?? '')}` },
+  'PATCH /api/collectors/:id': { action: 'collector.edit', entity: 'collector', load: collector, summary: (l) => `Edited ${l}` },
+  'POST /api/collectors/:id/sign-out': { action: 'collector.sign_out', entity: 'collector', load: collector, summary: (l) => `Signed ${l}’s phone out` },
+  'POST /api/collectors/:id/deactivate': { action: 'collector.deactivate', entity: 'collector', load: collector, summary: (l) => `Switched off ${l}` },
+  'POST /api/collectors/:id/reactivate': { action: 'collector.reactivate', entity: 'collector', load: collector, summary: (l) => `Switched ${l} back on` },
+  'POST /api/collectors/:id/approve': { action: 'collector.approve', entity: 'collector', load: collector, summary: (l) => `Approved ${l}` },
+  'POST /api/collectors/:id/decline': { action: 'collector.decline', entity: 'collector', load: collector, summary: (l) => `Declined ${l}’s sign-up` },
+  'POST /api/admins': { action: 'admin.invite', entity: 'admin', summary: (_l, r) => `Invited ${String(body(r).name ?? '')} (${String(body(r).username ?? '')}) as ${String(body(r).role ?? '').replace('_', ' ')}` },
+  'PATCH /api/admins/:id': {
+    action: 'admin.edit',
+    entity: 'admin',
+    load: admin,
+    summary: (l, _r, b, a) => (b?.state.role !== a?.state.role ? `Changed ${l}’s role from ${String(b?.state.role).replace('_', ' ')} to ${String(a?.state.role).replace('_', ' ')}` : `Edited ${l}`),
+  },
+  'POST /api/admins/:id/deactivate': { action: 'admin.deactivate', entity: 'admin', load: admin, summary: (l) => `Switched off admin ${l}` },
+  'POST /api/admins/:id/reactivate': { action: 'admin.reactivate', entity: 'admin', load: admin, summary: (l) => `Switched admin ${l} back on` },
+  'POST /api/admins/:id/send-link': { action: 'admin.send_link', entity: 'admin', load: admin, summary: (l) => `Sent ${l} a password link` },
+  'POST /api/auth/password': { action: 'admin.password', entity: 'admin', summary: () => 'Changed their own password' },
+  'POST /api/areas': { action: 'area.add', entity: 'area', summary: (_l, r) => `Drew a new area: ${String(body(r).name ?? '')}` },
+  'PUT /api/areas/:id': { action: 'area.edit', entity: 'area', load: area, summary: (l) => `Changed area ${l}` },
+  'DELETE /api/areas/:id': { action: 'area.delete', entity: 'area', load: area, summary: (l) => `Removed area ${l}` },
+  'POST /api/bins/:id/retire': { action: 'bin.retire', entity: 'bin', load: bin, summary: (l, r) => `Retired bin ${l}. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
+  'POST /api/review/duplicates/:id/merge': { action: 'duplicate.merge', entity: 'household', load: duplicate, summary: (l, r) => `Merged ${l} into one household (kept the ${body(r).keep === 'new' ? 'newer' : 'older'} record)` },
+  'POST /api/review/duplicates/:id/separate': { action: 'duplicate.separate', entity: 'household', load: duplicate, summary: (l) => `Marked ${l} as different places` },
+  'POST /api/review/corrections/:id/approve': { action: 'correction.approve', entity: 'correction', load: correction, summary: (l, _r, b, a) => `Approved a correction: ${l}, ${b?.state.value} → ${a?.state.value}` },
+  'POST /api/review/corrections/:id/reject': { action: 'correction.reject', entity: 'correction', load: correction, summary: (l, r) => `Rejected a correction: ${l}. Reason: ${String(body(r).note ?? '').slice(0, 200)}` },
+  'PUT /api/collectors/:id/contractor': { action: 'collector.contractor', entity: 'collector', load: collector, summary: (l, _r, b, a) => `Moved ${l} from ${b?.state.contractor === 'none' ? 'no contractor' : b?.state.contractor} to ${a?.state.contractor === 'none' ? 'no contractor' : a?.state.contractor}` },
+  'POST /api/contractors': { action: 'contractor.add', entity: 'contractor', summary: (_l, r) => `Added contractor ${String(body(r).name ?? '')}` },
+  'PATCH /api/contractors/:id': { action: 'contractor.edit', entity: 'contractor', load: contractor, summary: (l) => `Edited contractor ${l}` },
+  'POST /api/contractors/:id/deactivate': { action: 'contractor.deactivate', entity: 'contractor', load: contractor, summary: (l) => `Switched off contractor ${l}` },
+  'POST /api/contractors/:id/reactivate': { action: 'contractor.reactivate', entity: 'contractor', load: contractor, summary: (l) => `Switched contractor ${l} back on` },
+  'POST /api/qr/generate': { action: 'qr.generate', entity: 'qr', summary: (_l, r) => `Made ${Number(body(r).count) || 0} new QR labels` },
+  'POST /api/qr/printed': { action: 'qr.printed', entity: 'qr', summary: (_l, r) => `Printed ${Array.isArray(body(r).codes) ? body(r).codes.length : 0} QR labels` },
+}
+
+@Injectable()
+export class AuditInterceptor implements NestInterceptor {
+  constructor(@Inject(Db) private readonly db: Db) {}
+
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const req = ctx.switchToHttp().getRequest<Request>()
+    const who = (req as any).admin as AdminUser | undefined
+    const rule = who ? RULES[`${req.method} ${req.route?.path}`] : undefined
+    if (!rule || !who) return next.handle()
+    return from(this.run(rule, who, req, next))
+  }
+
+  private async run(rule: Rule, who: AdminUser, req: Request, next: CallHandler) {
+    const before = rule.load ? await rule.load(this.db, req).catch(() => null) : null
+    // Only successful changes are recorded: if the action throws, this throws too and nothing is written
+    const result = await lastValueFrom(next.handle(), { defaultValue: undefined })
+    const after = rule.load && req.method !== 'GET' && req.method !== 'DELETE' ? await rule.load(this.db, req).catch(() => null) : null
+    const newId = (result as any)?.collector?.id ?? (result as any)?.admin?.id ?? (result as any)?.area?.id ?? (result as any)?.contractor?.id ?? null
+    const label = before?.label ?? after?.label ?? ''
+    await writeAudit(this.db, {
+      actorKind: 'admin',
+      actorId: who.id,
+      actorName: who.name,
+      action: rule.action,
+      entity: rule.entity,
+      entityId: req.params.id ? String(req.params.id) : rule.action === 'admin.password' ? who.id : newId,
+      summary: rule.summary(label, req, before, after),
+      before: before?.state,
+      after: after?.state,
+    }).catch((e) => console.error('AUDIT LOG WRITE FAILED', rule.action, e))
+    return result
+  }
+}

@@ -4,7 +4,7 @@ import { Eye, EyeOff, CircleCheck } from 'lucide-react'
 import { Card, CardHeader, Avatar } from '../../components/ui'
 import { Button } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
-import { useSession } from '../../auth/auth'
+import { useSession, roleLabel } from '../../auth/auth'
 import { api } from '../api'
 import { PilotGate } from '../ui'
 
@@ -20,7 +20,7 @@ export function Account() {
         <div>
           <p className="text-[17px] font-semibold">{name}</p>
           <p className="text-[13px] text-ink-2">
-            Username {session?.username} · {session?.source === 'api' ? 'signed in on the SWAS server' : 'offline sign-in (Full demo only)'}
+            {roleLabel(session?.role)} · username {session?.username}
           </p>
         </div>
       </Card>

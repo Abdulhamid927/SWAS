@@ -42,13 +42,13 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Pilot overview" subtitle="Real field data from the collectors’ phones. Refreshes by itself.">
-        <Link to="/pilot/summary" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-semibold text-white hover:bg-brand">
+        <Link to="/pilot-report" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-semibold text-white hover:bg-brand">
           <FileBarChart className="size-4" /> Pilot report
         </Link>
       </PageHeader>
       <ErrorLine error={week.error} onRetry={week.reload} />
       {waitingApproval > 0 && (
-        <Link to="/pilot/collectors" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-accent-50 px-5 py-4 text-[14px] text-accent-dark transition-colors hover:bg-[#f9e3d7]">
+        <Link to="/collectors" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-accent-50 px-5 py-4 text-[14px] text-accent-dark transition-colors hover:bg-[#f9e3d7]">
           <Hourglass className="size-5 shrink-0" strokeWidth={1.75} />
           <span className="flex-1 font-semibold">
             {waitingApproval} new collector{waitingApproval === 1 ? '' : 's'} waiting for your approval
@@ -79,7 +79,7 @@ function Inner() {
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card className="p-5">
           <CardHeader title="Live map" subtitle="Households coloured by today’s pickup, and where each collector is right now with today’s path.">
-            <Link to="/pilot/areas" className="text-[13px] font-semibold text-brand hover:underline">
+            <Link to="/areas" className="text-[13px] font-semibold text-brand hover:underline">
               Pilot areas
             </Link>
           </CardHeader>
@@ -91,7 +91,7 @@ function Inner() {
                 areas={(areas.data?.areas ?? []).map((a) => ({ id: a.id, name: a.name, polygon: a.polygon }))}
                 points={households.map((h) => {
                   const st = statusByProperty.get(h.id)
-                  return { id: h.id, lat: h.lat, lng: h.lng, color: STATUS_COLOR[st ?? 'none'], label: `${h.address}${st ? ` · ${st}` : ''}`, onClick: () => navigate(`/pilot/households/${h.id}`) }
+                  return { id: h.id, lat: h.lat, lng: h.lng, color: STATUS_COLOR[st ?? 'none'], label: `${h.address}${st ? ` · ${st}` : ''}`, onClick: () => navigate(`/households/${h.id}`) }
                 })}
               />
             ) : (
@@ -129,7 +129,7 @@ function Inner() {
           <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Collectors’ phones</h2>
           <p className="mt-0.5 text-[13px] text-ink-2">Urbanice Firm Ltd. field team. Records made offline wait on the phone until it has network.</p>
         </div>
-        <Link to="/pilot/collectors" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+        <Link to="/collectors" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
           All collectors <ArrowRight className="size-3.5" />
         </Link>
       </div>
@@ -139,7 +139,7 @@ function Inner() {
           .map((c) => {
             const stale = !c.last_sync_at || Date.now() - new Date(c.last_sync_at).getTime() > 24 * 3600_000
             return (
-              <Link key={c.id} to="/pilot/collectors" title={`Open collectors · ${c.name}`} className="flex flex-col rounded-card bg-surface p-5 shadow-card transition-shadow hover:ring-2 hover:ring-brand/15">
+              <Link key={c.id} to="/collectors" title={`Open collectors · ${c.name}`} className="flex flex-col rounded-card bg-surface p-5 shadow-card transition-shadow hover:ring-2 hover:ring-brand/15">
                 <p className="truncate text-[13px] font-medium text-ink-2">
                   {c.name} · {c.code}
                 </p>
@@ -160,7 +160,7 @@ function Inner() {
         {cols.data && !cols.data.collectors.filter((c) => c.active).length && (
           <Card className="col-span-full">
             <Empty title="No collectors yet">
-              Approve or add field collectors on the <Link to="/pilot/collectors" className="font-semibold text-brand underline">Collectors</Link> page to give them app access.
+              Approve or add field collectors on the <Link to="/collectors" className="font-semibold text-brand underline">Collectors</Link> page to give them app access.
             </Empty>
           </Card>
         )}

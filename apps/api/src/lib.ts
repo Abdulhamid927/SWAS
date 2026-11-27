@@ -82,7 +82,9 @@ export function tempPassword() {
 /* ---------------- CSV ---------------- */
 export function toCsv(rows: (string | number | boolean | null | undefined)[][]) {
   const cell = (v: unknown) => {
-    const s = v == null ? '' : String(v)
+    let s = v == null ? '' : String(v)
+    // Text starting with = + - @ would run as a formula in Excel: keep it plain text
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   return '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n')

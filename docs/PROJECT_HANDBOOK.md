@@ -1,0 +1,172 @@
+# SWAS project handbook
+
+Everything about the SWAS project in one place: what was built, where it runs, which accounts and services it uses, and how to look after it.
+
+**No secrets are written here.** Passwords, API keys and database passwords live only where noted below and never in this file, in chat or in GitHub.
+
+Last updated: 25 November 2026
+
+---
+
+## 1. The project
+
+| | |
+|---|---|
+| Name | SWAS (Smart Waste Administration System) |
+| Client | AEPB (Abuja Environmental Protection Board), Abuja |
+| Built by | Innocent, Urbanice Firm Ltd. |
+| Pilot contractor shown in the apps | Urbanice Firm Ltd. (a name only) |
+| Pilot target | 100 households (print about 120 QR labels for spares) |
+| Map | OpenStreetMap (the boss chose this; Google Maps is on hold) |
+
+**How it works**
+- Collectors use the phone app to register households, scan bin QR codes, and report full or overflowing bins.
+- Admins use the dashboard to see progress, a live map of collectors, and reports.
+- Collectors create their own account with their own email and confirm it with a 6-digit code. An admin must approve every new sign-up before that collector gets access.
+- While the app is open, each collector's phone sends its position about every 30 seconds. The dashboard map shows each collector's position and path for today.
+
+## 2. Live addresses
+
+| What | Address |
+|---|---|
+| Admin dashboard | https://admin.swaswaste.com |
+| Collector app (installable on phones) | https://collect.swaswaste.com |
+| Company website and email (separate, on NairaHost) | swaswaste.com |
+
+HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt).
+
+## 3. Code
+
+| | |
+|---|---|
+| GitHub repository (private) | https://github.com/urbaniceit-dotcom/Smartwaste-SWAS- |
+| Branch | `main` |
+| Folder on the development PC | `C:\Users\DELL\Desktop\swas` |
+| Layout | pnpm workspace: `apps/api` (NestJS API), `apps/web` (admin dashboard), `apps/collector` (phone app, PWA) |
+| Tools | Node 26, pnpm 12.21.0, TypeScript, React + Vite, NestJS, Leaflet |
+
+**Running it on the development PC (fictional demo data only)**
+- Dashboard: port 5173. API: port 3001. Collector app: port 5174.
+- Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`).
+- Demo sign-in codes are written to `apps/api/data/demo/OUTBOX.txt`. Demo emails look like `demo1@swas-demo.example`.
+- `npm run seed:demo` **resets** the demo database.
+- Rule: no real resident data on a personal PC. Real pilot data lives only on the server.
+
+## 4. Server (VPS)
+
+| | |
+|---|---|
+| Provider | Hostinger (hPanel), bought by Innocent |
+| Plan | KVM 1 (1 CPU, 4 GB memory, 50 GB disk), **paid monthly** |
+| Location | France |
+| System | Ubuntu 24.04 LTS |
+| IP address | 189.105.32.173 |
+| Hostname | srv2198689.hstgr.cloud |
+
+**Getting in**
+- From the development PC: `ssh -i ~/.ssh/swas_vps root@189.105.32.173`. Only this key works; password login is switched off.
+- Emergency access: Hostinger hPanel → VPS → **Web console**.
+- The SSH key is called `swas-setup-dell-pc` in Hostinger. Its private half is only on the Dell PC (`C:\Users\DELL\.ssh\swas_vps`). If that PC is lost, remove the key in Hostinger and add a new one.
+
+**Security set up on 25 Nov 2026**
+- Login with key only; root password login is off.
+- Firewall (ufw): only ports 22 (login), 80 and 443 (web) are open.
+- fail2ban: an address that gets the login wrong 5 times within 10 minutes is blocked for 1 hour.
+- Security updates install automatically every day.
+- The app runs under its own account, `swas`, not as root.
+- PostgreSQL only accepts connections from inside the server.
+
+**What is installed and where**
+
+| What | Where |
+|---|---|
+| Node 26, pnpm 12 | system |
+| PostgreSQL 16, database `swas`, user `swas` | system |
+| Caddy (web server and HTTPS) | config in `/etc/caddy/Caddyfile` |
+| SWAS code (from GitHub) | `/home/swas/app` |
+| Published dashboard and collector files | `/srv/swas/web`, `/srv/swas/collector` |
+| Uploaded files (photos etc.) | `/home/swas/storage` |
+| API settings and secrets | `/etc/swas/api.env` (readable only by root and the app) |
+| API service | `swas-api` (systemd; restarts by itself) |
+| GitHub read-only deploy key | `/home/swas/.ssh/github_deploy` (called `swas-vps` in GitHub → Settings → Deploy keys) |
+| First admin password (until first sign-in) | `/home/swas/app/apps/api/FIRST-ADMIN.txt`. Read it in the Web console, sign in, change the password, then delete the file. |
+
+**Useful commands on the server (run as root)**
+
+| Command | What it does |
+|---|---|
+| `swas-update` | Gets the latest code from GitHub, builds it, publishes it and restarts the API |
+| `swas-set-mail-key` | Asks for the Resend API key (hidden while typing), saves it and starts the API |
+| `systemctl status swas-api` | Shows whether the API is running |
+| `journalctl -u swas-api -n 50` | Shows the API's recent log |
+| `systemctl reload caddy` | Reloads the web server after changing the Caddyfile |
+
+## 5. Domain and DNS
+
+| | |
+|---|---|
+| Domain | swaswaste.com |
+| Registrar | NameSilo (registered 14 Nov 2026, **expires 14 Nov 2027**). Ask the owner which account it is in. |
+| DNS run by | NairaHost (nameservers ds3.nairahost.ng and ds4.nairahost.ng) |
+| Where to edit DNS | NairaHost client area → hosting plan → DirectAdmin → DNS Management |
+
+**DNS records added for SWAS**
+
+| Name | Type | Value |
+|---|---|---|
+| admin | A | 189.105.32.173 |
+| collect | A | 189.105.32.173 |
+| resend._domainkey | TXT | the DKIM key from Resend |
+| send | CNAME | send.forge.rmta.net |
+| rsend | CNAME | rsend-euw1.forge.rmta.net |
+| _dmarc | TXT | v=DMARC1; p=none; |
+
+Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the company website and email.
+
+## 6. Hosting for the company website (NairaHost)
+
+| | |
+|---|---|
+| Plan | Direct Admin Hosting – Starter Plan |
+| Price | ₦1,500 per quarter. **Next due 6 Feb 2027.** |
+| Server | server3.nairahost.ng, IP 82.38.4.100 |
+| Holds | the website and email for swaswaste.com |
+
+## 7. Outside services
+
+| Service | Used for | Status |
+|---|---|---|
+| Hostinger | VPS that runs SWAS | Active, paid monthly |
+| GitHub (`urbaniceit-dotcom`) | Code storage | Active; the deploy key `swas-vps` is read-only |
+| NairaHost | DNS, company website and email | Active |
+| NameSilo | Domain registration | Active until 14 Nov 2027 |
+| Resend | Sends login and approval emails from `codes@swaswaste.com` | Active. Domain verified 25 Nov 2026 (Ireland region). The key `swas-vps` has sending access only and is stored on the server. |
+| Google Cloud (project "SWAS", swas-515813) | Google Maps | On hold; OpenStreetMap is used instead. You may want to unlink the card from billing. |
+| OpenStreetMap | Maps in the dashboard and the collector app | In use, free |
+
+## 8. Where secrets live (never written down here)
+
+| Secret | Where it lives |
+|---|---|
+| Database password | Only in `/etc/swas/api.env` on the server (created by the server itself) |
+| Resend API key | Only in `/etc/swas/api.env`, typed in with `swas-set-mail-key` |
+| Admin dashboard password | Held by the admin; the first one is in `FIRST-ADMIN.txt` until that file is deleted |
+| VPS root password | Held by Innocent; never shared |
+| Hostinger, GitHub, NairaHost, NameSilo and Resend logins | Held by Innocent / the company |
+
+## 9. Still to do
+
+1. ~~Resend: verify the domain and set the key~~ (done 25 Nov 2026; SWAS is live).
+2. ~~First admin sign-in, password change, delete `FIRST-ADMIN.txt`~~ (done).
+3. ~~Test sign-up, approval and login on a real phone~~ (done 25 Nov 2026).
+4. Set up server backups: Hostinger snapshots and a daily database dump.
+5. **Merge the dashboards** into one working admin dashboard (admin design, real data). Phase 1: every page that can be real today. Phase 1 built and checked (not live yet). Phase 2: (1) admin team and roles, built and checked, not live yet: Super admin, Operations, Viewer; new admins get an emailed link to choose their password; (2) audit log, built and checked, not live yet: every admin change, sign-in and phone sync, hash-chained and append-only, with a chain check and CSV download; (3) review queue, built and checked, not live yet: possible duplicate households (merge them or mark them as different places) and corrections collectors ask for from the app (pickup result, bin size or waste type, address), approved or rejected on the dashboard; needs collector app 0.3.0; (4) contractors, built and checked, not live yet: each collector belongs to one contractor; each contractor has a scorecard (collection rate, missed pickups, GPS-verified scans, reports) for any dates, downloadable as CSV, plus a CSV comparing all contractors; contractors don’t sign in.
+6. **After the merge:** build the **residents dashboard** and the **collectors dashboard** (the spec's three role-based dashboards: Admin, Collector, User).
+7. Household registration screens (batch 3).
+8. Public SWAS website.
+9. Update `docs/PILOT_PLAN.md` and `docs/DECISIONS.md` with the recent decisions.
+
+**Renewal dates to remember**
+- Hostinger VPS: monthly. First period expires 25 Dec 2026.
+- NairaHost hosting: 6 Feb 2027.
+- swaswaste.com domain: 14 Nov 2027.

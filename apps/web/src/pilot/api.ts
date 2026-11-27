@@ -154,6 +154,9 @@ export interface Collector {
   status: 'pending' | 'approved'
   self_signup: boolean
   email_verified_at: string | null
+  /** The company the collector works for */
+  contractor_id: string | null
+  contractor_name: string | null
 }
 
 /** A collector's phone on the live map: where it is now and the path it took today */
@@ -223,7 +226,7 @@ export interface Photo {
 }
 
 export interface HouseholdDetail {
-  household: HouseholdRow & { gps_accuracy: number | null; registered_by_code: string | null; collector_code: string | null; received_at: string }
+  household: HouseholdRow & { gps_accuracy: number | null; registered_by_code: string | null; collector_code: string | null; received_at: string; removed_at: string | null; merged_into: string | null; merged_into_address?: string | null }
   residents: Resident[]
   bins: Bin[]
   photos: Photo[]

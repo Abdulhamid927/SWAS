@@ -7,6 +7,7 @@ import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '
 import { useOnline } from '../online'
 import { Home, SyncStrip } from './Home'
 import { Scanner, ScanResult, StopDetails } from './Scan'
+import { FixChip, FixPickupSheet, MyFixes } from './Fix'
 import { Button, CANVAS, Chip, Toast, cx, useStatusBar } from '../ui'
 
 type Tab = 'home' | 'activity' | 'profile'
@@ -59,7 +60,7 @@ export function SignedIn({ collector }: { collector: Collector }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas pb-[calc(76px+env(safe-area-inset-bottom))]">
       {tab === 'home' && <Home onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
-      {tab === 'activity' && <Activity />}
+      {tab === 'activity' && <Activity onSaved={(m) => setToast({ m, tone: 'good' })} />}
       {tab === 'profile' && <Profile collector={collector} />}
 
       <StopDetails stop={details} onClose={() => setDetails(null)} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onSaved={(m) => finish(m, 'warn')} />
@@ -96,8 +97,9 @@ function TabBtn({ icon: Icon, label, on, onClick, badge }: { icon: typeof House;
 }
 
 /* ---------------- Activity: what this phone recorded, and whether it reached the server ---------------- */
-function Activity() {
+function Activity({ onSaved }: { onSaved: (m: string) => void }) {
   const st = useStore()
+  const [fixing, setFixing] = useState<PickupRecord | null>(null)
   const today = todayAbuja()
   const mine = [...st.records].sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))
   const todays = mine.filter((r) => todayAbujaOf(r.scannedAt) === today)
@@ -113,8 +115,10 @@ function Activity() {
         <Stat n={skipped} label="Couldn’t collect" />
         <Stat n={waitingCount(st)} label="Waiting to send" accent />
       </section>
-      <List title="Today" rows={todays} empty="Nothing recorded on this phone today yet. Pickups you log show here." />
-      {earlier.length > 0 && <List title="Earlier this week" rows={earlier} />}
+      <List title="Today" rows={todays} onFix={setFixing} empty="Nothing recorded on this phone today yet. Pickups you log show here." />
+      {earlier.length > 0 && <List title="Earlier this week" rows={earlier} onFix={setFixing} />}
+      <MyFixes />
+      <FixPickupSheet record={fixing} onClose={() => setFixing(null)} onSaved={onSaved} />
     </div>
   )
 }
@@ -126,7 +130,7 @@ const Stat = ({ n, label, accent }: { n: number; label: string; accent?: boolean
   </div>
 )
 
-function List({ title, rows, empty }: { title: string; rows: PickupRecord[]; empty?: string }) {
+function List({ title, rows, empty, onFix }: { title: string; rows: PickupRecord[]; empty?: string; onFix: (r: PickupRecord) => void }) {
   const radius = getState().day?.rules.verifyRadiusM ?? 50
   return (
     <section>
@@ -145,7 +149,7 @@ function List({ title, rows, empty }: { title: string; rows: PickupRecord[]; emp
                     <span className="shrink-0 text-[12px] text-ink-2 tabular-nums">{fmtTime(r.scannedAt)}</span>
                   </span>
                   <span className="block text-[13px] text-ink-2">{skip ? `Couldn’t collect · ${r.notCollectedReason}` : unverified ? 'Collected · GPS unverified' : 'Collected · verified'}</span>
-                  <span className="mt-1.5 block">
+                  <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     {r.state === 'waiting' && (
                       <Chip tone="warn">
                         <CloudUpload className="size-3.5" /> Waiting to send
@@ -161,7 +165,13 @@ function List({ title, rows, empty }: { title: string; rows: PickupRecord[]; emp
                         <TriangleAlert className="size-3.5" /> Not accepted
                       </Chip>
                     )}
+                    <FixChip targetId={r.id} />
                   </span>
+                  {r.state === 'sent' && (
+                    <button type="button" onClick={() => onFix(r)} className="mt-1 -ml-1 h-9 px-1 text-[13px] font-semibold text-brand underline-offset-4 hover:underline">
+                      Something wrong? Ask for a fix
+                    </button>
+                  )}
                   {r.state === 'rejected' && <span className="mt-1 block text-[12px] text-bad">{r.rejectReason}</span>}
                 </span>
               </li>

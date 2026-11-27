@@ -1,5 +1,6 @@
 /* The field collectors and their app accounts: approve sign-ups, add by email, sign a phone out, switch off, and how each phone last synced */
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { UserPlus, LogOut, UserX, UserCheck, CloudOff, Pencil, Mail, Check, X, Hourglass } from 'lucide-react'
 import { Card, CardHeader, StatusChip, Avatar, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
@@ -98,10 +99,15 @@ function Inner() {
                     <div className="flex items-center gap-3">
                       <Avatar initials={initials(c.name)} size={34} index={Number(c.code.replace(/\D/g, '')) || 0} />
                       <div>
-                        <div className="font-semibold whitespace-nowrap">{c.name}</div>
+                        <Link to={`/collectors/${c.id}`} className="font-semibold whitespace-nowrap hover:text-brand hover:underline">{c.name}</Link>
                         <div className="text-[12px] text-ink-2">
                           {c.code} · since {fmtDate(c.created_at)}
                         </div>
+                        {c.contractor_name && (
+                          <Link to={`/contractors/${c.contractor_id}`} className="text-[12px] font-medium text-brand hover:underline">
+                            {c.contractor_name}
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </td>

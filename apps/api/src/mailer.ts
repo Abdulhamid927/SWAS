@@ -92,3 +92,36 @@ export function approvedEmail(to: string, name: string, code: string): Mail {
 <p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
   }
 }
+
+/** A link for an admin to set their dashboard password: 'invite' for someone new, 'reset' when a super admin resets it */
+export function adminLinkEmail(to: string, name: string, username: string, link: string, purpose: 'invite' | 'reset', by: string, days: number): Mail {
+  const first = name.split(/\s+/)[0]
+  const intro =
+    purpose === 'invite'
+      ? `${by} added you to the SWAS admin dashboard for the AEPB waste pilot. Your username is ${username}. Choose your password with this link:`
+      : `${by} reset your SWAS dashboard password. Your username is ${username}. Choose a new password with this link:`
+  const introHtml =
+    purpose === 'invite'
+      ? `${esc(by)} added you to the SWAS admin dashboard for the AEPB waste pilot. Your username is <b>${esc(username)}</b>. Choose your password with this link:`
+      : `${esc(by)} reset your SWAS dashboard password. Your username is <b>${esc(username)}</b>. Choose a new password with this link:`
+  return {
+    to,
+    subject: purpose === 'invite' ? 'You’ve been added to the SWAS dashboard' : 'Set a new SWAS dashboard password',
+    text: `Hello ${first},
+
+${intro}
+
+${link}
+
+The link works once and expires in ${days} days. If you weren't expecting this, you can ignore this email.
+
+Urbanice Firm Ltd. · AEPB waste collection pilot`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;color:#121714">
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="margin:0 0 8px">Hello ${esc(first)},</p>
+<p style="margin:0 0 20px">${introHtml}</p>
+<p style="margin:0 0 20px"><a href="${esc(link)}" style="display:inline-block;background:#063B19;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">${purpose === 'invite' ? 'Choose my password' : 'Set a new password'}</a></p>
+<p style="margin:0 0 16px;color:#545c57;font-size:13px">The link works once and expires in ${days} days. If you weren't expecting this, you can ignore this email.</p>
+<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+  }
+}

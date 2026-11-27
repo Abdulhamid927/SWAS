@@ -80,7 +80,7 @@ function Inner() {
           <PilotMap
             height={draft ? 520 : 560}
             areas={list.filter((a) => a.id !== draft?.id).map((a) => ({ id: a.id, name: a.name, polygon: a.polygon }))}
-            points={households.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: h.area_id ? '#063B19' : '#D34E15', label: `${h.address}${h.area_name ? ` · ${h.area_name}` : ' · not in an area'}`, onClick: draft ? undefined : () => navigate(`/pilot/households/${h.id}`) }))}
+            points={households.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: h.area_id ? '#063B19' : '#D34E15', label: `${h.address}${h.area_name ? ` · ${h.area_name}` : ' · not in an area'}`, onClick: draft ? undefined : () => navigate(`/households/${h.id}`) }))}
             draft={draft?.corners}
             onMapClick={draft ? (p) => setDraft((d) => (d ? { ...d, corners: [...d.corners, p] } : d)) : undefined}
           />

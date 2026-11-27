@@ -53,6 +53,8 @@ interface Day {
   /** Problems reported by any collector that aren't resolved yet (bin full, dumping, ...) */
   openReports?: OpenReport[]
   rules: { verifyRadiusM: number; duplicateRadiusM: number }
+  /** What the admin decided on the fixes I asked for (last 30 days) */
+  myCorrections?: { id: string; status: 'pending' | 'approved' | 'rejected'; decision_note: string | null; decided_at: string | null }[]
 }
 
 export interface OpenReport {
@@ -96,26 +98,44 @@ export interface ReportRecord {
   rejectReason?: string
 }
 
+/** A fix I asked the admin to make to a record that already reached the server */
+export type CorrectionKind = 'scan_result' | 'bin_size' | 'waste_type' | 'address'
+export interface CorrectionRecord {
+  id: string
+  kind: CorrectionKind
+  targetId: string
+  to: string
+  note?: string
+  createdAt: string
+  /** For showing on this phone, e.g. "BN-00012 at Plot 4, size" */
+  what: string
+  fromWords: string
+  toWords: string
+  state: SendState
+  rejectReason?: string
+}
+
 interface State {
   day: Day | null
   records: PickupRecord[]
   reports: ReportRecord[]
+  corrections: CorrectionRecord[]
   lastCheck: string | null
   syncing: boolean
   lastError: string | null
 }
 
-export const APP_VERSION = '0.2.0'
+export const APP_VERSION = '0.3.0'
 const KEY = 'swas.collector.data'
 
 function load(): State {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v) return { day: v.day ?? null, records: v.records ?? [], reports: v.reports ?? [], lastCheck: v.lastCheck ?? null, syncing: false, lastError: null }
+    if (v) return { day: v.day ?? null, records: v.records ?? [], reports: v.reports ?? [], corrections: v.corrections ?? [], lastCheck: v.lastCheck ?? null, syncing: false, lastError: null }
   } catch {
     /* fall through */
   }
-  return { day: null, records: [], reports: [], lastCheck: null, syncing: false, lastError: null }
+  return { day: null, records: [], reports: [], corrections: [], lastCheck: null, syncing: false, lastError: null }
 }
 
 let state = load()
@@ -123,10 +143,10 @@ const listeners = new Set<() => void>()
 function set(patch: Partial<State>) {
   state = { ...state, ...patch }
   try {
-    const { day, records, reports, lastCheck } = state
+    const { day, records, reports, corrections, lastCheck } = state
     // Keep a week of history on the phone; older sent records aren't needed here
     const cutoff = Date.now() - 7 * 86400_000
-    localStorage.setItem(KEY, JSON.stringify({ day, records: records.filter((r) => r.state !== 'sent' || Date.parse(r.scannedAt) > cutoff), reports: reports.filter((r) => r.state !== 'sent' || Date.parse(r.reportedAt) > cutoff), lastCheck }))
+    localStorage.setItem(KEY, JSON.stringify({ day, records: records.filter((r) => r.state !== 'sent' || Date.parse(r.scannedAt) > cutoff), reports: reports.filter((r) => r.state !== 'sent' || Date.parse(r.reportedAt) > cutoff), corrections: corrections.filter((r) => r.state !== 'sent' || Date.parse(r.createdAt) > Date.now() - 30 * 86400_000), lastCheck }))
   } catch {
     /* storage full or blocked: still works until the app closes */
   }
@@ -144,7 +164,7 @@ export const getState = () => state
 
 /** Forget everything on sign-out (the next person on this phone starts clean) */
 export function clearStore() {
-  state = { day: null, records: [], reports: [], lastCheck: null, syncing: false, lastError: null }
+  state = { day: null, records: [], reports: [], corrections: [], lastCheck: null, syncing: false, lastError: null }
   try {
     localStorage.removeItem(KEY)
   } catch {
@@ -153,7 +173,7 @@ export function clearStore() {
   listeners.forEach((l) => l())
 }
 
-export const waitingCount = (s: State) => s.records.filter((r) => r.state === 'waiting').length + s.reports.filter((r) => r.state === 'waiting').length
+export const waitingCount = (s: State) => s.records.filter((r) => r.state === 'waiting').length + s.reports.filter((r) => r.state === 'waiting').length + s.corrections.filter((r) => r.state === 'waiting').length
 
 /* ---------------- saving on the phone ---------------- */
 export function addPickup(r: Omit<PickupRecord, 'state'>) {
@@ -163,6 +183,17 @@ export function addPickup(r: Omit<PickupRecord, 'state'>) {
 export function addReport(r: Omit<ReportRecord, 'state'>) {
   set({ reports: [...state.reports, { ...r, state: 'waiting' }] })
   void syncNow()
+}
+export function addCorrection(r: Omit<CorrectionRecord, 'state'>) {
+  set({ corrections: [...state.corrections, { ...r, state: 'waiting' }] })
+  void syncNow()
+}
+/** My latest fix request for a record, with the admin's decision once there is one */
+export function fixFor(s: State, targetId: string) {
+  const c = [...s.corrections].reverse().find((x) => x.targetId === targetId)
+  if (!c) return null
+  const d = s.day?.myCorrections?.find((x) => x.id === c.id)
+  return { ...c, decision: d?.status ?? null, decisionNote: d?.decision_note ?? null }
 }
 
 /* ---------------- sending and refreshing ---------------- */
@@ -179,20 +210,22 @@ async function run() {
   try {
     const scans = state.records.filter((r) => r.state === 'waiting')
     const reports = state.reports.filter((r) => r.state === 'waiting')
-    if (scans.length || reports.length) {
-      const res = await api<{ accepted: { scans: string[]; reports: string[] }; rejected: { type: string; id: string; reason: string }[] }>('/sync', {
+    const corrections = state.corrections.filter((r) => r.state === 'waiting')
+    if (scans.length || reports.length || corrections.length) {
+      const res = await api<{ accepted: { scans: string[]; reports: string[]; corrections?: string[] }; rejected: { type: string; id: string; reason: string }[] }>('/sync', {
         body: {
           appVersion: APP_VERSION,
           pendingAfter: 0,
           scans: scans.map((r) => ({ id: r.id, binId: r.binId, qrCode: r.qrCode, scannedAt: r.scannedAt, lat: r.lat, lng: r.lng, accuracy: r.accuracy, notCollectedReason: r.notCollectedReason })),
           reports: reports.map((r) => ({ id: r.id, kind: r.kind, binId: r.binId, propertyId: r.propertyId, lat: r.lat, lng: r.lng, note: r.note, reportedAt: r.reportedAt })),
+          corrections: corrections.map((r) => ({ id: r.id, kind: r.kind, targetId: r.targetId, to: r.to, note: r.note, createdAt: r.createdAt })),
         },
       })
-      const ok = new Set([...res.accepted.scans, ...res.accepted.reports])
+      const ok = new Set([...res.accepted.scans, ...res.accepted.reports, ...(res.accepted.corrections ?? [])])
       const bad = new Map(res.rejected.map((x) => [x.id, x.reason]))
       const mark = <T extends { id: string; state: SendState; rejectReason?: string }>(r: T): T =>
         r.state !== 'waiting' ? r : ok.has(r.id) ? { ...r, state: 'sent' } : bad.has(r.id) ? { ...r, state: 'rejected', rejectReason: plainReason(bad.get(r.id)!) } : r
-      set({ records: state.records.map(mark), reports: state.reports.map(mark) })
+      set({ records: state.records.map(mark), reports: state.reports.map(mark), corrections: state.corrections.map(mark) })
     }
     const day = await api<Day>('/bootstrap')
     set({ day, lastCheck: new Date().toISOString(), lastError: null })
@@ -209,6 +242,7 @@ async function run() {
 function plainReason(r: string) {
   if (r.startsWith('unknown_bin')) return 'The server doesn’t know this bin. Tell your admin.'
   if (r.startsWith('bin_retired')) return 'This bin was taken out of service.'
+  if (r.startsWith('unknown_record')) return 'The record isn’t on the server yet, or was removed. Try again after it sends.'
   return r.replace(/^\w+: /, '')
 }
 

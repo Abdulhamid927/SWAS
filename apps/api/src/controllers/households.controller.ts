@@ -32,7 +32,7 @@ export class HouseholdsController {
     }
     const { rows } = await this.db.query(
       `select p.id, p.address, p.district, p.lat, p.lng, p.area_id, a.name as area_name, p.collection_days, p.registered_at,
-              p.possible_duplicate_of, c.name as registered_by_name, p.collector_id, rc.name as collector_name, p.access_note,
+              case when p.duplicate_decision is null then p.possible_duplicate_of end as possible_duplicate_of, c.name as registered_by_name, p.collector_id, rc.name as collector_name, p.access_note,
               (select json_agg(json_build_object('id', r.id, 'full_name', r.full_name, 'phone', r.phone, 'erased', r.erased_at is not null)) from residents r where r.property_id = p.id) as residents,
               (select count(*)::int from bins b where b.property_id = p.id and b.retired_at is null) as bins,
               (select max(s.scanned_at) from scans s join bins b on b.id = s.bin_id where b.property_id = p.id and s.result <> 'not_collected') as last_collected
@@ -41,7 +41,7 @@ export class HouseholdsController {
          left join collectors c on c.id = p.registered_by
          left join collectors rc on rc.id = p.collector_id
         where ${where}
-        order by p.registered_at desc`,
+        order by p.registered_at desc, p.address`,
       params,
     )
     return { households: rows }
@@ -57,6 +57,8 @@ export class HouseholdsController {
       [id],
     )
     if (!p) throw new NotFoundException()
+    if (p.duplicate_decision) p.possible_duplicate_of = null
+    if (p.merged_into) p.merged_into_address = (await this.db.one('select address from properties where id = $1', [p.merged_into]))?.address ?? null
     const residents = (
       await this.db.query(
         `select r.id, r.full_name, r.phone, r.consent, r.consent_at, r.erased_at, r.erase_reason, c.name as consent_by_name, c.code as consent_by_code
@@ -138,7 +140,7 @@ export class HouseholdsController {
       [id, adminOf(req).id, b.reason],
     )
     if (!r) throw new NotFoundException('Resident not found, or already erased.')
-    await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/pilot/households/${r.property_id}` })
+    await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/households/${r.property_id}` })
     return { ok: true }
   }
 }

@@ -46,7 +46,6 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
-          <DatasetChip />
         </div>
         {subtitle && <p className="mt-1 text-[14px] text-ink-2">{subtitle}</p>}
       </div>
@@ -88,7 +87,7 @@ export function PilotGate({ children }: { children: ReactNode }) {
   if (session?.source === 'api' && down) {
     return (
       <Notice icon={ServerOff} title="Can’t reach the SWAS server">
-        The pilot data lives on the SWAS server, and it isn’t answering. This page comes back by itself when it is. On this PC, start it in the <code className="rounded bg-sunken px-1">swas</code> folder with:
+        The data lives on the SWAS server, and it isn’t answering. This page comes back by itself when it is. On this PC, start it in the <code className="rounded bg-sunken px-1">swas</code> folder with:
         <pre className="mt-3 overflow-x-auto rounded-2xl bg-sunken px-4 py-3 text-[13px]">pnpm --filter @swas/api start:demo</pre>
         <div className="mt-4">
           <button type="button" onClick={() => void checkServer()} className="h-10 rounded-full bg-brand px-5 text-[13px] font-semibold text-white hover:bg-brand-800">
@@ -100,10 +99,10 @@ export function PilotGate({ children }: { children: ReactNode }) {
   }
   if (session?.source !== 'api') {
     return (
-      <Notice icon={server.reachable ? LogIn : ServerOff} title={server.reachable ? 'Sign in again to see pilot data' : 'The SWAS server isn’t running'}>
+      <Notice icon={server.reachable ? LogIn : ServerOff} title={server.reachable ? 'Sign in again' : 'The SWAS server isn’t running'}>
         {server.reachable ? (
           <>
-            You signed in while the server was off, so only the Full demo is open. Sign in again to load the pilot data.
+            Your sign-in has ended. Sign in again to load the data.
             <div className="mt-4">
               <button type="button" onClick={() => signOut()} className="h-10 rounded-full bg-brand px-5 text-[13px] font-semibold text-white hover:bg-brand-800">
                 Sign in again
@@ -112,11 +111,8 @@ export function PilotGate({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            Pilot pages read the field data from the SWAS server. Start it, then sign in again. On this PC, in the <code className="rounded bg-sunken px-1">swas</code> folder:
+            The dashboard reads its data from the SWAS server. Start it, then sign in again. On this PC, in the <code className="rounded bg-sunken px-1">swas</code> folder:
             <pre className="mt-3 overflow-x-auto rounded-2xl bg-sunken px-4 py-3 text-[13px]">pnpm --filter @swas/api start:demo</pre>
-            <p className="mt-3">
-              Or switch to <b>Full demo</b> at the top to show the sample city.
-            </p>
           </>
         )}
       </Notice>

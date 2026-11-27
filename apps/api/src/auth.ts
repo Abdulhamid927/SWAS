@@ -10,7 +10,7 @@
      emailed to them. They are added by an admin, or sign up in the app
      and wait until an admin approves them.
 ------------------------------------------------------------------- */
-import { BadRequestException, CanActivate, ConflictException, ExecutionContext, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
+import { BadRequestException, CanActivate, ConflictException, ExecutionContext, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import type { Request } from 'express'
 import { randomInt } from 'node:crypto'
 import { Db } from './db'
@@ -21,10 +21,14 @@ import { Mailer, codeEmail } from './mailer'
 export const COOKIE = 'swas_session'
 const DAY = 24 * 3600_000
 
+/** super_admin: everything, including the admin team. operations: day-to-day work. viewer: look and download only. */
+export type AdminRole = 'super_admin' | 'operations' | 'viewer'
+export const ROLES: AdminRole[] = ['super_admin', 'operations', 'viewer']
 export interface AdminUser {
   id: string
   username: string
   name: string
+  role: AdminRole
 }
 export interface CollectorUser {
   id: string
@@ -68,9 +72,10 @@ export class AuthService {
   async loginAdmin(username: string, password: string, remember: boolean) {
     const key = `admin:${username.trim().toLowerCase()}`
     checkLock(key)
-    const a = await this.db.one('select id, username, name, password_hash, active from admins where lower(username) = $1', [username.trim().toLowerCase()])
+    const a = await this.db.one('select id, username, name, role, password_hash, active from admins where lower(username) = $1', [username.trim().toLowerCase()])
     // Same message whether the username or the password is wrong
-    if (!a || !a.active || !(await verifyPassword(password, a.password_hash))) {
+    // An invited admin who hasn't set a password yet can't sign in either
+    if (!a || !a.active || !a.password_hash || !(await verifyPassword(password, a.password_hash))) {
       recordFailure(key)
       throw new UnauthorizedException('Wrong username or password.')
     }
@@ -78,7 +83,7 @@ export class AuthService {
     const days = remember ? 7 : 0.5
     const token = await this.createSession('admin', a.id, days)
     await this.db.query('update admins set last_active_at = now() where id = $1', [a.id])
-    return { token, maxAgeMs: remember ? days * DAY : undefined, admin: { id: a.id, username: a.username, name: a.name } as AdminUser }
+    return { token, maxAgeMs: remember ? days * DAY : undefined, admin: { id: a.id, username: a.username, name: a.name, role: a.role } as AdminUser }
   }
 
   /** Email a sign-in code to a collector (or a confirm-your-email code to someone who just signed up) */
@@ -149,11 +154,11 @@ export class AuthService {
     await this.db.query('update login_codes set used_at = now() where id = $1', [row.id])
     if (c.status === 'pending') {
       await this.db.query('update collectors set email_verified_at = now() where id = $1', [c.id])
-      await addEvent(this.db, 'collector', 'New collector waiting for approval', { detail: `${c.name} · ${c.email}`, link: '/pilot/collectors' })
+      await addEvent(this.db, 'collector', 'New collector waiting for approval', { detail: `${c.name} · ${c.email}`, link: '/collectors' })
       return { pending: true as const, name: c.name as string, message: PENDING }
     }
     await this.db.query('update collectors set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [c.id])
-    if (!c.first_signed_in_at) await addEvent(this.db, 'collector', `${c.name} signed in to the app`, { detail: `${c.code} · first sign-in`, link: '/pilot/collectors' })
+    if (!c.first_signed_in_at) await addEvent(this.db, 'collector', `${c.name} signed in to the app`, { detail: `${c.code} · first sign-in`, link: '/collectors' })
     const token = await this.createSession('collector', c.id, 30)
     return { token, collector: { id: c.id, code: c.code, name: c.name, email: c.email } as CollectorUser }
   }
@@ -176,7 +181,7 @@ export class AuthService {
   async resolve(token: string, kind: 'admin' | 'collector') {
     const s = await this.db.one('select user_id, expires_at from sessions where token_hash = $1 and kind = $2', [sha256(token), kind])
     if (!s || new Date(s.expires_at).getTime() < Date.now()) return null
-    if (kind === 'admin') return this.db.one<AdminUser>('select id, username, name from admins where id = $1 and active', [s.user_id])
+    if (kind === 'admin') return this.db.one<AdminUser>('select id, username, name, role from admins where id = $1 and active', [s.user_id])
     return this.db.one<CollectorUser>('select id, code, name, email from collectors where id = $1 and active', [s.user_id])
   }
 }
@@ -187,6 +192,8 @@ export function tokenFrom(req: Request) {
   return (req as any).cookies?.[COOKIE] as string | undefined
 }
 
+const VIEWER_MAY = [/^\/api\/auth\/password$/, /^\/api\/events\/read-all$/, /^\/api\/events\/\d+\/read$/]
+
 /* Guards: put on a controller to require a signed-in admin or collector */
 @Injectable()
 export class AdminGuard implements CanActivate {
@@ -196,6 +203,10 @@ export class AdminGuard implements CanActivate {
     const token = tokenFrom(req)
     const admin = token ? await this.auth.resolve(token, 'admin') : null
     if (!admin) throw new UnauthorizedException('Please sign in.')
+    // Viewers can look and download, but not change anything (except their own password and notifications)
+    if ((admin as AdminUser).role === 'viewer' && req.method !== 'GET' && req.method !== 'HEAD' && !VIEWER_MAY.some((re) => re.test(req.originalUrl.split('?')[0]))) {
+      throw new ForbiddenException({ code: 'view_only', message: 'Your role is view only. Ask a super admin if you need to make changes.' })
+    }
     ;(req as any).admin = admin
     return true
   }
@@ -215,4 +226,9 @@ export class CollectorGuard implements CanActivate {
 }
 
 export const adminOf = (req: Request) => (req as any).admin as AdminUser
+
+/** Only super admins may do this (the admin team) */
+export function requireSuperAdmin(req: Request) {
+  if (adminOf(req).role !== 'super_admin') throw new ForbiddenException({ code: 'super_admin_only', message: 'Only a super admin can manage the admin team.' })
+}
 export const collectorOf = (req: Request) => (req as any).collector as CollectorUser

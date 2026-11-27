@@ -84,6 +84,7 @@ async function main() {
       scans: [],
       reports: [],
       resolutions: [],
+      corrections: [],
     })
     bins.push({ id: bid, lat, lng, days, by, since })
   }
@@ -103,7 +104,7 @@ async function main() {
         const far = roll > 0.93
         scans.push({ id: randomUUID(), binId: b.id, scannedAt: at(ago, 7 + Math.floor(rnd() * 4)), lat: b.lat + (far ? 0.002 : (rnd() - 0.5) * 0.0003), lng: b.lng, accuracy: 5 + Math.round(rnd() * 12) })
       }
-      if (scans.length) await runSync(db, cfg, by, { properties: [], residents: [], bins: [], scans, reports: [], resolutions: [], pendingAfter: 0, appVersion: '0.1.0-demo' })
+      if (scans.length) await runSync(db, cfg, by, { properties: [], residents: [], bins: [], scans, reports: [], resolutions: [], corrections: [], pendingAfter: 0, appVersion: '0.1.0-demo' })
     }
   }
 
@@ -112,7 +113,7 @@ async function main() {
   for (const [i, kind] of kinds.entries()) {
     const b = bins[i * 7]
     const id = randomUUID()
-    await runSync(db, cfg, b.by, { properties: [], residents: [], bins: [], scans: [], reports: [{ id, kind, binId: b.id, lat: b.lat, lng: b.lng, note: `Demo report: ${kind.toLowerCase()} near the bin`, reportedAt: at(6 - i, 10) }], resolutions: i < 3 ? [{ reportId: id, resolution: 'Cleared and bin put back (demo)', resolvedAt: at(6 - i, 16) }] : [] })
+    await runSync(db, cfg, b.by, { properties: [], residents: [], bins: [], scans: [], reports: [{ id, kind, binId: b.id, lat: b.lat, lng: b.lng, note: `Demo report: ${kind.toLowerCase()} near the bin`, reportedAt: at(6 - i, 10) }], resolutions: i < 3 ? [{ reportId: id, resolution: 'Cleared and bin put back (demo)', resolvedAt: at(6 - i, 16) }] : [], corrections: [] })
   }
   // One collector still has records waiting on their phone
   await db.query('update collectors set pending_count = 7, last_sync_at = $2 where id = $1', [collectors[3].id, new Date(now - 26 * 3600_000)])

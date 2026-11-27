@@ -3,7 +3,7 @@
    and the data-protection actions (export, erase on request). */
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff } from 'lucide-react'
+import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge } from 'lucide-react'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls, pillSelectCls } from '../../components/form'
@@ -19,17 +19,41 @@ export function Households() {
   )
 }
 
+/* Quick filters (the Overview's "Needs attention" cards link here with ?quick=) */
+type Quick = '' | 'duplicates' | 'noround' | 'noarea' | 'nodays'
+const QUICK: { k: Quick; label: string }[] = [
+  { k: '', label: 'All' },
+  { k: 'duplicates', label: 'Possible duplicates' },
+  { k: 'noround', label: 'Not on a round' },
+  { k: 'noarea', label: 'Outside any area' },
+  { k: 'nodays', label: 'No collection days' },
+]
+const QUICK_TEST: Record<Quick, ((h: HouseholdRow) => boolean) | undefined> = {
+  '': undefined,
+  duplicates: (h) => !!h.possible_duplicate_of,
+  noround: (h) => !h.collector_id,
+  noarea: (h) => !h.area_id,
+  nodays: (h) => !h.collection_days?.length,
+}
+
 function List() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const area = params.get('area') ?? ''
   const [text, setText] = useState(q)
+  const [lastQ, setLastQ] = useState(q)
+  if (q !== lastQ) {
+    setLastQ(q)
+    setText(q)
+  }
   const query = new URLSearchParams()
   if (q) query.set('q', q)
   if (area) query.set('area', area)
   const { data, error, loading, reload } = useApi<{ households: HouseholdRow[] }>(`/households?${query}`, { pollMs: 60_000 })
   const areas = useApi<{ areas: Area[] }>('/areas')
-  const rows = data?.households ?? []
+  const quick = (params.get('quick') ?? '') as Quick
+  const all = data?.households ?? []
+  const rows = all.filter(QUICK_TEST[quick] ?? (() => true))
   const set = (k: string, v: string) => {
     const p = new URLSearchParams(params)
     if (v) p.set(k, v)
@@ -60,6 +84,16 @@ function List() {
           </select>
           <span className="ml-auto text-[13px] text-ink-2">{loading ? 'Loading…' : `${rows.length} household${rows.length === 1 ? '' : 's'}`}</span>
         </form>
+        <div className="flex flex-wrap gap-1.5 px-4 pb-4" role="group" aria-label="Quick filters">
+          {QUICK.map(({ k, label }) => {
+            const n = k ? all.filter(QUICK_TEST[k]!).length : all.length
+            return (
+              <button key={k || 'all'} type="button" aria-pressed={quick === k} onClick={() => set('quick', k)} className={cx('rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors', quick === k ? 'bg-ink text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
+                {label} <span className="tabular-nums opacity-70">{n}</span>
+              </button>
+            )
+          })}
+        </div>
         {rows.length ? (
           <Table head={['Address', 'Resident', 'Area', 'Collection days', 'Bins', 'Last collected', 'Registered']}>
             {rows.map((h) => {
@@ -67,7 +101,7 @@ function List() {
               return (
                 <tr key={h.id} className="hover:bg-sunken/60">
                   <td>
-                    <RowLink to={`/pilot/households/${h.id}`}>{h.address}</RowLink>
+                    <RowLink to={`/households/${h.id}`}>{h.address}</RowLink>
                     {h.possible_duplicate_of && (
                       <span className="ml-2 align-middle">
                         <StatusChip tone="warn">Possible duplicate</StatusChip>
@@ -101,7 +135,7 @@ function List() {
             })}
           </Table>
         ) : (
-          !loading && <Empty title={q || area ? 'No households match' : 'No households yet'}>{q || area ? 'Try another search or area.' : 'Collectors register households with the app. Each one appears here once their phone syncs.'}</Empty>
+          !loading && <Empty title={q || area || quick ? 'No households match' : 'No households yet'}>{q || area || quick ? 'Try another search, area or filter.' : 'Collectors register households with the app. Each one appears here once their phone syncs.'}</Empty>
         )}
       </Card>
     </div>
@@ -131,7 +165,7 @@ function Detail() {
 
   return (
     <div>
-      <Link to="/pilot/households" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+      <Link to="/households" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
         <ArrowLeft className="size-4" /> Households
       </Link>
       <PageHeader title={h.address} subtitle={[h.district, h.area_name ?? 'Not in a pilot area yet'].filter(Boolean).join(' · ')}>
@@ -141,10 +175,21 @@ function Detail() {
         </a>
       </PageHeader>
 
-      {h.possible_duplicate_of && (
+      {h.merged_into && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-info-50 px-4 py-3 text-[13px] font-medium text-info">
+          <GitMerge className="size-4" /> Merged into another household{h.removed_at ? ` on ${fmtDate(h.removed_at)}` : ''}. Its residents, bins and history are there now.
+          <Link to={`/households/${h.merged_into}`} className="font-semibold underline">
+            Open {h.merged_into_address ?? 'the household kept'}
+          </Link>
+        </div>
+      )}
+      {h.possible_duplicate_of && !h.removed_at && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-50 px-4 py-3 text-[13px] font-medium text-warn">
           <Copy className="size-4" /> Registered within 20 m of another household. Check it isn’t the same place.
-          <Link to={`/pilot/households/${h.possible_duplicate_of}`} className="font-semibold underline">
+          <Link to="/review?tab=duplicates" className="font-semibold underline">
+            Decide in Review
+          </Link>
+          <Link to={`/households/${h.possible_duplicate_of}`} className="font-semibold underline">
             Open the other household
           </Link>
         </div>
