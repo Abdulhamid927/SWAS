@@ -214,6 +214,9 @@ main > * { animation: swas-page 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; 
 .swas-label-code { font: 700 13pt/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.04em; margin-top: 0.5mm; }
 .swas-label-prop { font-size: 8.5pt; font-weight: 600; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .swas-label-meta { font-size: 7.5pt; color: #545c57; }
+/* A household's own label: its address and bin, as text (the QR holds only the code) */
+.swas-label-addr { font-size: 10pt; font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.swas-label-bin { font-size: 9pt; font-weight: 700; }
 .swas-label-foot { margin-top: auto; font-size: 6.5pt; color: #7c847f; }
 .swas-label-preview { display: grid; place-items: center; padding: 16px; border-radius: 20px; background: var(--color-sunken); }
 .swas-label-preview .swas-label { border-style: solid; border-color: #e6e8e3; border-radius: 3mm; box-shadow: 0 10px 24px -14px rgb(18 23 20 / 0.35); }

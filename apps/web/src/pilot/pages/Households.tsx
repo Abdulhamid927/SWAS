@@ -3,9 +3,9 @@
    and the data-protection actions (export, erase on request). */
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed } from 'lucide-react'
+import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck } from 'lucide-react'
 import { useRole } from '../../auth/auth'
-import { AddBinDialog, AddHouseholdDrawer, AssignDialog, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
+import { AddBinDialog, AddHouseholdDrawer, AssignDialog, DeliverDialog, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls, pillSelectCls } from '../../components/form'
@@ -238,7 +238,7 @@ function Detail() {
   const [erasing, setErasing] = useState<Resident | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
   const canEdit = useRole() !== 'viewer'
-  const [binAction, setBinAction] = useState<{ kind: 'add' } | { kind: 'edit' | 'label' | 'retire'; bin: Bin } | null>(null)
+  const [binAction, setBinAction] = useState<{ kind: 'add' | 'deliver' } | { kind: 'edit' | 'label' | 'retire'; bin: Bin } | null>(null)
   const binDone = (m: string) => {
     setBinAction(null)
     setToast(m)
@@ -248,6 +248,8 @@ function Detail() {
   if (loading && !data) return <Loading />
   if (!data) return <ErrorLine error={error ?? new ApiError(404, 'Household not found.')} />
   const { household: h, residents, bins, photos, scans } = data
+  // Labels made at registration, printed but not yet handed over or put up
+  const undelivered = bins.filter((b) => !b.retired_at && b.qr_code && !b.delivered_at && (b.printed_count ?? 0) > 0)
 
   return (
     <div>
@@ -384,9 +386,16 @@ function Detail() {
           <Card className="p-5">
             <CardHeader title="Bins" subtitle="Each bin carries its own QR label, scanned at every pickup.">
               {canEdit && !h.removed_at && (
-                <Button variant="ghost" className="h-9 px-3 text-[13px]" onClick={() => setBinAction({ kind: 'add' })}>
-                  <Plus className="size-4" /> Add bin
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {undelivered.length > 0 && (
+                    <Button className="h-9 px-3 text-[13px]" onClick={() => setBinAction({ kind: 'deliver' })}>
+                      <PackageCheck className="size-4" /> Mark delivered
+                    </Button>
+                  )}
+                  <Button variant="ghost" className="h-9 px-3 text-[13px]" onClick={() => setBinAction({ kind: 'add' })}>
+                    <Plus className="size-4" /> Add bin
+                  </Button>
+                </div>
               )}
             </CardHeader>
             <ul className="mt-3 flex flex-col gap-2">
@@ -413,12 +422,19 @@ function Detail() {
                       <StatusChip tone="idle">Retired · {b.retired_reason}</StatusChip>
                     ) : !b.qr_code ? (
                       <StatusChip tone="warn">Needs a label</StatusChip>
+                    ) : !b.delivered_at ? (
+                      b.printed_count ? <StatusChip tone="info">Printed, not delivered</StatusChip> : <StatusChip tone="warn">Label waiting to print</StatusChip>
                     ) : !b.gps_locked_at ? (
                       <StatusChip tone="info">Spot set at first scan</StatusChip>
                     ) : (
                       <StatusChip tone="good">In service</StatusChip>
                     )}
                   </div>
+                  {!b.retired_at && b.qr_code && b.delivered_at && (
+                    <p className="mt-2 text-[12px] text-ink-2">
+                      Label delivered {fmtDate(b.delivered_at)}, {b.placed_on === 'property' ? 'on the gate or wall' : 'on the bin'}.
+                    </p>
+                  )}
                   {!b.retired_at && !b.gps_locked_at && (
                     <p className="mt-2 flex items-start gap-1.5 text-[12px] text-ink-2">
                       <LocateFixed className="mt-0.5 size-3.5 shrink-0" /> Added on the dashboard, so it sits at the household’s pin. The collector’s first scan at the bin sets its exact spot.
@@ -476,6 +492,14 @@ function Detail() {
       {binAction?.kind === 'edit' && <EditBinDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
       {binAction?.kind === 'label' && <LabelDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
       {binAction?.kind === 'retire' && <RetireBinDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
+      {binAction?.kind === 'deliver' && (
+        <DeliverDialog
+          household={{ id: h.id, address: h.address }}
+          labels={undelivered.map((b) => ({ code: b.qr_code!, bin_code: b.code, waste_type: b.waste_type, size: b.size, placed_on: b.placed_on ?? null }))}
+          onClose={() => setBinAction(null)}
+          onDone={binDone}
+        />
+      )}
       <PhotoViewer id={photo} onClose={() => setPhoto(null)} />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>

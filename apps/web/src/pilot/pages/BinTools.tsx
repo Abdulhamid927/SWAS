@@ -531,6 +531,62 @@ export function RetireLabelDialog({ code, binCode, onClose, onDone }: { code: st
 }
 
 /** From the QR codes page: put an unused label on a bin that has none */
+/* ---------------- labels delivered (handed over or put up) ---------------- */
+
+const PLACES = ['On the bin', 'On the gate or wall'] as const
+const placeOf = (p: (typeof PLACES)[number]) => (p === 'On the bin' ? 'bin' : 'property')
+const todayAbuja = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
+
+/** Mark a household's printed labels as delivered, and where each one went, so a new collector knows where to look */
+export function DeliverDialog({
+  household,
+  labels,
+  onClose,
+  onDone,
+}: {
+  household: { id: string; address: string }
+  labels: { code: string; bin_code: string; waste_type: string; size: string; placed_on: 'bin' | 'property' | null }[]
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const [where, setWhere] = useState<Record<string, (typeof PLACES)[number]>>(() => Object.fromEntries(labels.map((l) => [l.code, l.placed_on === 'property' ? PLACES[1] : PLACES[0]])))
+  const today = todayAbuja()
+  const [date, setDate] = useState(today)
+  const { busy, err, go } = useSubmit(
+    () =>
+      api<{ delivered: number }>('/qr/delivered', {
+        body: { labels: labels.map((l) => ({ code: l.code, placedOn: placeOf(where[l.code]) })), deliveredAt: date && date !== today ? new Date(`${date}T12:00:00+01:00`).toISOString() : undefined },
+      }),
+    (r) => onDone(`${r.delivered} label${r.delivered === 1 ? '' : 's'} marked delivered at ${household.address}`),
+  )
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Mark labels delivered"
+      subtitle={`${household.address}. Say where each label went, so the collector knows where to look.`}
+      footer={
+        <>
+          <Cancel onClick={onClose} />
+          <Button disabled={!labels.length || !date || busy} onClick={go}>
+            {busy ? 'Saving…' : `Mark ${labels.length} delivered`}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {labels.map((l) => (
+          <Choice key={l.code} label={`${l.waste_type} ${l.size} · ${l.code} (${l.bin_code})`} options={PLACES} value={where[l.code]} onChange={(v) => setWhere((s) => ({ ...s, [l.code]: v }))} />
+        ))}
+        <Field label="Delivered on" hint="Today unless it went up earlier">
+          <input type="date" className={inputCls} value={date} max={today} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Err>{err}</Err>
+      </div>
+    </Modal>
+  )
+}
+
 export function PutOnBinDialog({ code, onClose, onDone }: { code: string; onClose: () => void; onDone: (msg: string) => void }) {
   const bins = useApi<{ bins: BinRow[] }>('/bins')
   const [text, setText] = useState('')

@@ -1,35 +1,66 @@
-/* QR labels for the pilot: create a batch of codes, print them on A4 sticker sheets, see which are on a bin,
-   and one label's page: where it is (or was), its bin's scans, reprint, put it on a bin, retire it */
+/* QR labels for the pilot: the labels still to print and deliver (made when households are added), every label
+   (create a batch, print on A4 sheets, see which are on a bin), and one label's page: where it is (or was), its
+   bin's scans, reprint, mark delivered, put it on a bin, retire it */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useParams } from 'react-router'
-import { Archive, ArrowLeft, Link2, LocateFixed, Plus, Printer } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { Archive, ArrowLeft, Link2, LocateFixed, PackageCheck, Plus, Printer } from 'lucide-react'
 import { Card, CardHeader, PillToggle, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { QrSvg } from '../../components/Qr'
 import { useRole } from '../../auth/auth'
-import { api, useApi, ApiError, type QrDetail, type QrRow } from '../api'
+import { api, useApi, ApiError, type QrDetail, type QrRow, type QueueHousehold } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, RowLink, fmtDate, fmtDateTime, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap, STATUS_COLOR } from '../PilotMap'
-import { LabelDialog, PutOnBinDialog, RetireLabelDialog } from './BinTools'
+import { DeliverDialog, LabelDialog, PutOnBinDialog, RetireLabelDialog } from './BinTools'
+import { LabelQueue } from './LabelQueue'
 
 export function PilotQr() {
   return (
     <PilotGate>
-      <Inner />
+      <QrPage />
     </PilotGate>
+  )
+}
+
+type View = 'queue' | 'all'
+
+/* Two views: what still has to be printed and delivered (opens first while anything is waiting), and every label */
+function QrPage() {
+  const queue = useApi<{ households: QueueHousehold[] }>('/qr/queue')
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('view')
+  const waiting = queue.data?.households.length ?? 0
+  const view: View = asked === 'queue' || asked === 'all' ? asked : queue.data && !waiting ? 'all' : 'queue'
+  const tabs = (
+    <PillToggle
+      options={[
+        { value: 'queue' as View, label: `To print and deliver${waiting ? ` (${waiting})` : ''}` },
+        { value: 'all' as View, label: 'All labels' },
+      ]}
+      value={view}
+      onChange={(v) => setParams((p) => (p.set('view', v), p), { replace: true })}
+    />
+  )
+  if (view === 'all') return <Inner tabs={tabs} />
+  return (
+    <div>
+      <PageHeader title="QR labels" subtitle="Labels made when households were added, grouped by household. Print them, laminate them, then mark them delivered once they’re on the bin or the gate." />
+      <div className="mb-4">{tabs}</div>
+      <LabelQueue queue={queue} />
+    </div>
   )
 }
 
 type Filter = 'all' | 'unprinted' | 'unused' | 'linked'
 
-function Inner() {
+function Inner({ tabs }: { tabs: React.ReactNode }) {
   const { data, error, loading, reload } = useApi<{ codes: QrRow[] }>('/qr')
   const [filter, setFilter] = useState<Filter>('unprinted')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [creating, setCreating] = useState(false)
-  const [printing, setPrinting] = useState<string[] | null>(null)
+  const [printing, setPrinting] = useState<PrintLabel[] | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const all = data?.codes ?? []
   const rows = useMemo(() => all.filter((q) => (filter === 'all' ? true : filter === 'unprinted' ? q.printed_count === 0 && q.state !== 'retired' : q.state === filter)), [all, filter])
@@ -46,13 +77,14 @@ function Inner() {
   return (
     <div>
       <PageHeader title="QR labels" subtitle={`${counts.unused} unused · ${counts.linked} on a bin · ${counts.unprinted} not printed yet. A label goes on a bin when a collector registers the household, or when you put it on a bin here. Open a label to see its story.`}>
-        <Button variant="ghost" disabled={!sel.size} onClick={() => setPrinting([...sel].sort())}>
+        <Button variant="ghost" disabled={!sel.size} onClick={() => setPrinting(toPrint(all.filter((q) => sel.has(q.code))))}>
           <Printer className="size-4" /> Print {sel.size || ''} label{sel.size === 1 ? '' : 's'}
         </Button>
         <Button onClick={() => setCreating(true)}>
           <Plus className="size-4" /> Create labels
         </Button>
       </PageHeader>
+      <div className="mb-4">{tabs}</div>
       <ErrorLine error={error} onRetry={reload} />
       <Card>
         <div className="flex flex-wrap items-center gap-3 p-4">
@@ -106,7 +138,7 @@ function Inner() {
                   <RowLink to={`/qr-codes/${q.code}`}>{q.code}</RowLink>
                 </td>
                 <td>
-                  <LabelState q={q} />
+                  <LabelState l={q} />
                 </td>
                 <td>{q.bin_code ?? '-'}</td>
                 <td>{q.property_id ? <Link to={`/households/${q.property_id}`} className="hover:text-brand hover:underline">{q.address}</Link> : '-'}</td>
@@ -133,7 +165,7 @@ function Inner() {
         />
       )}
       <PrintLabels
-        codes={printing}
+        labels={printing}
         onDone={async (codes) => {
           setPrinting(null)
           await api('/qr/printed', { body: { codes } }).catch(() => {})
@@ -188,45 +220,84 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (codes
   )
 }
 
-/* Print sheet for pilot labels (same label size as the Full demo) */
-function PrintLabels({ codes, onDone }: { codes: string[] | null; onDone: (codes: string[]) => void }) {
+/** One label on the print sheet. With an address it's a household's own label: the address and bin go on it as text
+    (never inside the QR), so whoever puts it up gets it on the right bin. Without, it's a blank batch label. */
+export type PrintLabel = { code: string; address?: string | null; district?: string | null; wasteType?: string | null; size?: string | null }
+
+/** Labels from the list, on the sheet: a household's labels side by side, in bin order */
+const toPrint = (rows: QrRow[]): PrintLabel[] =>
+  rows
+    .map((q) => ({ code: q.code, address: q.state === 'linked' ? q.address : null, district: q.district, wasteType: q.waste_type, size: q.size, bin: q.bin_code ?? '' }))
+    .sort((a, b) => (a.address ?? '￿').localeCompare(b.address ?? '￿') || a.bin.localeCompare(b.bin) || a.code.localeCompare(b.code))
+
+/* Print sheet for pilot labels: 63 × 68 mm, 12 to an A4 sheet (laminate the whole sheet, then cut) */
+export function PrintLabels({ labels, onDone }: { labels: PrintLabel[] | null; onDone: (codes: string[]) => void }) {
   useEffect(() => {
-    if (!codes?.length) return
+    if (!labels?.length) return
     const t = setTimeout(() => {
       window.print()
-      onDone(codes)
+      onDone(labels.map((l) => l.code))
     }, 150)
     return () => clearTimeout(t)
-  }, [codes]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!codes?.length) return null
+  }, [labels]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!labels?.length) return null
   return createPortal(
     <div className="swas-print" aria-hidden>
-      {codes.map((c) => (
-        <div key={c} className="swas-label">
-          <div className="swas-label-head">
-            <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden>
-              <rect width="32" height="32" rx="10" fill="#063B19" />
-              <path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff" />
-              <circle cx="21.5" cy="21.5" r="3" fill="#D34E15" />
-            </svg>
-            <span>SWAS · AEPB pilot</span>
-          </div>
-          <QrSvg code={c} size="40mm" />
-          <div className="swas-label-code">{c}</div>
-          <div className="swas-label-meta">Urbanice waste collection pilot</div>
-          <div className="swas-label-foot">Scan with the SWAS Collector app</div>
-        </div>
+      {labels.map((l) => (
+        <PrintedLabel key={l.code} l={l} />
       ))}
     </div>,
     document.body,
   )
 }
 
-function LabelState({ q }: { q: Pick<QrRow, 'state' | 'gps_locked_at'> }) {
-  if (q.state === 'retired') return <StatusChip tone="idle">Retired</StatusChip>
-  if (q.state === 'unused') return <StatusChip tone="info">Unused</StatusChip>
-  return q.gps_locked_at ? <StatusChip tone="good">On a bin</StatusChip> : <StatusChip tone="warn">On a bin, waiting for first scan</StatusChip>
+/** One label, the same on screen (preview) and on paper */
+export function PrintedLabel({ l }: { l: PrintLabel }) {
+  const own = !!l.address
+  return (
+    <div className="swas-label">
+      <div className="swas-label-head">
+        <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden>
+          <rect width="32" height="32" rx="10" fill="#063B19" />
+          <path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff" />
+          <circle cx="21.5" cy="21.5" r="3" fill="#D34E15" />
+        </svg>
+        <span>SWAS · AEPB pilot</span>
+      </div>
+      {own && <div className="swas-label-addr">{l.address}</div>}
+      {own && l.district && <div className="swas-label-meta">{l.district}</div>}
+      <QrSvg code={l.code} size={own ? '31mm' : '40mm'} />
+      {own && (l.wasteType || l.size) && <div className="swas-label-bin">{[l.wasteType, l.size].filter(Boolean).join(' ')}</div>}
+      <div className="swas-label-code">{l.code}</div>
+      {!own && <div className="swas-label-meta">Urbanice waste collection pilot</div>}
+      <div className="swas-label-foot">Scan with the SWAS Collector app</div>
+    </div>
+  )
 }
+
+/** Where a label is in its life: made → printed → delivered (handed over or put up) → working (scanned at the bin) */
+export type LabelStage = 'unused' | 'print' | 'deliver' | 'delivered' | 'waiting_scan' | 'working' | 'retired'
+export function labelStage(l: { state: string; printed_count: number; delivered_at: string | null }, firstScanDone?: boolean): LabelStage {
+  if (l.state === 'retired') return 'retired'
+  if (l.state === 'unused') return 'unused'
+  if (!l.delivered_at) return l.printed_count ? 'deliver' : 'print'
+  return firstScanDone === undefined ? 'delivered' : firstScanDone ? 'working' : 'waiting_scan'
+}
+const STAGE: Record<LabelStage, { tone: 'good' | 'warn' | 'info' | 'idle'; text: string }> = {
+  unused: { tone: 'info', text: 'Unused' },
+  print: { tone: 'warn', text: 'Waiting to print' },
+  deliver: { tone: 'info', text: 'Printed, not delivered' },
+  delivered: { tone: 'good', text: 'On a bin' },
+  waiting_scan: { tone: 'warn', text: 'Delivered, waiting for first scan' },
+  working: { tone: 'good', text: 'Working' },
+  retired: { tone: 'idle', text: 'Retired' },
+}
+export function LabelState({ l, firstScanDone }: { l: { state: string; printed_count: number; delivered_at: string | null }; firstScanDone?: boolean }) {
+  const s = STAGE[labelStage(l, firstScanDone)]
+  return <StatusChip tone={s.tone}>{s.text}</StatusChip>
+}
+/** "28 Nov · on the gate or wall" */
+export const deliveredText = (l: { delivered_at: string | null; placed_on: 'bin' | 'property' | null }) => (l.delivered_at ? `${fmtDate(l.delivered_at)} · ${l.placed_on === 'property' ? 'on the gate or wall' : 'on the bin'}` : 'Not yet')
 
 /* ---------------------------------------------------------------- */
 
@@ -243,8 +314,8 @@ function LabelDetail() {
   const { data, error, loading, reload } = useApi<QrDetail>(`/qr/${encodeURIComponent(code)}`)
   const canEdit = useRole() !== 'viewer'
   const [toast, setToast] = useState<string | null>(null)
-  const [action, setAction] = useState<'retire' | 'put' | 'replace' | null>(null)
-  const [printing, setPrinting] = useState<string[] | null>(null)
+  const [action, setAction] = useState<'retire' | 'put' | 'replace' | 'deliver' | null>(null)
+  const [printing, setPrinting] = useState<PrintLabel[] | null>(null)
   const done = (m: string) => {
     setAction(null)
     setToast(m)
@@ -257,6 +328,9 @@ function LabelDetail() {
   const unverified = scans.filter((s) => s.result === 'unverified').length
   const collected = scans.filter((s) => s.result !== 'not_collected').length
   const tone = (r: keyof typeof STATUS_COLOR | 'unverified' | 'not_collected') => (r === 'collected' ? STATUS_COLOR.collected : r === 'unverified' ? '#b7791f' : STATUS_COLOR.missed)
+  // A pickup logged before the label arrived isn't a scan of this label
+  const firstScanDone = scans.some((s) => s.result !== 'not_collected' && s.reason !== 'Label not up yet')
+  const mine: PrintLabel = onBinNow && bin ? { code: l.code, address: bin.address, wasteType: bin.waste_type, size: bin.size } : { code: l.code }
 
   return (
     <div>
@@ -273,9 +347,14 @@ function LabelDetail() {
               : 'Not on a bin yet'
         }
       >
-        <Button variant="ghost" onClick={() => setPrinting([l.code])}>
+        <Button variant="ghost" onClick={() => setPrinting([mine])}>
           <Printer className="size-4" /> {l.printed_count ? 'Reprint' : 'Print'}
         </Button>
+        {canEdit && onBinNow && bin && l.printed_count > 0 && (
+          <Button variant={l.delivered_at ? 'ghost' : 'primary'} onClick={() => setAction('deliver')}>
+            <PackageCheck className="size-4" /> {l.delivered_at ? 'Change where it went' : 'Mark delivered'}
+          </Button>
+        )}
         {canEdit && l.state === 'unused' && (
           <Button onClick={() => setAction('put')}>
             <Link2 className="size-4" /> Put on a bin
@@ -294,10 +373,10 @@ function LabelDetail() {
       </PageHeader>
 
       <div className="mb-4 grid auto-rows-fr grid-cols-2 gap-4 lg:grid-cols-4">
-        <Fact label="State" value={<LabelState q={{ state: l.state, gps_locked_at: bin?.gps_locked_at ?? null }} />} />
+        <Fact label="State" value={<LabelState l={l} firstScanDone={firstScanDone} />} />
         <Fact label="Bin location" value={!bin ? 'No bin' : bin.gps_locked_at ? 'Set by a scan' : 'At the household pin'} sub={bin?.gps_locked_at ? fmtDateTime(bin.gps_locked_at) : bin ? 'Set at the first good scan' : undefined} />
         <Fact label="Pickups with this label" value={String(collected)} sub={scans.length ? `${unverified} GPS unverified` : 'None yet'} />
-        <Fact label="Printed" value={l.printed_count ? `${l.printed_count}×` : 'Never'} sub={`Made ${fmtDate(l.created_at)}`} />
+        <Fact label="Delivered" value={deliveredText(l)} sub={`Made ${fmtDate(l.created_at)} · ${l.printed_count ? `printed ${l.printed_count}×` : 'not printed'}${l.delivered_by_name ? ` · marked by ${l.delivered_by_name}` : ''}`} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
@@ -344,10 +423,9 @@ function LabelDetail() {
         <div className="flex flex-col gap-4">
           <Card className="flex flex-col items-center p-5">
             <CardHeader title="Label" subtitle="63 × 68 mm, 12 to an A4 sheet. Reprints use this exact layout." />
-            <div className="mt-4 rounded-2xl border border-line p-4">
-              <QrSvg code={l.code} size="160px" />
+            <div className="swas-label-preview mt-4 w-full">
+              <PrintedLabel l={mine} />
             </div>
-            <p className="mt-2 font-mono text-[15px] font-semibold">{l.code}</p>
           </Card>
           <Card className="p-5">
             <CardHeader title={onBinNow ? 'Bin' : bin ? 'Was on' : 'Bin'} />
@@ -379,8 +457,11 @@ function LabelDetail() {
       {action === 'retire' && <RetireLabelDialog code={l.code} binCode={onBinNow ? (bin?.code ?? null) : null} onClose={() => setAction(null)} onDone={done} />}
       {action === 'put' && <PutOnBinDialog code={l.code} onClose={() => setAction(null)} onDone={done} />}
       {action === 'replace' && bin && <LabelDialog bin={{ id: bin.id, code: bin.code, qr_code: l.code }} onClose={() => setAction(null)} onDone={done} />}
+      {action === 'deliver' && bin && (
+        <DeliverDialog household={{ id: bin.property_id, address: bin.address }} labels={[{ code: l.code, bin_code: bin.code, waste_type: bin.waste_type, size: bin.size, placed_on: l.placed_on }]} onClose={() => setAction(null)} onDone={done} />
+      )}
       <PrintLabels
-        codes={printing}
+        labels={printing}
         onDone={async (codes) => {
           setPrinting(null)
           await api('/qr/printed', { body: { codes } }).catch(() => {})
