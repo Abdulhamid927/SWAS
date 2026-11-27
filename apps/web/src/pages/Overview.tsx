@@ -129,7 +129,7 @@ function Inner() {
       <ErrorLine error={s.error} onRetry={s.reload} />
 
       {/* Key figures */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <CollectionsCard s={s.data} prev={prev.data} week={week.data} period={period} />
         <RateCard s={s.data} period={period} />
         <MissedCard s={s.data} period={period} />
@@ -141,7 +141,8 @@ function Inner() {
         <div className="xl:col-span-8">
           <LiveMapCard households={households} />
         </div>
-        <div className="xl:col-span-4">
+        {/* On wide screens the activity list takes the map card's height and scrolls inside it */}
+        <div className="relative h-[480px] xl:col-span-4 xl:h-auto">
           <ActivityCard />
         </div>
       </div>
@@ -178,7 +179,7 @@ function CollectionsCard({ s, prev, week, period }: { s: Summary | null; prev: S
   const max = Math.max(1, ...bars.map((b) => b.v))
   const inPeriod = (date: string) => date >= (s?.from ?? '9999')
   return (
-    <section className="relative overflow-hidden rounded-card bg-brand bg-[radial-gradient(120%_100%_at_100%_0%,#155f30_0%,#063b19_58%)] p-5 text-white shadow-card">
+    <section className="relative flex flex-col overflow-hidden rounded-card bg-brand bg-[radial-gradient(120%_100%_at_100%_0%,#155f30_0%,#063b19_58%)] p-5 text-white shadow-card">
       <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/[0.06]" />
       <div className="relative flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -187,7 +188,7 @@ function CollectionsCard({ s, prev, week, period }: { s: Summary | null; prev: S
         </div>
         <OpenButton label="Open collections" onDark to="/collections" />
       </div>
-      <div className="relative mt-5 flex items-end justify-between gap-3">
+      <div className="relative mt-auto flex items-end justify-between gap-3 pt-5">
         <div className="min-w-0">
           <BigNumber value={collected} className="text-[44px] leading-none" />
           {delta !== null && (
@@ -219,15 +220,15 @@ function RateCard({ s, period }: { s: Summary | null; period: P }) {
   const r = 30
   const c = 2 * Math.PI * r
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between">
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[14px] font-medium text-ink">Collection rate</p>
           <p className="mt-0.5 text-[12px] text-ink-2">Due bins collected {period.short}</p>
         </div>
         <OpenButton label="Open collections" to="/collections" />
       </div>
-      <div className="mt-5 flex items-end justify-between">
+      <div className="mt-auto flex items-end justify-between gap-3 pt-5">
         <div>
           {rate == null ? <span className="text-[44px] leading-none font-semibold text-ink-3">-</span> : <BigNumber value={pct} decimals={1} suffix="%" className="text-[44px] leading-none" />}
           <p className="mt-3 text-[12px] text-ink-2">
@@ -246,15 +247,15 @@ function RateCard({ s, period }: { s: Summary | null; period: P }) {
 function MissedCard({ s, period }: { s: Summary | null; period: P }) {
   const missed = s?.collection.missed ?? 0
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between">
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[14px] font-medium text-ink">Missed pickups</p>
           <p className="mt-0.5 text-[12px] text-ink-2">Due {period.value === 'today' ? 'today' : period.short.replace('in the ', '')} and not collected</p>
         </div>
         <OpenButton label="Open collections" to="/collections" />
       </div>
-      <div className="mt-5 flex items-end justify-between">
+      <div className="mt-auto flex items-end justify-between gap-3 pt-5">
         <BigNumber value={missed} className="text-[44px] leading-none" />
         <div className="flex flex-col items-end gap-2">
           {missed ? <StatusChip tone={missed > 3 ? 'bad' : 'warn'}>Needs follow-up</StatusChip> : <StatusChip tone="good">None missed</StatusChip>}
@@ -271,15 +272,15 @@ function ReportsCard({ reports, s, period }: { reports: Report[]; s: Summary | n
   const kinds = s?.reports.byKind.filter((k) => k.avg_hours != null) ?? []
   const avg = kinds.length ? kinds.reduce((a, k) => a + (k.avg_hours ?? 0) * k.resolved, 0) / Math.max(1, kinds.reduce((a, k) => a + k.resolved, 0)) : null
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between">
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[14px] font-medium text-ink">Open reports</p>
           <p className="mt-0.5 text-[12px] text-ink-2">Full and overflowing bins, open now</p>
         </div>
         <OpenButton label="Open reports" to="/reports" />
       </div>
-      <div className="mt-5 flex items-end justify-between">
+      <div className="mt-auto flex items-end justify-between gap-3 pt-5">
         <BigNumber value={open.length} className="text-[44px] leading-none" />
         <div className="flex flex-col items-end gap-2">
           {old > 0 ? <StatusChip tone="warn">{old} older than a day</StatusChip> : <StatusChip tone="good">None waiting long</StatusChip>}
@@ -308,7 +309,7 @@ function LiveMapCard({ households }: { households: HouseholdRow[] }) {
     </span>
   )
   return (
-    <Card className="p-5">
+    <Card className="flex h-full flex-col p-5">
       <CardHeader
         title={
           <span className="flex items-center gap-2">
@@ -325,24 +326,22 @@ function LiveMapCard({ households }: { households: HouseholdRow[] }) {
       >
         <OpenButton label="Open the map view" to="/live-map" />
       </CardHeader>
-      <div className="mt-4">
-        {households.length ? (
-          <PilotMap
-            height={400}
-            live={positions}
-            areas={(areas.data?.areas ?? []).map((a) => ({ id: a.id, name: a.name, polygon: a.polygon }))}
-            points={households.map((h) => {
-              const st = status.get(h.id)
-              return { id: h.id, lat: h.lat, lng: h.lng, color: STATUS_COLOR[st ?? 'none'], label: `${h.address}${st ? ` · ${st}` : ''}`, onClick: () => navigate(`/households/${h.id}`) }
-            })}
-          />
-        ) : (
-          <div className="rounded-[18px] bg-sunken">
-            <Empty title="No households yet">They appear here as collectors register them in the field.</Empty>
-          </div>
+      {/* The map always shows: collectors' phones appear even before any household is registered */}
+      <div className="relative mt-4">
+        <PilotMap
+          height={400}
+          live={positions}
+          areas={(areas.data?.areas ?? []).map((a) => ({ id: a.id, name: a.name, polygon: a.polygon }))}
+          points={households.map((h) => {
+            const st = status.get(h.id)
+            return { id: h.id, lat: h.lat, lng: h.lng, color: STATUS_COLOR[st ?? 'none'], label: `${h.address}${st ? ` · ${st}` : ''}`, onClick: () => navigate(`/households/${h.id}`) }
+          })}
+        />
+        {!households.length && (
+          <p className="pointer-events-none absolute inset-x-3 bottom-3 z-[500] rounded-2xl bg-surface/95 px-4 py-2.5 text-[13px] text-ink-2 shadow-card">No households registered yet. They appear on the map as collectors register them in the field.</p>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-ink-2">
+      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 text-[12px] text-ink-2">
         {dot(STATUS_COLOR.collected, 'Collected')}
         {dot(STATUS_COLOR.pending, 'Still to do')}
         {dot(STATUS_COLOR.missed, 'Missed')}
@@ -367,7 +366,7 @@ function ActivityCard() {
   const events = useApi<{ events: EventRow[] }>('/events?limit=14', { pollMs: 20_000 })
   const list = events.data?.events ?? []
   return (
-    <Card className="flex h-full min-h-[460px] flex-col p-5">
+    <Card className="flex h-full flex-col p-5 xl:absolute xl:inset-0">
       <CardHeader
         title={
           <span className="flex items-center gap-2">
@@ -380,7 +379,7 @@ function ActivityCard() {
         }
         subtitle="Sign-ups, registrations, syncs and reports, newest first"
       />
-      <ol className="-mx-2 mt-4 flex-1 space-y-1 overflow-y-auto" aria-live="polite">
+      <ol className="-mx-2 mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto" aria-live="polite">
         {events.data && !list.length && <li className="px-2 py-6 text-center text-[13px] text-ink-2">Nothing yet. Events appear here as collectors work in the field.</li>}
         {list.map((e) => (
           <li key={e.id}>
@@ -411,7 +410,7 @@ function DailyChart({ s }: { s: Summary | null }) {
       <CardHeader title="Collections day by day" subtitle={days.length ? `Due bins and how many were collected, ${days.length} days` : 'Due bins and how many were collected'} />
       {days.length ? (
         <>
-          <div className="mt-6 flex h-[200px] items-end gap-1.5" role="img" aria-label="Bins due and collected per day">
+          <div className="mt-6 flex min-h-[200px] flex-1 items-end gap-1.5" role="img" aria-label="Bins due and collected per day">
             {days.map((d) => {
               const h = (d.due / max) * 100
               const done = d.due ? (d.collected / d.due) * 100 : 0
@@ -533,20 +532,19 @@ function NeedsAttention({ households, collectors, reports }: { households: House
         </h2>
         <span className="text-[13px] text-ink-2">{total ? `${total} items waiting` : 'All clear'}</span>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="flex flex-wrap gap-4">
         {items.map((a) => (
-          <Link key={a.id} to={a.to} className={cx('group flex items-center gap-4 rounded-card bg-surface p-4 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop', !a.count && 'opacity-70')}>
-            <span className={cx('grid size-12 shrink-0 place-items-center rounded-2xl transition-colors group-hover:bg-brand group-hover:text-white', a.count ? 'bg-accent-50 text-accent-dark' : 'bg-sunken text-brand')}>
-              <a.icon className="size-5" strokeWidth={1.75} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-baseline gap-2">
-                <span className="text-[24px] leading-none font-semibold tabular-nums">{a.count}</span>
-                <span className="text-[14px] leading-tight font-semibold">{a.label}</span>
+          // Each card grows to fill its row, so rows always reach the full width whatever the screen size
+          <Link key={a.id} to={a.to} title={a.hint} className={cx('group flex min-w-0 flex-[1_1_200px] flex-col rounded-card bg-surface p-4 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop', !a.count && 'opacity-70')}>
+            <span className="flex items-start justify-between gap-2">
+              <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl transition-colors group-hover:bg-brand group-hover:text-white', a.count ? 'bg-accent-50 text-accent-dark' : 'bg-sunken text-brand')}>
+                <a.icon className="size-5" strokeWidth={1.75} />
               </span>
-              <span className="mt-1 line-clamp-2 block text-[12px] leading-snug text-ink-2">{a.hint}</span>
+              <ArrowUpRight className="size-[18px] shrink-0 text-ink-3 transition-colors group-hover:text-brand" />
             </span>
-            <ArrowUpRight className="size-[18px] shrink-0 text-ink-3 transition-colors group-hover:text-brand" />
+            <span className="mt-4 text-[28px] leading-none font-semibold tabular-nums">{a.count}</span>
+            <span className="mt-1.5 text-[14px] leading-tight font-semibold">{a.label}</span>
+            <span className="mt-1 line-clamp-2 text-[12px] leading-snug text-ink-2">{a.hint}</span>
           </Link>
         ))}
       </div>

@@ -78,7 +78,7 @@ export class AppController {
     const households = (await this.db.query('select id, address, district, lat, lng, area_id, collection_days, collector_id, access_note from properties where removed_at is null')).rows
     const bins = (
       await this.db.query(
-        `select b.id, b.code, b.property_id, b.waste_type, b.size, b.qr_code, b.lat, b.lng,
+        `select b.id, b.code, b.property_id, b.waste_type, b.size, b.qr_code, b.lat, b.lng, b.gps_locked_at is not null as gps_locked,
                 (select max(s.scanned_at) from scans s where s.bin_id = b.id and s.result <> 'not_collected') as last_collected
            from bins b where b.retired_at is null`,
       )

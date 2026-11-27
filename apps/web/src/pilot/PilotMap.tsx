@@ -29,6 +29,8 @@ interface Props {
   points?: MapPoint[]
   areas?: MapArea[]
   draft?: [number, number][]
+  /** One chosen spot (a new household), drawn as a pin; it doesn't move the view */
+  pin?: [number, number] | null
   onMapClick?: (p: [number, number]) => void
   height?: number | string
   /** Collectors' phones right now, with the path each took today */
@@ -55,6 +57,14 @@ export function minutesAgo(at: string) {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`
 }
 const liveLabel = (c: LivePosition) => `${c.name} (${c.code}) · position ${minutesAgo(c.at)}${c.accuracy ? ` · ±${Math.round(c.accuracy)} m` : ''}`
+
+/* What the map fits its view to: households and areas; with neither yet, the collectors' phones */
+function fitPoints(points: MapPoint[], areas: MapArea[], live: LivePosition[]): [number, number][] {
+  const all: [number, number][] = [...points.map((p) => [p.lat, p.lng] as [number, number]), ...areas.flatMap((a) => a.polygon)]
+  return all.length ? all : live.map((c) => [c.lat, c.lng] as [number, number])
+}
+/* Refit only when the set of things changes; phones count only while there's nothing else to show */
+const fitKeyOf = (points: MapPoint[], areas: MapArea[], live: LivePosition[]) => `${points.length}:${areas.map((a) => a.id).join()}:${points.length || areas.length ? '' : live.map((c) => c.id).join()}`
 
 /* ---------------- which map: Google if a key works, else OpenStreetMap ---------------- */
 let googleFailed = false
@@ -112,7 +122,7 @@ function loadGoogle(): Promise<any> {
   return loading
 }
 
-function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [], focus }: Props) {
+function GooglePilotMap({ points = [], areas = [], draft, pin, onMapClick, height = 420, live = [], focus }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const drawn = useRef<any[]>([])
@@ -152,11 +162,11 @@ function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 4
   }, [g, focus?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fit to everything once there is something to show, and when the set of things changes
-  const fitKey = `${points.length}:${areas.map((a) => a.id).join()}`
+  const fitKey = fitKeyOf(points, areas, live)
   useEffect(() => {
     const m = map.current
     if (!g || !m) return
-    const all = [...points.map((p) => [p.lat, p.lng]), ...areas.flatMap((a) => a.polygon)]
+    const all = fitPoints(points, areas, live)
     if (!all.length) return
     if (all.length === 1) {
       m.setCenter({ lat: all[0][0], lng: all[0][1] })
@@ -220,6 +230,7 @@ function GooglePilotMap({ points = [], areas = [], draft, onMapClick, height = 4
       add(new g.Polyline({ map: m, path: (draft.length > 2 ? [...draft, draft[0]] : draft).map(([lat, lng]) => ({ lat, lng })), strokeColor: LIVE_COLOR, strokeWeight: 3, clickable: false }))
       draft.forEach(([lat, lng]) => add(new g.Marker({ map: m, position: { lat, lng }, clickable: false, icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: LIVE_COLOR, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } })))
     }
+    if (pin) add(new g.Marker({ map: m, position: { lat: pin[0], lng: pin[1] }, clickable: false, zIndex: 2000, icon: { path: g.SymbolPath.CIRCLE, scale: 11, fillColor: LIVE_COLOR, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 4 } }))
     for (const c of live) {
       const color = isStale(c.at) ? STALE_COLOR : LIVE_COLOR
       if (c.trail.length > 1) add(new g.Polyline({ map: m, path: c.trail.map(([lat, lng]) => ({ lat, lng })), strokeColor: color, strokeOpacity: 0.65, strokeWeight: 3, clickable: false }))
@@ -280,9 +291,9 @@ const liveIcon = (c: LivePosition) =>
     html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:${isStale(c.at) ? STALE_COLOR : LIVE_COLOR};color:#fff;font:700 11px 'Urbanist Variable',sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3)">${initials(c.name)}</span>`,
   })
 
-function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 420, live = [], focus }: Props) {
-  const all: [number, number][] = [...points.map((p) => [p.lat, p.lng] as [number, number]), ...areas.flatMap((a) => a.polygon)]
-  const fitKey = `${points.length}:${areas.map((a) => a.id).join()}`
+function LeafletPilotMap({ points = [], areas = [], draft, pin, onMapClick, height = 420, live = [], focus }: Props) {
+  const all = fitPoints(points, areas, live)
+  const fitKey = fitKeyOf(points, areas, live)
   return (
     <div className="isolate z-0 overflow-hidden rounded-[18px]" style={{ height }}>
       <MapContainer center={ABUJA} zoom={12} scrollWheelZoom className={onMapClick ? 'h-full w-full cursor-crosshair' : 'h-full w-full'}>
@@ -299,6 +310,7 @@ function LeafletPilotMap({ points = [], areas = [], draft, onMapClick, height = 
             <Tooltip>{p.label}</Tooltip>
           </CircleMarker>
         ))}
+        {pin && <CircleMarker center={pin} radius={11} pathOptions={{ color: '#fff', weight: 4, fillColor: LIVE_COLOR, fillOpacity: 1 }} />}
         {draft && draft.length > 0 && (
           <>
             <Polyline positions={draft.length > 2 ? [...draft, draft[0]] : draft} pathOptions={{ color: LIVE_COLOR, weight: 3, dashArray: '6 6' }} />

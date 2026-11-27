@@ -63,6 +63,11 @@ export interface SyncResult {
 
 class Reject extends Error {}
 
+/** A dashboard-placed bin locks to the first scan within this distance of its map pin… */
+export const LOCK_RADIUS_M = 300
+/** …taken with a GPS fix at least this good */
+export const LOCK_ACCURACY_M = 50
+
 /** Times from the phone can't be in the future (a wrong phone clock); cap them at "now" */
 const deviceTime = (s: string) => new Date(Math.min(Date.parse(s), Date.now()))
 
@@ -122,21 +127,27 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (!qr) throw new Reject(`unknown_qr: ${x.qrCode} isn't one of our labels`)
     if (qr.state === 'retired') throw new Reject(`qr_retired: ${x.qrCode} was retired`)
     if (qr.state === 'linked') throw new Reject(`qr_in_use: ${x.qrCode} is already on another bin`)
-    await q.query('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_by, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [x.id, await liveHousehold(q, x.propertyId), x.wasteType, x.size, x.qrCode, x.lat, x.lng, me.id, deviceTime(x.createdAt)])
-    await q.query(`update qr_codes set state = 'linked' where code = $1`, [x.qrCode])
+    // Registered at the bin, so its GPS spot is exact from the start
+    await q.query('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_by, created_at, gps_locked_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)', [x.id, await liveHousehold(q, x.propertyId), x.wasteType, x.size, x.qrCode, x.lat, x.lng, me.id, deviceTime(x.createdAt)])
+    await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [x.qrCode])
   })
 
   await each('scans', b.scans, async (q, s) => {
     if (await exists(q, 'select 1 from scans where id = $1', [s.id])) return
     const bin = (
-      await q.query<{ id: string; lat: number; lng: number; retired_at: string | null }>(
-        s.binId ? 'select id, lat, lng, retired_at from bins where id = $1' : 'select id, lat, lng, retired_at from bins where qr_code = $1',
+      await q.query<{ id: string; lat: number; lng: number; retired_at: string | null; gps_locked_at: string | null }>(
+        s.binId ? 'select id, lat, lng, retired_at, gps_locked_at from bins where id = $1' : 'select id, lat, lng, retired_at, gps_locked_at from bins where qr_code = $1',
         [s.binId ?? s.qrCode],
       )
     ).rows[0]
     if (!bin) throw new Reject('unknown_bin: no bin with that ID or QR code')
     if (bin.retired_at) throw new Reject('bin_retired: this bin is out of service')
-    const dist = s.lat != null && s.lng != null ? distanceM([s.lat, s.lng], [bin.lat, bin.lng]) : null
+    let dist = s.lat != null && s.lng != null ? distanceM([s.lat, s.lng], [bin.lat, bin.lng]) : null
+    // A bin an admin placed on the map: the first good scan near that spot sets its exact position
+    if (!bin.gps_locked_at && !s.notCollectedReason && dist != null && dist <= LOCK_RADIUS_M && (s.accuracy ?? 0) <= LOCK_ACCURACY_M) {
+      await q.query('update bins set lat = $2, lng = $3, gps_locked_at = $4 where id = $1', [bin.id, s.lat, s.lng, deviceTime(s.scannedAt)])
+      dist = 0
+    }
     const result = s.notCollectedReason ? 'not_collected' : dist != null && dist <= cfg.verifyRadiusM ? 'collected' : 'unverified'
     await q.query(
       'insert into scans (id, bin_id, collector_id, scanned_at, lat, lng, accuracy, distance_m, result, reason) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',

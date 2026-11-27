@@ -2,12 +2,14 @@
    residents with their consent, collection days, bins, photos, pickups,
    and the data-protection actions (export, erase on request). */
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed } from 'lucide-react'
+import { useRole } from '../../auth/auth'
+import { AddBinDialog, AddHouseholdDrawer, AssignDialog, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls, pillSelectCls } from '../../components/form'
-import { api, apiUrl, useApi, ApiError, type Area, type Collector, type HouseholdDetail, type HouseholdRow, type Resident } from '../api'
+import { api, apiUrl, useApi, ApiError, type Area, type Bin, type Collector, type HouseholdDetail, type HouseholdRow, type Resident } from '../api'
 import { PageHeader, PilotGate, Loading, ErrorLine, Empty, Table, RowLink, fmtDate, fmtDateTime, ago, daysLabel, DAY_SHORT, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap } from '../PilotMap'
 
@@ -60,10 +62,32 @@ function List() {
     else p.delete(k)
     setParams(p, { replace: true })
   }
+  const navigate = useNavigate()
+  const canEdit = useRole() !== 'viewer'
+  const [adding, setAdding] = useState(false)
+  const [assigning, setAssigning] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  // Ticked households, kept while filters change; only the ones still listed count
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const picked = rows.filter((h) => sel.has(h.id))
+  const allSel = rows.length > 0 && rows.every((h) => sel.has(h.id))
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
 
   return (
     <div>
-      <PageHeader title="Households" subtitle="Registered by the collectors in the field, with the resident’s consent." />
+      <PageHeader title="Households" subtitle="Registered by collectors in the field, or added here from the office, with the resident’s consent.">
+        {canEdit && (
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" /> Add household
+          </Button>
+        )}
+      </PageHeader>
       <ErrorLine error={error} onRetry={reload} />
       <Card>
         <form
@@ -94,12 +118,40 @@ function List() {
             )
           })}
         </div>
+        {/* Ticked households: put them all on one collector's round */}
+        {canEdit && picked.length > 0 && (
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5">
+            <span className="text-[14px] font-semibold text-brand">{picked.length} selected</span>
+            <button type="button" onClick={() => setSel(new Set())} className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink">
+              <X className="size-3.5" /> Clear
+            </button>
+            <Button className="ml-auto h-9 px-4 text-[13px]" onClick={() => setAssigning(true)}>
+              <Route className="size-4" /> Assign to a collector
+            </Button>
+          </div>
+        )}
         {rows.length ? (
-          <Table head={['Address', 'Resident', 'Area', 'Collection days', 'Bins', 'Last collected', 'Registered']}>
+          <Table
+            head={[
+              ...(canEdit ? [<input key="all" type="checkbox" aria-label="Select all households listed" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(rows.map((h) => h.id)))} className="size-4 accent-[#063B19]" />] : []),
+              'Address',
+              'Resident',
+              'Area',
+              'Collection days',
+              'Bins',
+              'Last collected',
+              'Registered',
+            ]}
+          >
             {rows.map((h) => {
               const r = h.residents?.find((x) => !x.erased)
               return (
-                <tr key={h.id} className="hover:bg-sunken/60">
+                <tr key={h.id} className={cx('hover:bg-sunken/60', sel.has(h.id) && 'bg-brand-50/60')}>
+                  {canEdit && (
+                    <td>
+                      <input type="checkbox" aria-label={`Select ${h.address}`} checked={sel.has(h.id)} onChange={() => toggle(h.id)} className="size-4 accent-[#063B19]" />
+                    </td>
+                  )}
                   <td>
                     <RowLink to={`/households/${h.id}`}>{h.address}</RowLink>
                     {h.possible_duplicate_of && (
@@ -115,8 +167,10 @@ function List() {
                         <div>{r.full_name}</div>
                         <div className="text-[12px] text-ink-2">{r.phone}</div>
                       </>
-                    ) : (
+                    ) : h.residents?.length ? (
                       <span className="text-ink-3">Removed on request</span>
+                    ) : (
+                      <span className="text-ink-3">Not recorded</span>
                     )}
                   </td>
                   <td>{h.area_name ?? <span className="text-ink-3">Not in an area</span>}</td>
@@ -128,16 +182,40 @@ function List() {
                   <td className="whitespace-nowrap">{ago(h.last_collected)}</td>
                   <td className="whitespace-nowrap">
                     {fmtDate(h.registered_at)}
-                    <div className="text-[12px] text-ink-2">{h.registered_by_name}</div>
+                    <div className="text-[12px] text-ink-2">{h.registered_by_name ?? 'On the dashboard'}</div>
                   </td>
                 </tr>
               )
             })}
           </Table>
         ) : (
-          !loading && <Empty title={q || area || quick ? 'No households match' : 'No households yet'}>{q || area || quick ? 'Try another search, area or filter.' : 'Collectors register households with the app. Each one appears here once their phone syncs.'}</Empty>
+          !loading && <Empty title={q || area || quick ? 'No households match' : 'No households yet'}>{q || area || quick ? 'Try another search, area or filter.' : 'Collectors register households with the app, and each one appears here once their phone syncs. You can also add one with “Add household”.'}</Empty>
         )}
       </Card>
+
+      {adding && (
+        <AddHouseholdDrawer
+          onClose={() => setAdding(false)}
+          onDone={(id, note) => {
+            setAdding(false)
+            navigate(`/households/${id}`, { state: { toast: note } })
+          }}
+        />
+      )}
+      {assigning && (
+        <AssignDialog
+          selected={picked}
+          all={all}
+          onClose={() => setAssigning(false)}
+          onDone={(m) => {
+            setAssigning(false)
+            setSel(new Set())
+            setToast(m)
+            void reload()
+          }}
+        />
+      )}
+      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   )
 }
@@ -155,9 +233,17 @@ export function HouseholdPage() {
 function Detail() {
   const { id = '' } = useParams()
   const { data, error, loading, reload } = useApi<HouseholdDetail>(`/households/${id}`)
-  const [toast, setToast] = useState<string | null>(null)
+  // A message handed over from the page before (e.g. "Household added")
+  const [toast, setToast] = useState<string | null>(((useLocation().state as { toast?: string } | null) ?? {}).toast ?? null)
   const [erasing, setErasing] = useState<Resident | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
+  const canEdit = useRole() !== 'viewer'
+  const [binAction, setBinAction] = useState<{ kind: 'add' } | { kind: 'edit' | 'label' | 'retire'; bin: Bin } | null>(null)
+  const binDone = (m: string) => {
+    setBinAction(null)
+    setToast(m)
+    void reload()
+  }
 
   if (loading && !data) return <Loading />
   if (!data) return <ErrorLine error={error ?? new ApiError(404, 'Household not found.')} />
@@ -281,28 +367,79 @@ function Detail() {
               <div>
                 <dt className="text-ink-2">By</dt>
                 <dd className="font-semibold">
-                  {h.registered_by_name} {h.registered_by_code && <span className="font-normal text-ink-2">({h.registered_by_code})</span>}
+                  {h.registered_by_name ? (
+                    <>
+                      {h.registered_by_name} {h.registered_by_code && <span className="font-normal text-ink-2">({h.registered_by_code})</span>}
+                    </>
+                  ) : (
+                    <>
+                      {h.added_by_admin_name ?? 'An admin'} <span className="font-normal text-ink-2">(on the dashboard)</span>
+                    </>
+                  )}
                 </dd>
               </div>
             </dl>
           </Card>
 
           <Card className="p-5">
-            <CardHeader title="Bins" />
+            <CardHeader title="Bins" subtitle="Each bin carries its own QR label, scanned at every pickup.">
+              {canEdit && !h.removed_at && (
+                <Button variant="ghost" className="h-9 px-3 text-[13px]" onClick={() => setBinAction({ kind: 'add' })}>
+                  <Plus className="size-4" /> Add bin
+                </Button>
+              )}
+            </CardHeader>
             <ul className="mt-3 flex flex-col gap-2">
-              {bins.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-sunken px-4 py-3">
-                  <div>
-                    <p className="text-[14px] font-semibold">
-                      {b.code} <span className="font-normal text-ink-2">· {b.qr_code}</span>
-                    </p>
-                    <p className="text-[12px] text-ink-2">
-                      {b.waste_type} · {b.size}
-                    </p>
+              {[...bins].sort((a, b) => Number(!!a.retired_at) - Number(!!b.retired_at)).map((b) => (
+                <li key={b.id} className={cx('rounded-2xl bg-sunken px-4 py-3', b.retired_at && 'opacity-70')}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold">
+                        {b.code}{' '}
+                        {b.qr_code ? (
+                          <Link to={`/qr-codes/${b.qr_code}`} className="font-normal text-brand hover:underline">
+                            · {b.qr_code}
+                          </Link>
+                        ) : (
+                          !b.retired_at && <span className="font-normal text-warn">· No label</span>
+                        )}
+                      </p>
+                      <p className="text-[12px] text-ink-2">
+                        {b.waste_type} · {b.size}
+                        {b.replaced_qr_codes?.length > 0 && ` · earlier labels ${b.replaced_qr_codes.join(', ')}`}
+                      </p>
+                    </div>
+                    {b.retired_at ? (
+                      <StatusChip tone="idle">Retired · {b.retired_reason}</StatusChip>
+                    ) : !b.qr_code ? (
+                      <StatusChip tone="warn">Needs a label</StatusChip>
+                    ) : !b.gps_locked_at ? (
+                      <StatusChip tone="info">Spot set at first scan</StatusChip>
+                    ) : (
+                      <StatusChip tone="good">In service</StatusChip>
+                    )}
                   </div>
-                  {b.retired_at ? <StatusChip tone="idle">Retired · {b.retired_reason}</StatusChip> : <StatusChip tone="good">In service</StatusChip>}
+                  {!b.retired_at && !b.gps_locked_at && (
+                    <p className="mt-2 flex items-start gap-1.5 text-[12px] text-ink-2">
+                      <LocateFixed className="mt-0.5 size-3.5 shrink-0" /> Added on the dashboard, so it sits at the household’s pin. The collector’s first scan at the bin sets its exact spot.
+                    </p>
+                  )}
+                  {canEdit && !b.retired_at && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <BinAction onClick={() => setBinAction({ kind: 'label', bin: b })}>
+                        <QrCode className="size-3.5" /> {b.qr_code ? 'Replace label' : 'Put a label on'}
+                      </BinAction>
+                      <BinAction onClick={() => setBinAction({ kind: 'edit', bin: b })}>
+                        <Pencil className="size-3.5" /> Size or type
+                      </BinAction>
+                      <BinAction danger onClick={() => setBinAction({ kind: 'retire', bin: b })}>
+                        <Archive className="size-3.5" /> Retire
+                      </BinAction>
+                    </div>
+                  )}
                 </li>
               ))}
+              {!bins.length && <li className="text-[13px] text-ink-2">No bins yet.{canEdit && ' Add one, with its label.'}</li>}
             </ul>
           </Card>
 
@@ -335,9 +472,21 @@ function Detail() {
           }}
         />
       )}
+      {binAction?.kind === 'add' && <AddBinDialog householdId={h.id} onClose={() => setBinAction(null)} onDone={binDone} />}
+      {binAction?.kind === 'edit' && <EditBinDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
+      {binAction?.kind === 'label' && <LabelDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
+      {binAction?.kind === 'retire' && <RetireBinDialog bin={binAction.bin} onClose={() => setBinAction(null)} onDone={binDone} />}
       <PhotoViewer id={photo} onClose={() => setPhoto(null)} />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+  )
+}
+
+function BinAction({ onClick, danger, children }: { onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={cx('inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[12px] font-semibold transition-colors', danger ? 'text-ink-2 hover:bg-bad-50 hover:text-bad' : 'text-ink-2 hover:text-brand')}>
+      {children}
+    </button>
   )
 }
 

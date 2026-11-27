@@ -1,22 +1,104 @@
 /* Admin: households (properties) registered in the field, their residents,
    consent records, collection days, and data-protection requests. */
-import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
 import type { Request, Response } from 'express'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { AdminGuard, adminOf } from '../auth'
-import { Db } from '../db'
+import { Config } from '../config'
+import { Db, type Queryable } from '../db'
 import { addEvent } from '../events'
-import { parse } from '../lib'
+import { distanceM, inPolygon, parse, type LatLng } from '../lib'
 
 const Id = z.string().uuid()
 const Days = z.object({ days: z.array(z.number().int().min(0).max(6)).max(7) })
 const Round = z.object({ collectorId: z.string().uuid().nullable().optional(), accessNote: z.string().trim().max(200).nullable().optional() })
 const Erase = z.object({ reason: z.string().trim().min(3).max(300) })
+export const QrCode = z.string().trim().toUpperCase().regex(/^QR-\d{4,}$/, 'A QR code looks like QR-0001')
+export const NewBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']), size: z.enum(['120 L', '240 L', '1,100 L']), qrCode: QrCode.nullable().optional() })
+const NewHousehold = z.object({
+  address: z.string().trim().min(3).max(200),
+  district: z.string().trim().max(100).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  days: z.array(z.number().int().min(0).max(6)).max(7),
+  collectorId: z.string().uuid().nullable().optional(),
+  accessNote: z.string().trim().max(200).optional(),
+  // Name and phone only with the resident's agreement, as in the collector app
+  resident: z.object({ fullName: z.string().trim().min(2).max(100), phone: z.string().trim().min(7).max(20), consent: z.literal(true) }).optional(),
+  bins: z.array(NewBin).max(6),
+})
+const BulkRound = z.object({ ids: z.array(z.string().uuid()).min(1).max(1000), collectorId: z.string().uuid().nullable() })
+
+/** A collector who can be given a round: approved and switched on */
+export async function workingCollector(q: Queryable, id: string) {
+  const c = (await q.query<{ name: string; active: boolean; status: string }>('select name, active, status from collectors where id = $1', [id])).rows[0]
+  if (!c) throw new BadRequestException('That collector doesn’t exist.')
+  if (!c.active || c.status !== 'approved') throw new BadRequestException(`${c.name} is switched off or not approved, so they can’t be given a round.`)
+  return c
+}
+
+/** A label that can go on a bin: one of ours, not on another bin, not retired */
+export async function freeLabel(q: Queryable, code: string) {
+  const l = (await q.query<{ state: string }>('select state from qr_codes where code = $1', [code])).rows[0]
+  if (!l) throw new BadRequestException(`${code} isn’t one of our labels. Make labels on the QR codes page first.`)
+  if (l.state === 'linked') throw new BadRequestException(`${code} is already on another bin.`)
+  if (l.state === 'retired') throw new BadRequestException(`${code} was retired and can’t be used again.`)
+}
 
 @Controller('api')
 @UseGuards(AdminGuard)
 export class HouseholdsController {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(Config) private readonly cfg: Config,
+  ) {}
+
+  /** Add a household from the dashboard (a phone call, a walk-in, an office list), with its bins and their labels.
+      The bins sit at the household's map pin until a collector's first scan at the bin sets their exact spot. */
+  @Post('households')
+  async add(@Body() body: unknown, @Req() req: Request) {
+    const b = parse(NewHousehold, body)
+    const me = adminOf(req)
+    const codes = b.bins.map((x) => x.qrCode).filter((c): c is string => !!c)
+    if (new Set(codes).size !== codes.length) throw new BadRequestException('Each bin needs its own label.')
+    const id = randomUUID()
+    const out = await this.db.tx(async (q) => {
+      if (b.collectorId) await workingCollector(q, b.collectorId)
+      for (const c of codes) await freeLabel(q, c)
+      const areas = (await q.query<{ id: string; polygon: LatLng[] }>('select id, polygon from areas')).rows
+      const area = areas.find((a) => inPolygon([b.lat, b.lng], a.polygon))
+      const near = (await q.query<{ id: string; lat: number; lng: number }>('select id, lat, lng from properties where removed_at is null and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001', [b.lat, b.lng])).rows.find(
+        (o) => distanceM([o.lat, o.lng], [b.lat, b.lng]) <= this.cfg.duplicateRadiusM,
+      )
+      await q.query(
+        `insert into properties (id, address, district, lat, lng, area_id, collection_days, collector_id, access_note, registered_at, possible_duplicate_of, added_by_admin)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11)`,
+        [id, b.address, b.district || null, b.lat, b.lng, area?.id ?? null, [...new Set(b.days)].sort(), b.collectorId ?? null, b.accessNote || null, near?.id ?? null, me.id],
+      )
+      if (b.resident)
+        await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by_admin) values ($1, $2, $3, $4, true, now(), $5)', [randomUUID(), id, b.resident.fullName, b.resident.phone, me.id])
+      const bins: { id: string; code: string }[] = []
+      for (const x of b.bins) bins.push(await insertBin(q, id, x, b.lat, b.lng, me.id))
+      if (near) await addEvent(q, 'duplicate', 'Possible duplicate household', { detail: `${b.address} is within ${this.cfg.duplicateRadiusM} m of another registered household`, link: '/review' })
+      return { bins, duplicate: !!near, area: area?.id ?? null }
+    })
+    await addEvent(this.db, 'registration', 'Household added on the dashboard', { detail: `${b.address} · by ${me.name}${out.bins.length ? ` · ${out.bins.length} bin${out.bins.length === 1 ? '' : 's'}` : ''}`, link: `/households/${id}` })
+    return { household: { id }, ...out }
+  }
+
+  /** Put many households on one collector's round at once (or take them off every round) */
+  @Post('households/round')
+  @HttpCode(200)
+  async bulkRound(@Body() body: unknown) {
+    const b = parse(BulkRound, body)
+    return this.db.tx(async (q) => {
+      if (b.collectorId) await workingCollector(q, b.collectorId)
+      const { rows } = await q.query('update properties set collector_id = $2 where id = any($1) and removed_at is null returning id', [[...new Set(b.ids)], b.collectorId])
+      if (!rows.length) throw new NotFoundException('None of those households were found.')
+      return { updated: rows.length }
+    })
+  }
 
   @Get('households')
   async list(@Query('q') q?: string, @Query('area') area?: string) {
@@ -51,9 +133,9 @@ export class HouseholdsController {
   async detail(@Param('id') id: string) {
     parse(Id, id)
     const p = await this.db.one(
-      `select p.*, a.name as area_name, c.name as registered_by_name, c.code as registered_by_code, rc.name as collector_name, rc.code as collector_code
+      `select p.*, a.name as area_name, c.name as registered_by_name, c.code as registered_by_code, rc.name as collector_name, rc.code as collector_code, ad.name as added_by_admin_name
          from properties p left join areas a on a.id = p.area_id left join collectors c on c.id = p.registered_by
-         left join collectors rc on rc.id = p.collector_id where p.id = $1`,
+         left join collectors rc on rc.id = p.collector_id left join admins ad on ad.id = p.added_by_admin where p.id = $1`,
       [id],
     )
     if (!p) throw new NotFoundException()
@@ -61,12 +143,12 @@ export class HouseholdsController {
     if (p.merged_into) p.merged_into_address = (await this.db.one('select address from properties where id = $1', [p.merged_into]))?.address ?? null
     const residents = (
       await this.db.query(
-        `select r.id, r.full_name, r.phone, r.consent, r.consent_at, r.erased_at, r.erase_reason, c.name as consent_by_name, c.code as consent_by_code
-           from residents r left join collectors c on c.id = r.consent_by where r.property_id = $1 order by r.consent_at`,
+        `select r.id, r.full_name, r.phone, r.consent, r.consent_at, r.erased_at, r.erase_reason, coalesce(c.name, ad.name) as consent_by_name, c.code as consent_by_code
+           from residents r left join collectors c on c.id = r.consent_by left join admins ad on ad.id = r.consent_by_admin where r.property_id = $1 order by r.consent_at`,
         [id],
       )
     ).rows
-    const bins = (await this.db.query('select id, code, waste_type, size, qr_code, lat, lng, created_at, retired_at, retired_reason from bins where property_id = $1 order by created_at', [id])).rows
+    const bins = (await this.db.query('select id, code, waste_type, size, qr_code, lat, lng, created_at, retired_at, retired_reason, gps_locked_at, replaced_qr_codes from bins where property_id = $1 order by created_at', [id])).rows
     const photos = (await this.db.query(`select id, owner_type, owner_id, taken_at from photos where (owner_type = 'property' and owner_id = $1) or (owner_type = 'bin' and owner_id = any(select id from bins where property_id = $1)) order by taken_at`, [id])).rows
     const scans = (
       await this.db.query(
@@ -143,4 +225,16 @@ export class HouseholdsController {
     await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/households/${r.property_id}` })
     return { ok: true }
   }
+}
+
+/** One new bin on a household, at the household's pin; its label (if any) becomes "on a bin" */
+export async function insertBin(q: Queryable, propertyId: string, x: z.infer<typeof NewBin>, lat: number, lng: number, adminId: string) {
+  const id = randomUUID()
+  const bin = (
+    await q.query<{ code: string }>('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_at, added_by_admin) values ($1, $2, $3, $4, $5, $6, $7, now(), $8) returning code', [
+      id, propertyId, x.wasteType, x.size, x.qrCode ?? null, lat, lng, adminId,
+    ])
+  ).rows[0]
+  if (x.qrCode) await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [x.qrCode])
+  return { id, code: bin.code }
 }

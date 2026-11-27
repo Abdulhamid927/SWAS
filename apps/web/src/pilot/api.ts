@@ -216,6 +216,10 @@ export interface Bin {
   created_at: string
   retired_at: string | null
   retired_reason: string | null
+  /** null: placed on the dashboard map; the first good scan at the bin sets its exact spot */
+  gps_locked_at: string | null
+  /** Labels this bin had before (replaced or retired) */
+  replaced_qr_codes: string[]
 }
 
 export interface Photo {
@@ -226,7 +230,7 @@ export interface Photo {
 }
 
 export interface HouseholdDetail {
-  household: HouseholdRow & { gps_accuracy: number | null; registered_by_code: string | null; collector_code: string | null; received_at: string; removed_at: string | null; merged_into: string | null; merged_into_address?: string | null }
+  household: HouseholdRow & { gps_accuracy: number | null; registered_by_code: string | null; collector_code: string | null; received_at: string; removed_at: string | null; merged_into: string | null; merged_into_address?: string | null; added_by_admin: string | null; added_by_admin_name: string | null }
   residents: Resident[]
   bins: Bin[]
   photos: Photo[]
@@ -293,8 +297,35 @@ export interface QrRow {
   state: 'unused' | 'linked' | 'retired'
   created_at: string
   printed_count: number
+  linked_at: string | null
+  retired_at: string | null
+  bin_id: string | null
   bin_code: string | null
+  gps_locked_at: string | null
+  property_id: string | null
   address: string | null
+}
+
+/** One label: where it is (or was) and its bin's scans while it was on it */
+export interface QrDetail {
+  label: { code: string; state: QrRow['state']; created_at: string; printed_count: number; linked_at: string | null; retired_at: string | null; retired_reason: string | null }
+  bin: (Omit<Bin, 'retired_reason'> & { property_id: string; address: string; property_lat: number; property_lng: number; collector_name: string | null }) | null
+  onBinNow: boolean
+  scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; accuracy: number | null; lat: number | null; lng: number | null; reason: string | null; collector_name: string }[]
+}
+
+/** Every bin, for picking one to put a label on */
+export interface BinRow {
+  id: string
+  code: string
+  waste_type: string
+  size: string
+  qr_code: string | null
+  retired_at: string | null
+  gps_locked_at: string | null
+  property_id: string
+  address: string
+  area_name: string | null
 }
 
 export interface EventRow {

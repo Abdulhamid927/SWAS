@@ -11,7 +11,7 @@ import { Households, HouseholdPage } from './pilot/pages/Households'
 import { Collections } from './pilot/pages/Collections'
 import { PilotCollectors } from './pilot/pages/Collectors'
 import { PilotReports, PilotReportPage } from './pilot/pages/Reports'
-import { PilotQr } from './pilot/pages/QrLabels'
+import { PilotQr, QrLabelPage } from './pilot/pages/QrLabels'
 import { PilotAreas } from './pilot/pages/Areas'
 import { PilotSummary } from './pilot/pages/Summary'
 import { Account } from './pilot/pages/Account'
@@ -51,6 +51,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="reports" element={<PilotReports />} />
             <Route path="reports/:id" element={<PilotReportPage />} />
             <Route path="qr-codes" element={<PilotQr />} />
+            <Route path="qr-codes/:code" element={<QrLabelPage />} />
             <Route path="areas" element={<PilotAreas />} />
             <Route path="pilot-report" element={<PilotSummary />} />
             <Route path="users" element={<Residents />} />

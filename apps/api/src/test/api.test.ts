@@ -598,6 +598,137 @@ describe('contractors', () => {
   })
 })
 
+describe('dashboard tools for households, bins and labels', () => {
+  // A fictional spot in Wuse, away from the other test households
+  const P: [number, number] = [9.0700, 7.4700]
+  let L: string[] = []
+  let house = ''
+  let labelled = ''
+  let bare = ''
+  const bootBin = async (id: string) => (await call('/app/bootstrap', { token: collectorToken })).data.bins.find((b: any) => b.id === id)
+
+  test('an admin adds a household with its bins, labels and a consenting resident', async () => {
+    L = (await call('/api/qr/generate', { cookie, body: { count: 5 } })).data.codes
+    const r = await call('/api/households', {
+      cookie,
+      body: { address: 'Plot 40, Dashboard Close', lat: P[0], lng: P[1], days: [2, 5], collectorId, resident: { fullName: 'Test Caller', phone: '0800 000 5555', consent: true }, bins: [{ wasteType: 'General', size: '240 L', qrCode: L[0].toLowerCase() }, { wasteType: 'Recyclable', size: '120 L' }] },
+    })
+    assert.equal(r.status, 201)
+    house = r.data.household.id
+    ;[labelled, bare] = r.data.bins.map((b: any) => b.id)
+    const d = (await call(`/api/households/${house}`, { cookie })).data
+    assert.equal(d.household.collector_id, collectorId)
+    assert.equal(d.household.added_by_admin_name, 'Test Admin')
+    assert.equal(d.residents[0].consent_by_name, 'Test Admin')
+    assert.equal(d.bins.length, 2)
+    assert.equal(d.bins[0].qr_code, L[0])
+    assert.equal(d.bins[0].gps_locked_at, null, 'a bin placed on the map waits for its first scan')
+    assert.equal((await call('/api/qr', { cookie })).data.codes.find((q: any) => q.code === L[0]).state, 'linked')
+    // The collector's phone gets it, ready to scan
+    assert.equal((await bootBin(labelled)).gps_locked, false)
+  })
+
+  test('the server refuses labels that are taken, unknown or used twice, and residents without consent', async () => {
+    const base = { address: 'Plot 41, Dashboard Close', lat: P[0] + 0.01, lng: P[1], days: [1] }
+    assert.equal((await call('/api/households', { cookie, body: { ...base, bins: [{ wasteType: 'General', size: '240 L', qrCode: L[0] }] } })).status, 400)
+    assert.equal((await call('/api/households', { cookie, body: { ...base, bins: [{ wasteType: 'General', size: '240 L', qrCode: 'QR-99999' }] } })).status, 400)
+    assert.equal((await call('/api/households', { cookie, body: { ...base, bins: [{ wasteType: 'General', size: '240 L', qrCode: L[1] }, { wasteType: 'General', size: '240 L', qrCode: L[1] }] } })).status, 400)
+    assert.equal((await call('/api/households', { cookie, body: { ...base, resident: { fullName: 'No Consent', phone: '0800 000 6666', consent: false }, bins: [] } })).status, 400)
+    assert.equal((await call('/api/households', { cookie, body: { ...base, collectorId: randomUUID(), bins: [] } })).status, 400)
+    // Nothing half-saved
+    assert.equal((await db.one(`select count(*)::int as n from properties where address = 'Plot 41, Dashboard Close'`)).n, 0)
+  })
+
+  test('the first good scan near the pin sets the bin’s exact spot; a far scan doesn’t', async () => {
+    const far = [P[0] + 400 / 111_000, P[1]]
+    const near = [P[0] + 40 / 111_000, P[1]]
+    const s1 = randomUUID()
+    const s2 = randomUUID()
+    const s3 = randomUUID()
+    await call('/app/sync', { token: collectorToken, body: { scans: [{ id: s1, qrCode: L[0], scannedAt: new Date().toISOString(), lat: far[0], lng: far[1], accuracy: 8 }] } })
+    assert.equal((await db.one('select result from scans where id = $1', [s1])).result, 'unverified')
+    assert.equal((await bootBin(labelled)).gps_locked, false)
+    await call('/app/sync', { token: collectorToken, body: { scans: [{ id: s2, qrCode: L[0], scannedAt: new Date().toISOString(), lat: near[0], lng: near[1], accuracy: 8 }] } })
+    assert.equal((await db.one('select result from scans where id = $1', [s2])).result, 'collected')
+    const b = await bootBin(labelled)
+    assert.equal(b.gps_locked, true)
+    assert.ok(Math.abs(b.lat - near[0]) < 1e-9, 'the bin moved to where it was scanned')
+    // From now on scans are checked against that exact spot
+    await call('/app/sync', { token: collectorToken, body: { scans: [{ id: s3, qrCode: L[0], scannedAt: new Date().toISOString(), lat: P[0], lng: P[1], accuracy: 8 }] } })
+    assert.equal((await db.one('select distance_m from scans where id = $1', [s3])).distance_m, 40)
+  })
+
+  test('a label goes on a bin that has none; replacing a label retires the old one for good', async () => {
+    assert.equal((await call(`/api/bins/${bare}/qr`, { cookie, method: 'PUT', body: { qrCode: L[1] } })).status, 200)
+    const r = await call(`/api/bins/${labelled}/qr`, { cookie, method: 'PUT', body: { qrCode: L[2] } })
+    assert.equal(r.status, 200)
+    assert.equal(r.data.replaced, L[0])
+    const codes = (await call('/api/qr', { cookie })).data.codes
+    assert.equal(codes.find((q: any) => q.code === L[0]).state, 'retired')
+    assert.equal(codes.find((q: any) => q.code === L[2]).state, 'linked')
+    assert.equal((await call(`/api/bins/${bare}/qr`, { cookie, method: 'PUT', body: { qrCode: L[0] } })).status, 400, 'a retired label never comes back')
+    assert.equal((await call(`/api/bins/${bare}/qr`, { cookie, method: 'PUT', body: { qrCode: L[2] } })).status, 400, 'a label on another bin can’t move')
+    // The old label's page still shows the bin it was on and the scans from its time there
+    const old = (await call(`/api/qr/${L[0]}`, { cookie })).data
+    assert.equal(old.onBinNow, false)
+    assert.equal(old.bin.id, labelled)
+    assert.equal(old.scans.length, 3)
+    assert.match(old.label.retired_reason, new RegExp(`Replaced by ${L[2]}`))
+    const now = (await call(`/api/qr/${L[2]}`, { cookie })).data
+    assert.equal(now.onBinNow, true)
+    assert.equal(now.scans.length, 0)
+    assert.equal((await call('/api/qr/QR-99999', { cookie })).status, 404)
+  })
+
+  test('a bin’s size and waste type can change; a bin can be added to a household', async () => {
+    const e = await call(`/api/bins/${bare}`, { cookie, method: 'PATCH', body: { size: '240 L' } })
+    assert.equal(e.status, 200)
+    assert.equal(e.data.bin.size, '240 L')
+    assert.equal(e.data.bin.waste_type, 'Recyclable')
+    assert.equal((await call(`/api/bins/${bare}`, { cookie, method: 'PATCH', body: { size: '50 L' } })).status, 400)
+    const a = await call('/api/bins', { cookie, body: { propertyId: house, wasteType: 'Organic', size: '120 L', qrCode: L[3] } })
+    assert.equal(a.status, 201)
+    assert.match(a.data.bin.code, /^BN-\d{5}$/)
+    assert.equal((await call(`/api/households/${house}`, { cookie })).data.bins.length, 3)
+  })
+
+  test('retiring a label on a bin leaves the bin waiting for a new one', async () => {
+    const r = await call(`/api/qr/${L[1]}/retire`, { cookie, body: { reason: 'Label torn off' } })
+    assert.equal(r.status, 200)
+    assert.equal(r.data.binNeedsLabel.id, bare)
+    const d = (await call(`/api/households/${house}`, { cookie })).data
+    assert.equal(d.bins.find((b: any) => b.id === bare).qr_code, null)
+    assert.equal((await call(`/api/qr/${L[1]}/retire`, { cookie, body: { reason: 'Again' } })).status, 400)
+    assert.equal((await call(`/api/qr/${L[1]}`, { cookie })).data.bin.id, bare)
+  })
+
+  test('a retired bin can’t be edited or labelled', async () => {
+    await call(`/api/bins/${bare}/retire`, { cookie, body: { reason: 'Bin stolen' } })
+    assert.equal((await call(`/api/bins/${bare}`, { cookie, method: 'PATCH', body: { size: '120 L' } })).status, 404)
+    assert.equal((await call(`/api/bins/${bare}/qr`, { cookie, method: 'PUT', body: { qrCode: L[4] } })).status, 400)
+  })
+
+  test('many households go on one collector’s round at once', async () => {
+    const ids = (await call('/api/households', { cookie })).data.households.slice(0, 3).map((h: any) => h.id)
+    const r = await call('/api/households/round', { cookie, body: { ids, collectorId } })
+    assert.equal(r.status, 200)
+    assert.equal(r.data.updated, ids.length)
+    const off = await call('/api/households/round', { cookie, body: { ids: [house], collectorId: null } })
+    assert.equal(off.data.updated, 1)
+    assert.equal((await call(`/api/households/${house}`, { cookie })).data.household.collector_id, null)
+    assert.equal((await call('/api/households/round', { cookie, body: { ids, collectorId: randomUUID() } })).status, 400)
+    await call('/api/households/round', { cookie, body: { ids: [house], collectorId } })
+  })
+
+  test('every change is in the audit log, without the resident’s name', async () => {
+    const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
+    for (const a of ['household.add', 'household.round_bulk', 'bin.add', 'bin.edit', 'bin.label', 'qr.retire']) assert.ok(entries.some((e: any) => e.action === a), a)
+    assert.ok(entries.some((e: any) => e.summary === `Replaced label ${L[0]} with ${L[2]} on bin ${e.summary.split(' on bin ')[1]}`))
+    assert.ok(entries.some((e: any) => e.action === 'household.round_bulk' && /households on Test Collector One/.test(e.summary)))
+    assert.ok(!JSON.stringify(entries).includes('Test Caller'))
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

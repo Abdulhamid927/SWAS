@@ -31,6 +31,8 @@ export interface Bin {
   qr_code: string | null
   lat: number
   lng: number
+  /** false: an admin placed this bin on the map; the first good scan at the bin sets its exact spot */
+  gps_locked?: boolean
   last_collected: string | null
 }
 export interface ServerScan {
@@ -125,7 +127,7 @@ interface State {
   lastError: string | null
 }
 
-export const APP_VERSION = '0.3.0'
+export const APP_VERSION = '0.4.0'
 const KEY = 'swas.collector.data'
 
 function load(): State {

@@ -178,7 +178,10 @@ function TypeCode({ open, onClose, onCode }: { open: boolean; onClose: () => voi
 }
 
 /* ================= 2. Result ================= */
-type Verdict = 'match' | 'far' | 'nogps' | 'otherStop' | 'notToday' | 'unknown' | 'already'
+type Verdict = 'match' | 'locate' | 'far' | 'nogps' | 'otherStop' | 'notToday' | 'unknown' | 'already'
+/** Same rule as the server: a bin placed on the dashboard map locks to the first scan within 300 m of its pin, with GPS at least ±50 m */
+const LOCK_RADIUS_M = 300
+const LOCK_ACCURACY_M = 50
 
 export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string; expect?: Stop; onScanAgain: () => void; onDone: (msg: string, tone?: 'good' | 'warn') => void }) {
   const st = useStore()
@@ -208,12 +211,14 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
   else if (doneToday) v = 'already'
   else if (!stop) v = 'notToday'
   else if (dist == null) v = 'nogps'
+  // A bin placed on the dashboard map: this scan sets its exact spot (the server checks the same rule)
+  else if (bin.gps_locked === false && dist <= LOCK_RADIUS_M && (fix?.accuracy ?? 0) <= LOCK_ACCURACY_M) v = 'locate'
   else if (dist <= radius) v = 'match'
   else v = 'far'
 
   const log = () => {
     if (!bin || !house) return
-    addPickup({ id: newId(), binId: bin.id, qrCode: code, propertyId: house.id, address: house.address, scannedAt: new Date().toISOString(), lat: fix?.lat, lng: fix?.lng, accuracy: fix?.accuracy, distanceM: dist ?? undefined })
+    addPickup({ id: newId(), binId: bin.id, qrCode: code, propertyId: house.id, address: house.address, scannedAt: new Date().toISOString(), lat: fix?.lat, lng: fix?.lng, accuracy: fix?.accuracy, distanceM: v === 'locate' ? 0 : (dist ?? undefined) })
     onDone(`Pickup saved · ${house.address}`)
   }
 
@@ -273,11 +278,12 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
 function Verdict({ v, dist, radius, locating, accuracy, expect, house, done }: { v: Verdict; dist: number | null; radius: number; locating: boolean; accuracy?: number; expect?: Stop; house: Household | null; done: Stop | null }) {
   const cfg: Record<Verdict, { icon: typeof CircleCheck; tone: string; ring: string; title: string; text: string }> = {
     match: { icon: CircleCheck, tone: 'text-good', ring: 'bg-good-50', title: 'Verified', text: `The label matches this stop and you’re ${fmtDistance(dist ?? 0)} from the bin.` },
+    locate: { icon: CircleCheck, tone: 'text-good', ring: 'bg-good-50', title: 'Verified', text: 'This bin was added in the office. Logging this pickup saves its exact spot, so later scans are checked against it.' },
     far: { icon: TriangleAlert, tone: 'text-warn', ring: 'bg-warn-50', title: 'Label matches, but you’re far', text: `You’re ${fmtDistance(dist ?? 0)} from where this bin was registered (should be within ${radius} m). You can still log it; it’ll be marked GPS unverified.` },
     nogps: { icon: MapPinOff, tone: 'text-warn', ring: 'bg-warn-50', title: locating ? 'Label matches. Finding you…' : 'Label matches. No location yet', text: locating ? 'Getting a GPS reading. Stand in the open if it takes long.' : 'Your phone didn’t give a location. You can still log it; it’ll be marked GPS unverified. Check location is on.' },
     otherStop: { icon: CircleX, tone: 'text-bad', ring: 'bg-bad-50', title: 'This label is for another bin', text: `You were at ${expect?.household.address ?? 'a different stop'}, but this label belongs to ${house?.address ?? 'another household'}. Check you scanned the right bin.` },
     notToday: { icon: CircleHelp, tone: 'text-info', ring: 'bg-info-50', title: 'Not on today’s list', text: 'This bin isn’t one of your stops today. Log it only if you really collected it.' },
-    unknown: { icon: CircleHelp, tone: 'text-bad', ring: 'bg-bad-50', title: 'This label isn’t on a bin yet', text: 'A new label is linked to a bin when the household is registered. Check the code, or tell your admin.' },
+    unknown: { icon: CircleHelp, tone: 'text-bad', ring: 'bg-bad-50', title: 'This label isn’t on a bin yet', text: 'A label goes on a bin when you register the household, or when an admin puts it on a bin in the office. Check the code, or tell your admin.' },
     already: { icon: CircleCheck, tone: 'text-brand', ring: 'bg-brand-50', title: done?.status === 'skipped' ? 'Already marked as couldn’t collect' : 'Already collected today', text: done?.at ? `Saved at ${fmtTime(done.at)}${done.reason ? ` · ${done.reason}` : ''}.` : '' },
   }
   const c = cfg[v]

@@ -292,4 +292,18 @@ create unique index contractors_name on contractors (lower(name));--;
 alter table collectors add column contractor_id uuid references contractors(id);--;
 create index collectors_contractor on collectors (contractor_id);
 `,
+  // 9: admins add households and bins from the dashboard, put labels on bins and replace them.
+  // A bin placed on the dashboard map gets its exact spot from the collector's first scan at the bin (gps_locked_at).
+  `
+alter table properties add column added_by_admin uuid references admins(id);--;
+alter table residents add column consent_by_admin uuid references admins(id);--;
+alter table bins add column added_by_admin uuid references admins(id);--;
+alter table bins add column gps_locked_at timestamptz;--;
+update bins set gps_locked_at = created_at;--;
+alter table qr_codes add column linked_at timestamptz;--;
+alter table qr_codes add column retired_at timestamptz;--;
+alter table qr_codes add column retired_reason text;--;
+update qr_codes q set linked_at = b.created_at from bins b where b.qr_code = q.code;--;
+alter table bins add column replaced_qr_codes text[] not null default '{}'
+`,
 ]

@@ -14,3 +14,4 @@ apps/api/data/
 apps/api/storage/
 apps/api/FIRST-ADMIN.txt
 *.tsbuildinfo
+.superpowers/

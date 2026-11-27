@@ -23,7 +23,7 @@ const guides: { q: string; steps: string[]; to: string; cta: string }[] = [
   },
   {
     q: 'Put a household on a collector’s round',
-    steps: ['Open the household from Households.', 'Under Round, choose the collector and add a short note on how to reach the bin if it helps.', 'To find households nobody collects, use the “Not on a round” filter on Households.'],
+    steps: ['One household: open it from Households and choose the collector under “Collector and access”.', 'Many at once: on Households, tick them (or tick the box at the top to take every one listed), then press “Assign to a collector”. It suggests whoever already collects most in that area.', 'To find households nobody collects, use the “Not on a round” filter on Households.'],
     to: '/households?quick=noround',
     cta: 'Households not on a round',
   },
@@ -65,9 +65,27 @@ const guides: { q: string; steps: string[]; to: string; cta: string }[] = [
   },
   {
     q: 'Print QR labels for bins',
-    steps: ['Go to QR codes and generate as many new codes as you need.', 'Print the sheet and give the labels to collectors.', 'A label links to a bin when the collector scans it while registering a household.'],
+    steps: ['Go to QR codes and press “Create labels”. They’re ticked for printing straight away.', 'Print the sheet and give the labels to collectors.', 'A label goes on a bin when the collector registers a household, or when you put it on a bin from the office.'],
     to: '/qr-codes',
     cta: 'Open QR codes',
+  },
+  {
+    q: 'Add a household from the office',
+    steps: ['On Households, press “Add household”. Click the map where the gate is, then type the address.', 'Choose the collection days and the collector, and add each bin with its size, waste type and label. Record the resident only if they agreed.', 'The bins sit at the pin until the collector’s first scan at each bin sets its exact spot.'],
+    to: '/households',
+    cta: 'Open Households',
+  },
+  {
+    q: 'A bin’s label is lost, torn or wrong',
+    steps: ['Open the household and find the bin. Press “Replace label” and choose a new printed label.', 'The old label is retired for good, so it can’t be scanned again. Its page keeps its history.', 'From QR codes you can also open any label to see its bin and scans, reprint it, put an unused one on a bin, or retire it.'],
+    to: '/qr-codes',
+    cta: 'Open QR codes',
+  },
+  {
+    q: 'Add, change or retire a bin',
+    steps: ['Open the household. Under Bins, press “Add bin”, or use “Size or type” on a bin to change it.', '“Retire” takes a stolen or removed bin off the rounds. Its label is retired too and its pickup history stays.', 'The collector’s phone gets every change at its next sync.'],
+    to: '/households',
+    cta: 'Open Households',
   },
   {
     q: 'A phone is lost, or a collector leaves',

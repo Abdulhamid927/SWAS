@@ -1,13 +1,18 @@
-/* QR labels for the pilot: create a batch of codes, print them on A4 sticker sheets, see which are on a bin */
+/* QR labels for the pilot: create a batch of codes, print them on A4 sticker sheets, see which are on a bin,
+   and one label's page: where it is (or was), its bin's scans, reprint, put it on a bin, retire it */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Printer } from 'lucide-react'
-import { Card, PillToggle, StatusChip, cx } from '../../components/ui'
+import { Link, useParams } from 'react-router'
+import { Archive, ArrowLeft, Link2, LocateFixed, Plus, Printer } from 'lucide-react'
+import { Card, CardHeader, PillToggle, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { QrSvg } from '../../components/Qr'
-import { api, useApi, type QrRow } from '../api'
-import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, fmtDate } from '../ui'
+import { useRole } from '../../auth/auth'
+import { api, useApi, ApiError, type QrDetail, type QrRow } from '../api'
+import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, RowLink, fmtDate, fmtDateTime, RESULT_LABEL, RESULT_TONE } from '../ui'
+import { PilotMap, STATUS_COLOR } from '../PilotMap'
+import { LabelDialog, PutOnBinDialog, RetireLabelDialog } from './BinTools'
 
 export function PilotQr() {
   return (
@@ -40,7 +45,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="QR labels" subtitle={`${counts.unused} unused · ${counts.linked} on a bin · ${counts.unprinted} not printed yet. A collector links a label to a bin by scanning it at registration.`}>
+      <PageHeader title="QR labels" subtitle={`${counts.unused} unused · ${counts.linked} on a bin · ${counts.unprinted} not printed yet. A label goes on a bin when a collector registers the household, or when you put it on a bin here. Open a label to see its story.`}>
         <Button variant="ghost" disabled={!sel.size} onClick={() => setPrinting([...sel].sort())}>
           <Printer className="size-4" /> Print {sel.size || ''} label{sel.size === 1 ? '' : 's'}
         </Button>
@@ -97,10 +102,14 @@ function Inner() {
                     className="size-4 accent-[#063B19]"
                   />
                 </td>
-                <td className="font-mono font-semibold">{q.code}</td>
-                <td>{q.state === 'linked' ? <StatusChip tone="good">On a bin</StatusChip> : q.state === 'retired' ? <StatusChip tone="idle">Retired</StatusChip> : <StatusChip tone="info">Unused</StatusChip>}</td>
+                <td className="font-mono font-semibold">
+                  <RowLink to={`/qr-codes/${q.code}`}>{q.code}</RowLink>
+                </td>
+                <td>
+                  <LabelState q={q} />
+                </td>
                 <td>{q.bin_code ?? '-'}</td>
-                <td>{q.address ?? '-'}</td>
+                <td>{q.property_id ? <Link to={`/households/${q.property_id}`} className="hover:text-brand hover:underline">{q.address}</Link> : '-'}</td>
                 <td className="tabular-nums">{q.printed_count ? `${q.printed_count}×` : <span className="text-warn">Not yet</span>}</td>
                 <td className="whitespace-nowrap">{fmtDate(q.created_at)}</td>
               </tr>
@@ -210,5 +219,186 @@ function PrintLabels({ codes, onDone }: { codes: string[] | null; onDone: (codes
       ))}
     </div>,
     document.body,
+  )
+}
+
+function LabelState({ q }: { q: Pick<QrRow, 'state' | 'gps_locked_at'> }) {
+  if (q.state === 'retired') return <StatusChip tone="idle">Retired</StatusChip>
+  if (q.state === 'unused') return <StatusChip tone="info">Unused</StatusChip>
+  return q.gps_locked_at ? <StatusChip tone="good">On a bin</StatusChip> : <StatusChip tone="warn">On a bin, waiting for first scan</StatusChip>
+}
+
+/* ---------------------------------------------------------------- */
+
+export function QrLabelPage() {
+  return (
+    <PilotGate>
+      <LabelDetail />
+    </PilotGate>
+  )
+}
+
+function LabelDetail() {
+  const { code = '' } = useParams()
+  const { data, error, loading, reload } = useApi<QrDetail>(`/qr/${encodeURIComponent(code)}`)
+  const canEdit = useRole() !== 'viewer'
+  const [toast, setToast] = useState<string | null>(null)
+  const [action, setAction] = useState<'retire' | 'put' | 'replace' | null>(null)
+  const [printing, setPrinting] = useState<string[] | null>(null)
+  const done = (m: string) => {
+    setAction(null)
+    setToast(m)
+    void reload()
+  }
+
+  if (loading && !data) return <Loading />
+  if (!data) return <ErrorLine error={error ?? new ApiError(404, 'No label with that code.')} />
+  const { label: l, bin, onBinNow, scans } = data
+  const unverified = scans.filter((s) => s.result === 'unverified').length
+  const collected = scans.filter((s) => s.result !== 'not_collected').length
+  const tone = (r: keyof typeof STATUS_COLOR | 'unverified' | 'not_collected') => (r === 'collected' ? STATUS_COLOR.collected : r === 'unverified' ? '#b7791f' : STATUS_COLOR.missed)
+
+  return (
+    <div>
+      <Link to="/qr-codes" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
+        <ArrowLeft className="size-4" /> QR labels
+      </Link>
+      <PageHeader
+        title={l.code}
+        subtitle={
+          l.state === 'retired'
+            ? `Retired ${fmtDate(l.retired_at)}${l.retired_reason ? ` · ${l.retired_reason}` : ''}`
+            : onBinNow && bin
+              ? `On ${bin.code} at ${bin.address} since ${fmtDate(l.linked_at)}`
+              : 'Not on a bin yet'
+        }
+      >
+        <Button variant="ghost" onClick={() => setPrinting([l.code])}>
+          <Printer className="size-4" /> {l.printed_count ? 'Reprint' : 'Print'}
+        </Button>
+        {canEdit && l.state === 'unused' && (
+          <Button onClick={() => setAction('put')}>
+            <Link2 className="size-4" /> Put on a bin
+          </Button>
+        )}
+        {canEdit && onBinNow && bin && !bin.retired_at && (
+          <Button variant="ghost" onClick={() => setAction('replace')}>
+            Replace with a new label
+          </Button>
+        )}
+        {canEdit && l.state !== 'retired' && (
+          <Button variant="ghost" onClick={() => setAction('retire')}>
+            <Archive className="size-4" /> Retire
+          </Button>
+        )}
+      </PageHeader>
+
+      <div className="mb-4 grid auto-rows-fr grid-cols-2 gap-4 lg:grid-cols-4">
+        <Fact label="State" value={<LabelState q={{ state: l.state, gps_locked_at: bin?.gps_locked_at ?? null }} />} />
+        <Fact label="Bin location" value={!bin ? 'No bin' : bin.gps_locked_at ? 'Set by a scan' : 'At the household pin'} sub={bin?.gps_locked_at ? fmtDateTime(bin.gps_locked_at) : bin ? 'Set at the first good scan' : undefined} />
+        <Fact label="Pickups with this label" value={String(collected)} sub={scans.length ? `${unverified} GPS unverified` : 'None yet'} />
+        <Fact label="Printed" value={l.printed_count ? `${l.printed_count}×` : 'Never'} sub={`Made ${fmtDate(l.created_at)}`} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <div className="flex flex-col gap-4">
+          {bin && (
+            <Card className="p-5">
+              <CardHeader title="Where it was scanned" subtitle={bin.gps_locked_at ? 'Green dot: the bin’s exact spot, set by its first good scan. Small dots: each scan.' : 'The bin sits at the household’s pin until its first good scan.'} />
+              <div className="mt-4">
+                <PilotMap
+                  height={300}
+                  points={[
+                    { id: 'bin', lat: bin.lat, lng: bin.lng, color: '#063B19', label: `${bin.code} (bin)` },
+                    ...scans.filter((s) => s.lat != null && s.lng != null).map((s) => ({ id: s.id, lat: s.lat!, lng: s.lng!, color: tone(s.result), label: `${fmtDateTime(s.scanned_at)} · ${RESULT_LABEL[s.result]}${s.distance_m != null ? ` · ${Math.round(s.distance_m)} m` : ''}` })),
+                  ]}
+                />
+              </div>
+            </Card>
+          )}
+          <Card className="pb-2">
+            <div className="p-5 pb-2">
+              <CardHeader title="Scans" subtitle={bin ? `Pickups of ${bin.code} while ${l.code} was on it, newest first` : 'Scans appear once the label is on a bin'} />
+            </div>
+            {scans.length ? (
+              <Table head={['When', 'Result', 'Distance from bin', 'GPS', 'Collector']}>
+                {scans.map((s) => (
+                  <tr key={s.id}>
+                    <td className="whitespace-nowrap">{fmtDateTime(s.scanned_at)}</td>
+                    <td>
+                      <StatusChip tone={RESULT_TONE[s.result]}>{RESULT_LABEL[s.result]}</StatusChip>
+                      {s.reason && <div className="mt-1 text-[12px] text-ink-2">{s.reason}</div>}
+                    </td>
+                    <td className="tabular-nums">{s.distance_m == null ? '-' : `${Math.round(s.distance_m)} m`}</td>
+                    <td className="tabular-nums">{s.accuracy == null ? '-' : `±${Math.round(s.accuracy)} m`}</td>
+                    <td>{s.collector_name}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <Empty title="No scans yet" />
+            )}
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <Card className="flex flex-col items-center p-5">
+            <CardHeader title="Label" subtitle="63 × 68 mm, 12 to an A4 sheet. Reprints use this exact layout." />
+            <div className="mt-4 rounded-2xl border border-line p-4">
+              <QrSvg code={l.code} size="160px" />
+            </div>
+            <p className="mt-2 font-mono text-[15px] font-semibold">{l.code}</p>
+          </Card>
+          <Card className="p-5">
+            <CardHeader title={onBinNow ? 'Bin' : bin ? 'Was on' : 'Bin'} />
+            {bin ? (
+              <div className="mt-3 flex flex-col gap-2 text-[14px]">
+                <p className="font-semibold">
+                  {bin.code} · {bin.waste_type} · {bin.size}
+                </p>
+                <Link to={`/households/${bin.property_id}`} className="text-brand hover:underline">
+                  {bin.address}
+                </Link>
+                <p className="text-[13px] text-ink-2">{bin.collector_name ? `On ${bin.collector_name}’s round` : 'On nobody’s round'}</p>
+                {!onBinNow && bin.qr_code && <p className="text-[13px] text-ink-2">It now carries <Link to={`/qr-codes/${bin.qr_code}`} className="font-semibold text-brand hover:underline">{bin.qr_code}</Link>.</p>}
+                {!onBinNow && !bin.qr_code && !bin.retired_at && <p className="text-[13px] font-medium text-warn">The bin has no label now. Put a new one on it from its household.</p>}
+                {bin.retired_at && <p className="text-[13px] text-ink-2">The bin was retired {fmtDate(bin.retired_at)}.</p>}
+                {onBinNow && !bin.gps_locked_at && (
+                  <p className="mt-1 flex items-start gap-1.5 text-[12px] text-ink-2">
+                    <LocateFixed className="mt-0.5 size-3.5 shrink-0" /> The collector’s first good scan at the bin sets its exact spot.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-[13px] text-ink-2">Not on a bin. A collector puts it on a bin when registering a household, or you can put it on a bin here.</p>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {action === 'retire' && <RetireLabelDialog code={l.code} binCode={onBinNow ? (bin?.code ?? null) : null} onClose={() => setAction(null)} onDone={done} />}
+      {action === 'put' && <PutOnBinDialog code={l.code} onClose={() => setAction(null)} onDone={done} />}
+      {action === 'replace' && bin && <LabelDialog bin={{ id: bin.id, code: bin.code, qr_code: l.code }} onClose={() => setAction(null)} onDone={done} />}
+      <PrintLabels
+        codes={printing}
+        onDone={async (codes) => {
+          setPrinting(null)
+          await api('/qr/printed', { body: { codes } }).catch(() => {})
+          setToast(`${codes[0]} sent to the printer`)
+          void reload()
+        }}
+      />
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  )
+}
+
+function Fact({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+  return (
+    <Card className="flex flex-col p-4">
+      <p className="text-[12px] font-medium text-ink-2">{label}</p>
+      <div className="mt-2 text-[20px] leading-tight font-semibold">{value}</div>
+      {sub && <p className="mt-auto pt-1.5 text-[12px] text-ink-2">{sub}</p>}
+    </Card>
   )
 }

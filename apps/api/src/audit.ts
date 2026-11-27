@@ -139,8 +139,18 @@ const area: Rule['load'] = async (db, req) => {
   return a && { label: a.name, state: { name: a.name, corners: Array.isArray(a.polygon) ? a.polygon.length : null } }
 }
 const bin: Rule['load'] = async (db, req) => {
-  const b = await db.one('select b.code, b.retired_at, b.retired_reason, p.address from bins b join properties p on p.id = b.property_id where b.id = $1', [id(req)])
-  return b && { label: `${b.code} at ${b.address}`, state: { retired: !!b.retired_at, reason: b.retired_reason } }
+  const b = await db.one('select b.code, b.waste_type, b.size, b.qr_code, b.retired_at, b.retired_reason, p.address from bins b join properties p on p.id = b.property_id where b.id = $1', [id(req)])
+  return b && { label: `${b.code} at ${b.address}`, state: { waste_type: b.waste_type, size: b.size, label: b.qr_code ?? 'none', retired: !!b.retired_at, reason: b.retired_reason } }
+}
+// One QR label (the route's :id is the label code)
+const qrLabel: Rule['load'] = async (db, req) => {
+  const l = await db.one('select q.code, q.state, b.code as bin_code from qr_codes q left join bins b on b.qr_code = q.code where q.code = $1', [id(req).toUpperCase()])
+  return l && { label: l.code, state: { state: l.state, bin: l.bin_code ?? 'none' } }
+}
+// Bulk round change: who the households go to, and how many
+const bulkRound: Rule['load'] = async (db, req) => {
+  const who = body(req).collectorId ? await db.one('select name, code from collectors where id = $1', [body(req).collectorId]) : null
+  return { label: who ? `${who.name} (${who.code})` : 'nobody', state: { households: Array.isArray(body(req).ids) ? body(req).ids.length : 0 } }
 }
 // Only whether the person is erased: never their name or phone
 const resident: Rule['load'] = async (db, req) => {
@@ -211,6 +221,24 @@ const RULES: Record<string, Rule> = {
   'PATCH /api/contractors/:id': { action: 'contractor.edit', entity: 'contractor', load: contractor, summary: (l) => `Edited contractor ${l}` },
   'POST /api/contractors/:id/deactivate': { action: 'contractor.deactivate', entity: 'contractor', load: contractor, summary: (l) => `Switched off contractor ${l}` },
   'POST /api/contractors/:id/reactivate': { action: 'contractor.reactivate', entity: 'contractor', load: contractor, summary: (l) => `Switched contractor ${l} back on` },
+  'POST /api/households': {
+    action: 'household.add',
+    entity: 'household',
+    summary: (_l, r) => {
+      const n = Array.isArray(body(r).bins) ? body(r).bins.length : 0
+      return `Added household ${String(body(r).address ?? '').slice(0, 120)} on the dashboard${n ? ` with ${n} bin${n === 1 ? '' : 's'}` : ''}${body(r).resident ? ', with the resident’s agreement' : ''}`
+    },
+  },
+  'POST /api/households/round': {
+    action: 'household.round_bulk',
+    entity: 'household',
+    load: bulkRound,
+    summary: (l, _r, b) => (l === 'nobody' ? `Took ${b?.state.households} households off every round` : `Put ${b?.state.households} households on ${l}’s round`),
+  },
+  'POST /api/bins': { action: 'bin.add', entity: 'bin', summary: (_l, r) => `Added a ${String(body(r).size ?? '')} ${String(body(r).wasteType ?? '').toLowerCase()} bin on the dashboard${body(r).qrCode ? ` with label ${String(body(r).qrCode).toUpperCase()}` : ''}` },
+  'PATCH /api/bins/:id': { action: 'bin.edit', entity: 'bin', load: bin, summary: (l, _r, b, a) => `Changed bin ${l}: ${b?.state.size} ${b?.state.waste_type} → ${a?.state.size} ${a?.state.waste_type}` },
+  'PUT /api/bins/:id/qr': { action: 'bin.label', entity: 'bin', load: bin, summary: (l, _r, b, a) => (b?.state.label === 'none' ? `Put label ${a?.state.label} on bin ${l}` : `Replaced label ${b?.state.label} with ${a?.state.label} on bin ${l}`) },
+  'POST /api/qr/:id/retire': { action: 'qr.retire', entity: 'qr', load: qrLabel, summary: (l, r, b) => `Retired label ${l}${b?.state.bin !== 'none' ? ` (it was on bin ${b?.state.bin})` : ''}. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
   'POST /api/qr/generate': { action: 'qr.generate', entity: 'qr', summary: (_l, r) => `Made ${Number(body(r).count) || 0} new QR labels` },
   'POST /api/qr/printed': { action: 'qr.printed', entity: 'qr', summary: (_l, r) => `Printed ${Array.isArray(body(r).codes) ? body(r).codes.length : 0} QR labels` },
 }
@@ -232,7 +260,7 @@ export class AuditInterceptor implements NestInterceptor {
     // Only successful changes are recorded: if the action throws, this throws too and nothing is written
     const result = await lastValueFrom(next.handle(), { defaultValue: undefined })
     const after = rule.load && req.method !== 'GET' && req.method !== 'DELETE' ? await rule.load(this.db, req).catch(() => null) : null
-    const newId = (result as any)?.collector?.id ?? (result as any)?.admin?.id ?? (result as any)?.area?.id ?? (result as any)?.contractor?.id ?? null
+    const newId = (result as any)?.collector?.id ?? (result as any)?.admin?.id ?? (result as any)?.area?.id ?? (result as any)?.contractor?.id ?? (result as any)?.household?.id ?? (result as any)?.bin?.id ?? null
     const label = before?.label ?? after?.label ?? ''
     await writeAudit(this.db, {
       actorKind: 'admin',
