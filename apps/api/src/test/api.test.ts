@@ -802,6 +802,78 @@ describe('labels made at registration', () => {
     assert.ok(entries.some((e: any) => e.action === 'household.add' && /Plot 1, Label Street .*with 2 bins; made 2 new labels/.test(e.summary)))
     assert.ok(entries.some((e: any) => e.action === 'bin.label' && e.summary.startsWith('Replaced label QR-') && e.summary.endsWith('(new label, waiting to print)')))
   })
+
+  const queued = async (id: string) => (await call('/api/qr/queue', { cookie })).data.households.find((h: any) => h.id === id)
+  let fresh = ''
+
+  test('the queue lists households waiting to print, then to deliver', async () => {
+    const r = await add(6, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }, { wasteType: 'Organic', size: '120 L', qrCode: 'new' }], { district: 'Garki' })
+    fresh = r.data.household.id
+    const [a, b] = r.data.labelsMade
+    let h = await queued(fresh)
+    assert.equal(h.stage, 'print')
+    assert.equal(h.address, 'Plot 6, Label Street')
+    assert.equal(h.district, 'Garki')
+    assert.deepEqual(h.labels.map((l: any) => l.code).sort(), [a, b].sort())
+    assert.ok(h.labels.every((l: any) => l.bin_code && l.waste_type && l.size && l.printed_count === 0))
+    await call('/api/qr/printed', { cookie, body: { codes: [a] } })
+    assert.equal((await queued(fresh)).stage, 'print')
+    await call('/api/qr/printed', { cookie, body: { codes: [b] } })
+    h = await queued(fresh)
+    assert.equal(h.stage, 'deliver')
+    assert.ok(h.labels.every((l: any) => l.printed_at))
+    const d = await call('/api/qr/delivered', { cookie, body: { labels: [{ code: a, placedOn: 'bin' }, { code: b, placedOn: 'property' }] } })
+    assert.equal(d.status, 200)
+    assert.equal(d.data.delivered, 2)
+    assert.equal(await queued(fresh), undefined)
+    const bins = (await call(`/api/households/${fresh}`, { cookie })).data.bins
+    assert.deepEqual(bins.map((x: any) => x.placed_on).sort(), ['bin', 'property'])
+    assert.ok(bins.every((x: any) => x.delivered_at && x.printed_count === 1))
+  })
+
+  test('delivering refuses unprinted, retired and unknown labels and saves nothing', async () => {
+    // made[0] is on madeHouse's bin and was never printed; made[1] is printed
+    const bad = await call('/api/qr/delivered', { cookie, body: { labels: [{ code: made[1], placedOn: 'bin' }, { code: made[0], placedOn: 'bin' }] } })
+    assert.equal(bad.status, 400)
+    assert.match(bad.data.message, /hasn.t been printed yet/)
+    assert.equal((await label(made[1])).delivered_at, null)
+    const old = (await db.one(`select code from qr_codes where state = 'retired' order by retired_at desc limit 1`)).code
+    await call('/api/qr/printed', { cookie, body: { codes: [old] } })
+    assert.equal((await call('/api/qr/delivered', { cookie, body: { labels: [{ code: old, placedOn: 'bin' }] } })).status, 400)
+    assert.equal((await call('/api/qr/delivered', { cookie, body: { labels: [{ code: 'QR-99999', placedOn: 'bin' }] } })).status, 400)
+    const [loose] = (await call('/api/qr/generate', { cookie, body: { count: 1 } })).data.codes
+    await call('/api/qr/printed', { cookie, body: { codes: [loose] } })
+    const r = await call('/api/qr/delivered', { cookie, body: { labels: [{ code: loose, placedOn: 'bin' }] } })
+    assert.equal(r.status, 400)
+    assert.match(r.data.message, /isn.t on a bin/)
+    assert.equal((await call('/api/qr/delivered', { cookie, body: { labels: [] } })).status, 400)
+  })
+
+  test('placement can be changed after delivery', async () => {
+    await call('/api/qr/delivered', { cookie, body: { labels: [{ code: made[1], placedOn: 'property' }] } })
+    await call('/api/qr/delivered', { cookie, body: { labels: [{ code: made[1], placedOn: 'bin' }], deliveredAt: '2026-11-20T10:00:00.000Z' } })
+    const d = (await call(`/api/qr/${made[1]}`, { cookie })).data.label
+    assert.equal(d.placed_on, 'bin')
+    assert.equal(d.delivered_by_name, 'Test Admin')
+    assert.equal(new Date(d.delivered_at).toISOString(), '2026-11-20T10:00:00.000Z')
+    const row = (await call('/api/qr', { cookie })).data.codes.find((q: any) => q.code === made[1])
+    assert.equal(row.placed_on, 'bin')
+    assert.equal(row.address, 'Plot 1, Label Street')
+    assert.ok(row.waste_type && row.size && row.printed_at)
+  })
+
+  test('a replacement label brings the household back to the queue with only the new label', async () => {
+    const bin = (await call(`/api/households/${fresh}`, { cookie })).data.bins[0]
+    const r = await call(`/api/bins/${bin.id}/qr`, { cookie, method: 'PUT', body: { qrCode: 'new' } })
+    const h = await queued(fresh)
+    assert.equal(h.stage, 'print')
+    assert.deepEqual(h.labels.map((l: any) => l.code), [r.data.bin.qr_code])
+  })
+
+  test('delivering is in the audit log', async () => {
+    const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
+    assert.ok(entries.some((e: any) => e.action === 'qr.delivered' && /2 labels delivered at Plot 6, Label Street/.test(e.summary)))
+  })
 })
 
 describe('admin team and roles', () => {

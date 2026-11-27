@@ -147,6 +147,12 @@ const qrLabel: Rule['load'] = async (db, req) => {
   const l = await db.one('select q.code, q.state, b.code as bin_code from qr_codes q left join bins b on b.qr_code = q.code where q.code = $1', [id(req).toUpperCase()])
   return l && { label: l.code, state: { state: l.state, bin: l.bin_code ?? 'none' } }
 }
+// Labels marked delivered: the households they're at (addresses only), and how many
+const delivered: Rule['load'] = async (db, req) => {
+  const codes = Array.isArray(body(req).labels) ? body(req).labels.map((l: any) => String(l?.code ?? '').trim().toUpperCase()) : []
+  const { rows } = await db.query<{ address: string }>('select distinct p.address from qr_codes q join bins b on b.qr_code = q.code join properties p on p.id = b.property_id where q.code = any($1)', [codes])
+  return { label: rows.map((r) => r.address).join(', ').slice(0, 200) || 'unknown', state: { labels: codes.length } }
+}
 // Bulk round change: who the households go to, and how many
 const bulkRound: Rule['load'] = async (db, req) => {
   const who = body(req).collectorId ? await db.one('select name, code from collectors where id = $1', [body(req).collectorId]) : null
@@ -253,6 +259,16 @@ const RULES: Record<string, Rule> = {
     summary: (l, r, b, a) => `${b?.state.label === 'none' ? `Put label ${a?.state.label} on bin ${l}` : `Replaced label ${b?.state.label} with ${a?.state.label} on bin ${l}`}${isNew(body(r).qrCode) ? ' (new label, waiting to print)' : ''}`,
   },
   'POST /api/qr/:id/retire': { action: 'qr.retire', entity: 'qr', load: qrLabel, summary: (l, r, b) => `Retired label ${l}${b?.state.bin !== 'none' ? ` (it was on bin ${b?.state.bin})` : ''}. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
+  'POST /api/qr/delivered': {
+    action: 'qr.delivered',
+    entity: 'qr',
+    load: delivered,
+    summary: (l, r, b) => {
+      const n = Number(b?.state.labels) || 0
+      const gate = Array.isArray(body(r).labels) ? body(r).labels.filter((x: any) => x?.placedOn === 'property').length : 0
+      return `Marked ${n} label${n === 1 ? '' : 's'} delivered at ${l}${gate ? ` (${gate} on the gate or wall)` : ''}`
+    },
+  },
   'POST /api/qr/generate': { action: 'qr.generate', entity: 'qr', summary: (_l, r) => `Made ${Number(body(r).count) || 0} new QR labels` },
   'POST /api/qr/printed': { action: 'qr.printed', entity: 'qr', summary: (_l, r) => `Printed ${Array.isArray(body(r).codes) ? body(r).codes.length : 0} QR labels` },
 }

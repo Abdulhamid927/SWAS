@@ -19,6 +19,7 @@ const Printed = z.object({ codes: z.array(z.string().regex(/^QR-\d{4,}$/)).min(1
 const AddBin = NewBin.extend({ propertyId: z.string().uuid() })
 const EditBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']).optional(), size: z.enum(['120 L', '240 L', '1,100 L']).optional() })
 const Label = z.object({ qrCode: LabelChoice })
+const Delivered = z.object({ labels: z.array(z.object({ code: QrCode, placedOn: z.enum(['bin', 'property']) })).min(1).max(500), deliveredAt: z.string().datetime().optional() })
 
 @Controller('api')
 @UseGuards(AdminGuard)
@@ -107,17 +108,65 @@ export class BinsController {
   @Get('qr')
   async qr() {
     const { rows } = await this.db.query(
-      `select q.code, q.state, q.created_at, q.printed_count, q.linked_at, q.retired_at, b.id as bin_id, b.code as bin_code, b.gps_locked_at, p.id as property_id, p.address
+      `select q.code, q.state, q.created_at, q.printed_count, q.printed_at, q.linked_at, q.retired_at, q.delivered_at, q.placed_on,
+              b.id as bin_id, b.code as bin_code, b.waste_type, b.size, b.gps_locked_at, p.id as property_id, p.address, p.district
          from qr_codes q left join bins b on b.qr_code = q.code left join properties p on p.id = b.property_id order by q.code`,
     )
     return { codes: rows }
+  }
+
+  /** Households whose labels still have to be printed or delivered: the office's to-do list.
+      stage "print" while any of them is unprinted, then "deliver". Oldest registration first. */
+  @Get('qr/queue')
+  async queue() {
+    const { rows } = await this.db.query<{ property_id: string; address: string; district: string | null; area_name: string | null; registered_at: string; code: string; bin_id: string; bin_code: string; waste_type: string; size: string; printed_count: number; printed_at: string | null }>(
+      `select p.id as property_id, p.address, p.district, a.name as area_name, p.registered_at,
+              q.code, b.id as bin_id, b.code as bin_code, b.waste_type, b.size, q.printed_count, q.printed_at
+         from qr_codes q join bins b on b.qr_code = q.code join properties p on p.id = b.property_id left join areas a on a.id = p.area_id
+        where q.state = 'linked' and q.delivered_at is null and b.retired_at is null and p.removed_at is null
+        order by p.registered_at, p.id, b.code`,
+    )
+    const out = new Map<string, { id: string; address: string; district: string | null; area_name: string | null; registered_at: string; stage: 'print' | 'deliver'; labels: unknown[] }>()
+    for (const r of rows) {
+      const h = out.get(r.property_id) ?? { id: r.property_id, address: r.address, district: r.district, area_name: r.area_name, registered_at: r.registered_at, stage: 'deliver' as 'print' | 'deliver', labels: [] }
+      h.labels.push({ code: r.code, bin_id: r.bin_id, bin_code: r.bin_code, waste_type: r.waste_type, size: r.size, printed_count: r.printed_count, printed_at: r.printed_at })
+      if (!r.printed_count) h.stage = 'print'
+      out.set(r.property_id, h)
+    }
+    return { households: [...out.values()] }
+  }
+
+  /** Mark printed labels as delivered (handed over or put up), and where each went. Sending one again changes where it went. */
+  @Post('qr/delivered')
+  @HttpCode(200)
+  async delivered(@Body() body: unknown, @Req() req: Request) {
+    const b = parse(Delivered, body)
+    const me = adminOf(req)
+    const out = await this.db.tx(async (q) => {
+      const addresses = new Set<string>()
+      for (const l of b.labels) {
+        const row = (await q.query<{ state: string; printed_count: number; address: string | null }>('select q.state, q.printed_count, p.address from qr_codes q left join bins b on b.qr_code = q.code left join properties p on p.id = b.property_id where q.code = $1', [l.code])).rows[0]
+        if (!row) throw new BadRequestException(`${l.code} isn’t one of our labels.`)
+        if (row.state !== 'linked' || !row.address) throw new BadRequestException(`${l.code} isn’t on a bin.`)
+        if (!row.printed_count) throw new BadRequestException(`${l.code} hasn’t been printed yet. Print it first.`)
+        await q.query('update qr_codes set delivered_at = coalesce($2::timestamptz, now()), placed_on = $3, delivered_by = $4 where code = $1', [l.code, b.deliveredAt ?? null, l.placedOn, me.id])
+        addresses.add(row.address)
+      }
+      return [...addresses]
+    })
+    const n = b.labels.length
+    await addEvent(this.db, 'qr', `${n} label${n === 1 ? '' : 's'} delivered`, { detail: out.join(' · ').slice(0, 300), link: '/qr-codes?view=queue' })
+    return { delivered: n }
   }
 
   /** One label: where it is (or was), and every scan of its bin while it was on it */
   @Get('qr/:id')
   async qrDetail(@Param('id') code: string) {
     const c = parse(QrCode, code)
-    const label = await this.db.one('select code, state, created_at, printed_count, linked_at, retired_at, retired_reason from qr_codes where code = $1', [c])
+    const label = await this.db.one(
+      'select q.code, q.state, q.created_at, q.printed_count, q.printed_at, q.linked_at, q.retired_at, q.retired_reason, q.delivered_at, q.placed_on, a.name as delivered_by_name from qr_codes q left join admins a on a.id = q.delivered_by where q.code = $1',
+      [c],
+    )
     if (!label) throw new NotFoundException('No label with that code.')
     const bin = await this.db.one(
       `select b.id, b.code, b.waste_type, b.size, b.qr_code, b.lat, b.lng, b.created_at, b.retired_at, b.gps_locked_at, b.replaced_qr_codes,

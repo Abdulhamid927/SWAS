@@ -154,7 +154,13 @@ export class HouseholdsController {
         [id],
       )
     ).rows
-    const bins = (await this.db.query('select id, code, waste_type, size, qr_code, lat, lng, created_at, retired_at, retired_reason, gps_locked_at, replaced_qr_codes from bins where property_id = $1 order by created_at', [id])).rows
+    const bins = (
+      await this.db.query(
+        `select b.id, b.code, b.waste_type, b.size, b.qr_code, b.lat, b.lng, b.created_at, b.retired_at, b.retired_reason, b.gps_locked_at, b.replaced_qr_codes, q.printed_count, q.delivered_at, q.placed_on
+           from bins b left join qr_codes q on q.code = b.qr_code where b.property_id = $1 order by b.created_at`,
+        [id],
+      )
+    ).rows
     const photos = (await this.db.query(`select id, owner_type, owner_id, taken_at from photos where (owner_type = 'property' and owner_id = $1) or (owner_type = 'bin' and owner_id = any(select id from bins where property_id = $1)) order by taken_at`, [id])).rows
     const scans = (
       await this.db.query(
