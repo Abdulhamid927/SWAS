@@ -9,6 +9,7 @@ import { AdminGuard, adminOf } from '../auth'
 import { Db } from '../db'
 import { addEvent } from '../events'
 import { parse } from '../lib'
+import { LabelChoice, makeLabel } from '../labels'
 import { NewBin, QrCode, freeLabel, insertBin } from './households.controller'
 
 const Id = z.string().uuid()
@@ -17,7 +18,7 @@ const Generate = z.object({ count: z.number().int().min(1).max(1000) })
 const Printed = z.object({ codes: z.array(z.string().regex(/^QR-\d{4,}$/)).min(1).max(1000) })
 const AddBin = NewBin.extend({ propertyId: z.string().uuid() })
 const EditBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']).optional(), size: z.enum(['120 L', '240 L', '1,100 L']).optional() })
-const Label = z.object({ qrCode: QrCode })
+const Label = z.object({ qrCode: LabelChoice })
 
 @Controller('api')
 @UseGuards(AdminGuard)
@@ -67,7 +68,7 @@ export class BinsController {
 
   /** Put a label on a bin, or replace its label. A replaced label is retired: it can never go on another bin. */
   @Put('bins/:id/qr')
-  async label(@Param('id') id: string, @Body() body: unknown) {
+  async label(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
     parse(Id, id)
     const b = parse(Label, body)
     return this.db.tx(async (q) => {
@@ -75,14 +76,18 @@ export class BinsController {
       if (!bin) throw new NotFoundException('Bin not found.')
       if (bin.retired_at) throw new BadRequestException('This bin is retired. Add a new bin instead.')
       if (bin.qr_code === b.qrCode) throw new BadRequestException(`${b.qrCode} is already on this bin.`)
-      await freeLabel(q, b.qrCode)
+      // "new": make a label that waits to be printed and delivered; an existing label is put on there and then
+      const made = b.qrCode === 'new'
+      if (!made) await freeLabel(q, b.qrCode)
+      const code = made ? await makeLabel(q) : b.qrCode
       if (bin.qr_code) {
-        await q.query(`update qr_codes set state = 'retired', retired_at = now(), retired_reason = $2 where code = $1`, [bin.qr_code, `Replaced by ${b.qrCode} on ${bin.code}`])
+        await q.query(`update qr_codes set state = 'retired', retired_at = now(), retired_reason = $2 where code = $1`, [bin.qr_code, `Replaced by ${code} on ${bin.code}`])
         await q.query('update bins set replaced_qr_codes = array_append(replaced_qr_codes, $2) where id = $1', [id, bin.qr_code])
       }
-      await q.query('update bins set qr_code = $2 where id = $1', [id, b.qrCode])
-      await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [b.qrCode])
-      return { bin: { id, code: bin.code, qr_code: b.qrCode }, replaced: bin.qr_code }
+      await q.query('update bins set qr_code = $2 where id = $1', [id, code])
+      if (made) await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [code])
+      else await q.query(`update qr_codes set state = 'linked', linked_at = now(), delivered_at = now(), placed_on = 'bin', delivered_by = $2 where code = $1`, [code, adminOf(req).id])
+      return { bin: { id, code: bin.code, qr_code: code }, replaced: bin.qr_code, made }
     })
   }
 
@@ -143,12 +148,7 @@ export class BinsController {
     const b = parse(Generate, body)
     const codes = await this.db.tx(async (q) => {
       const out: string[] = []
-      for (let i = 0; i < b.count; i++) {
-        const n = (await q.query<{ n: string }>(`select nextval('qr_seq') as n`)).rows[0].n
-        const code = `QR-${String(n).padStart(4, '0')}`
-        await q.query('insert into qr_codes (code) values ($1)', [code])
-        out.push(code)
-      }
+      for (let i = 0; i < b.count; i++) out.push(await makeLabel(q))
       return out
     })
     await addEvent(this.db, 'qr', `${codes.length} QR codes created`, { detail: `${codes[0]} to ${codes[codes.length - 1]}`, link: '/qr-codes' })
@@ -159,7 +159,7 @@ export class BinsController {
   @HttpCode(200)
   async printed(@Body() body: unknown) {
     const b = parse(Printed, body)
-    const { rows } = await this.db.query('update qr_codes set printed_count = printed_count + 1 where code = any($1) returning code', [b.codes])
+    const { rows } = await this.db.query('update qr_codes set printed_count = printed_count + 1, printed_at = coalesce(printed_at, now()) where code = any($1) returning code', [b.codes])
     if (!rows.length) throw new BadRequestException('None of those codes exist.')
     return { updated: rows.length }
   }

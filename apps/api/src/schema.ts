@@ -306,4 +306,16 @@ alter table qr_codes add column retired_reason text;--;
 update qr_codes q set linked_at = b.created_at from bins b where b.qr_code = q.code;--;
 alter table bins add column replaced_qr_codes text[] not null default '{}'
 `,
+  // 10: labels made at registration are printed and delivered later; record when, where they went (on the bin or the
+  // gate/wall) and who marked it. Labels already on bins count as delivered. Collectors can report a label on the wrong bin.
+  `
+alter table qr_codes add column printed_at timestamptz;--;
+alter table qr_codes add column delivered_at timestamptz;--;
+alter table qr_codes add column placed_on text check (placed_on in ('bin', 'property'));--;
+alter table qr_codes add column delivered_by uuid references admins(id);--;
+update qr_codes set printed_at = created_at where printed_count > 0;--;
+update qr_codes set delivered_at = linked_at, placed_on = 'bin' where state = 'linked';--;
+alter table reports drop constraint reports_kind_check;--;
+alter table reports add constraint reports_kind_check check (kind in ('Overflow', 'Illegal dumping', 'Damaged bin', 'Missed pickup', 'Full bin', 'Wrong label'))
+`,
 ]

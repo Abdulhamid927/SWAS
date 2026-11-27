@@ -180,6 +180,9 @@ const correction: Rule['load'] = async (db, req) => {
 }
 
 /** Every admin change, keyed by "METHOD /route". Routes not listed (marking notifications read) aren't recorded. */
+/** "new" in a label field: the server made the label */
+const isNew = (v: unknown) => typeof v === 'string' && v.trim().toLowerCase() === 'new'
+
 const RULES: Record<string, Rule> = {
   'PUT /api/households/:id/days': { action: 'household.days', entity: 'household', load: household, summary: (l, _r, b, a) => `Changed collection days for ${l} from ${dayList(b?.state.collection_days)} to ${dayList(a?.state.collection_days)}` },
   'PUT /api/households/:id/round': {
@@ -225,8 +228,10 @@ const RULES: Record<string, Rule> = {
     action: 'household.add',
     entity: 'household',
     summary: (_l, r) => {
-      const n = Array.isArray(body(r).bins) ? body(r).bins.length : 0
-      return `Added household ${String(body(r).address ?? '').slice(0, 120)} on the dashboard${n ? ` with ${n} bin${n === 1 ? '' : 's'}` : ''}${body(r).resident ? ', with the resident’s agreement' : ''}`
+      const bins: { qrCode?: unknown }[] = Array.isArray(body(r).bins) ? body(r).bins : []
+      const n = bins.length
+      const made = bins.filter((x) => isNew(x?.qrCode)).length
+      return `Added household ${String(body(r).address ?? '').slice(0, 120)} on the dashboard${n ? ` with ${n} bin${n === 1 ? '' : 's'}` : ''}${made ? `; made ${made} new label${made === 1 ? '' : 's'}` : ''}${body(r).resident ? ', with the resident’s agreement' : ''}`
     },
   },
   'POST /api/households/round': {
@@ -235,9 +240,18 @@ const RULES: Record<string, Rule> = {
     load: bulkRound,
     summary: (l, _r, b) => (l === 'nobody' ? `Took ${b?.state.households} households off every round` : `Put ${b?.state.households} households on ${l}’s round`),
   },
-  'POST /api/bins': { action: 'bin.add', entity: 'bin', summary: (_l, r) => `Added a ${String(body(r).size ?? '')} ${String(body(r).wasteType ?? '').toLowerCase()} bin on the dashboard${body(r).qrCode ? ` with label ${String(body(r).qrCode).toUpperCase()}` : ''}` },
+  'POST /api/bins': {
+    action: 'bin.add',
+    entity: 'bin',
+    summary: (_l, r) => `Added a ${String(body(r).size ?? '')} ${String(body(r).wasteType ?? '').toLowerCase()} bin on the dashboard${isNew(body(r).qrCode) ? ' with a new label' : body(r).qrCode ? ` with label ${String(body(r).qrCode).toUpperCase()}` : ''}`,
+  },
   'PATCH /api/bins/:id': { action: 'bin.edit', entity: 'bin', load: bin, summary: (l, _r, b, a) => `Changed bin ${l}: ${b?.state.size} ${b?.state.waste_type} → ${a?.state.size} ${a?.state.waste_type}` },
-  'PUT /api/bins/:id/qr': { action: 'bin.label', entity: 'bin', load: bin, summary: (l, _r, b, a) => (b?.state.label === 'none' ? `Put label ${a?.state.label} on bin ${l}` : `Replaced label ${b?.state.label} with ${a?.state.label} on bin ${l}`) },
+  'PUT /api/bins/:id/qr': {
+    action: 'bin.label',
+    entity: 'bin',
+    load: bin,
+    summary: (l, r, b, a) => `${b?.state.label === 'none' ? `Put label ${a?.state.label} on bin ${l}` : `Replaced label ${b?.state.label} with ${a?.state.label} on bin ${l}`}${isNew(body(r).qrCode) ? ' (new label, waiting to print)' : ''}`,
+  },
   'POST /api/qr/:id/retire': { action: 'qr.retire', entity: 'qr', load: qrLabel, summary: (l, r, b) => `Retired label ${l}${b?.state.bin !== 'none' ? ` (it was on bin ${b?.state.bin})` : ''}. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
   'POST /api/qr/generate': { action: 'qr.generate', entity: 'qr', summary: (_l, r) => `Made ${Number(body(r).count) || 0} new QR labels` },
   'POST /api/qr/printed': { action: 'qr.printed', entity: 'qr', summary: (_l, r) => `Printed ${Array.isArray(body(r).codes) ? body(r).codes.length : 0} QR labels` },

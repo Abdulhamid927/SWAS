@@ -729,6 +729,81 @@ describe('dashboard tools for households, bins and labels', () => {
   })
 })
 
+describe('labels made at registration', () => {
+  // Fictional spots in Garki, away from the other test households
+  const Q: [number, number] = [9.0400, 7.4400]
+  const at = (i: number): [number, number] => [Q[0] + i * 0.002, Q[1]]
+  const label = async (code: string) => db.one('select code, state, printed_count, printed_at, delivered_at, placed_on from qr_codes where code = $1', [code])
+  const add = (i: number, bins: unknown[], extra: Record<string, unknown> = {}) => call('/api/households', { cookie, body: { address: `Plot ${i}, Label Street`, lat: at(i)[0], lng: at(i)[1], days: [1], bins, ...extra } })
+  let made: string[] = []
+  let madeHouse = ''
+
+  test('"new" makes a label for each bin, linked but not printed or delivered', async () => {
+    const r = await add(1, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }, { wasteType: 'Recyclable', size: '120 L', qrCode: 'New' }])
+    assert.equal(r.status, 201)
+    made = r.data.labelsMade
+    madeHouse = r.data.household.id
+    assert.equal(made.length, 2)
+    assert.notEqual(made[0], made[1])
+    for (const c of made) {
+      assert.match(c, /^QR-\d{4,}$/)
+      const l = await label(c)
+      assert.equal(l.state, 'linked')
+      assert.equal(l.printed_count, 0)
+      assert.equal(l.delivered_at, null)
+    }
+    const d = (await call(`/api/households/${madeHouse}`, { cookie })).data
+    assert.deepEqual(d.bins.map((b: any) => b.qr_code).sort(), [...made].sort())
+  })
+
+  test('a pre-printed label picked at registration counts as delivered on the bin', async () => {
+    const [code] = (await call('/api/qr/generate', { cookie, body: { count: 1 } })).data.codes
+    const r = await add(2, [{ wasteType: 'General', size: '240 L', qrCode: code }])
+    assert.equal(r.status, 201)
+    assert.deepEqual(r.data.labelsMade, [])
+    const l = await label(code)
+    assert.notEqual(l.delivered_at, null)
+    assert.equal(l.placed_on, 'bin')
+  })
+
+  test('a good phone location locks the bins at once; a map pin or poor accuracy does not', async () => {
+    const lockOf = async (r: any) => (await db.one('select gps_locked_at from bins where id = $1', [r.data.bins[0].id])).gps_locked_at
+    assert.notEqual(await lockOf(await add(3, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }], { accuracy: 12 })), null)
+    assert.equal(await lockOf(await add(4, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }], { accuracy: 80 })), null)
+    assert.equal(await lockOf(await add(5, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }])), null)
+  })
+
+  test('replacing a label with "new" retires the old one and makes a fresh undelivered label', async () => {
+    const bin = (await call(`/api/households/${madeHouse}`, { cookie })).data.bins.find((b: any) => b.qr_code === made[0])
+    const r = await call(`/api/bins/${bin.id}/qr`, { cookie, method: 'PUT', body: { qrCode: 'new' } })
+    assert.equal(r.status, 200)
+    const fresh = r.data.bin.qr_code
+    assert.match(fresh, /^QR-\d{4,}$/)
+    assert.notEqual(fresh, made[0])
+    assert.equal((await label(made[0])).state, 'retired')
+    const l = await label(fresh)
+    assert.equal(l.state, 'linked')
+    assert.equal(l.delivered_at, null)
+    made[0] = fresh
+  })
+
+  test('printing sets printed_at once', async () => {
+    await call('/api/qr/printed', { cookie, body: { codes: [made[1]] } })
+    const first = (await label(made[1])).printed_at
+    assert.notEqual(first, null)
+    await call('/api/qr/printed', { cookie, body: { codes: [made[1]] } })
+    const l = await label(made[1])
+    assert.equal(l.printed_count, 2)
+    assert.equal(new Date(l.printed_at).getTime(), new Date(first).getTime())
+  })
+
+  test('the audit log says when labels were made', async () => {
+    const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
+    assert.ok(entries.some((e: any) => e.action === 'household.add' && /Plot 1, Label Street .*with 2 bins; made 2 new labels/.test(e.summary)))
+    assert.ok(entries.some((e: any) => e.action === 'bin.label' && e.summary.startsWith('Replaced label QR-') && e.summary.endsWith('(new label, waiting to print)')))
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

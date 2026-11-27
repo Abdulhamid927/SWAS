@@ -8,19 +8,24 @@ import { AdminGuard, adminOf } from '../auth'
 import { Config } from '../config'
 import { Db, type Queryable } from '../db'
 import { addEvent } from '../events'
+import { LabelChoice, QrCode, makeLabel } from '../labels'
 import { distanceM, inPolygon, parse, type LatLng } from '../lib'
+import { LOCK_ACCURACY_M } from '../sync'
+
+export { QrCode }
 
 const Id = z.string().uuid()
 const Days = z.object({ days: z.array(z.number().int().min(0).max(6)).max(7) })
 const Round = z.object({ collectorId: z.string().uuid().nullable().optional(), accessNote: z.string().trim().max(200).nullable().optional() })
 const Erase = z.object({ reason: z.string().trim().min(3).max(300) })
-export const QrCode = z.string().trim().toUpperCase().regex(/^QR-\d{4,}$/, 'A QR code looks like QR-0001')
-export const NewBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']), size: z.enum(['120 L', '240 L', '1,100 L']), qrCode: QrCode.nullable().optional() })
+export const NewBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']), size: z.enum(['120 L', '240 L', '1,100 L']), qrCode: LabelChoice.nullable().optional() })
 const NewHousehold = z.object({
   address: z.string().trim().min(3).max(200),
   district: z.string().trim().max(100).optional(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
+  // Set only when the pin came from the phone's location at the house: a good fix fixes the bins there at once
+  accuracy: z.number().min(0).max(5000).optional(),
   days: z.array(z.number().int().min(0).max(6)).max(7),
   collectorId: z.string().uuid().nullable().optional(),
   accessNote: z.string().trim().max(200).optional(),
@@ -60,7 +65,8 @@ export class HouseholdsController {
   async add(@Body() body: unknown, @Req() req: Request) {
     const b = parse(NewHousehold, body)
     const me = adminOf(req)
-    const codes = b.bins.map((x) => x.qrCode).filter((c): c is string => !!c)
+    const codes = b.bins.map((x) => x.qrCode).filter((c): c is string => !!c && c !== 'new')
+    const locked = b.accuracy != null && b.accuracy <= LOCK_ACCURACY_M
     if (new Set(codes).size !== codes.length) throw new BadRequestException('Each bin needs its own label.')
     const id = randomUUID()
     const out = await this.db.tx(async (q) => {
@@ -78,10 +84,10 @@ export class HouseholdsController {
       )
       if (b.resident)
         await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by_admin) values ($1, $2, $3, $4, true, now(), $5)', [randomUUID(), id, b.resident.fullName, b.resident.phone, me.id])
-      const bins: { id: string; code: string }[] = []
-      for (const x of b.bins) bins.push(await insertBin(q, id, x, b.lat, b.lng, me.id))
+      const bins: Awaited<ReturnType<typeof insertBin>>[] = []
+      for (const x of b.bins) bins.push(await insertBin(q, id, x, b.lat, b.lng, me.id, locked))
       if (near) await addEvent(q, 'duplicate', 'Possible duplicate household', { detail: `${b.address} is within ${this.cfg.duplicateRadiusM} m of another registered household`, link: '/review' })
-      return { bins, duplicate: !!near, area: area?.id ?? null }
+      return { bins, labelsMade: bins.filter((x) => x.made).map((x) => x.qrCode as string), duplicate: !!near, area: area?.id ?? null }
     })
     await addEvent(this.db, 'registration', 'Household added on the dashboard', { detail: `${b.address} · by ${me.name}${out.bins.length ? ` · ${out.bins.length} bin${out.bins.length === 1 ? '' : 's'}` : ''}`, link: `/households/${id}` })
     return { household: { id }, ...out }
@@ -227,14 +233,20 @@ export class HouseholdsController {
   }
 }
 
-/** One new bin on a household, at the household's pin; its label (if any) becomes "on a bin" */
-export async function insertBin(q: Queryable, propertyId: string, x: z.infer<typeof NewBin>, lat: number, lng: number, adminId: string) {
+/** One new bin on a household, at the household's pin; its label (if any) becomes "on a bin".
+    "new" makes a label that still has to be printed and delivered; a picked (pre-printed) label is stuck on there and then.
+    locked: the pin is the phone's good location at the house, so the bin's spot is already exact. */
+export async function insertBin(q: Queryable, propertyId: string, x: z.infer<typeof NewBin>, lat: number, lng: number, adminId: string, locked = false) {
   const id = randomUUID()
+  const made = x.qrCode === 'new'
+  const qrCode = made ? await makeLabel(q) : (x.qrCode ?? null)
   const bin = (
-    await q.query<{ code: string }>('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_at, added_by_admin) values ($1, $2, $3, $4, $5, $6, $7, now(), $8) returning code', [
-      id, propertyId, x.wasteType, x.size, x.qrCode ?? null, lat, lng, adminId,
-    ])
+    await q.query<{ code: string }>(
+      `insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_at, added_by_admin, gps_locked_at) values ($1, $2, $3, $4, $5, $6, $7, now(), $8, case when $9::boolean then now() end) returning code`,
+      [id, propertyId, x.wasteType, x.size, qrCode, lat, lng, adminId, locked],
+    )
   ).rows[0]
-  if (x.qrCode) await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [x.qrCode])
-  return { id, code: bin.code }
+  if (made) await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [qrCode])
+  else if (qrCode) await q.query(`update qr_codes set state = 'linked', linked_at = now(), delivered_at = now(), placed_on = 'bin', delivered_by = $2 where code = $1`, [qrCode, adminId])
+  return { id, code: bin.code, qrCode, made }
 }
