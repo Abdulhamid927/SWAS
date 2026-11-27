@@ -163,6 +163,16 @@ A web app added to the home screen, as the stack above already chose (service wo
 - [ ] **Audit log:** every change writes an entry sealed to the one before it (prototype uses a fast 64-bit hash in the browser; production uses SHA-256 on the server). Confirm who may read and export it, and how long entries are kept.
 - [ ] **Report response targets (placeholders):** Overflow 12 h, Full bin 24 h, Missed pickup 24 h, Illegal dumping 48 h, Damaged bin 72 h. Past the target a report shows as overdue. Confirm with AEPB, including who clears illegal dumping (AEPB team or contractor).
 
+## Labels made at registration (27 Nov 2026)
+
+1. **On-site registration:** the team registers households in person. Labels are made at registration, printed in the office (usually the next day), laminated and delivered free. No printing on site.
+2. **One label per bin**, even when the label goes on the gate or wall because the bin isn't suitable. Where it went is recorded ("on the bin" / "on the gate or wall") and shown to the collector.
+3. **The QR holds only the code** (QR-0142). The address and bin type are printed as text on the label, never inside the QR.
+4. **Wrong-label notes** from collectors are reports of kind "Wrong label" (migration 10). They show on the Overview as "Wrong labels", not in the open reports count.
+5. **Labels printed and not delivered for 3 days** are flagged on the Overview.
+6. **Pickups before the label arrives** are logged as unverified, with the reason "Label not up yet", and never fix the bin's location.
+7. **Registration fees** are a future way to raise funds, not part of the pilot.
+
 ## Corrections (22 Nov 2026)
 
 1. **Reports:** the admin only sees reports and assigns (or reassigns) a collector. Admins don't log reports and don't resolve or close them. The collector sorts it out in the field and resolves it from the collector app (with an after photo); the result uploads to the dashboard.
