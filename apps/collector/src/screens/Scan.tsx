@@ -217,7 +217,7 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
   else v = 'far'
 
   // First scan of a label made in the office: check it's on the right bin before it counts
-  const ask = !!bin && !!house && (v === 'match' || v === 'locate' || v === 'far') && firstScanPending(st, bin)
+  const ask = !!bin && !!house && v !== 'unknown' && v !== 'otherStop' && v !== 'already' && firstScanPending(st, bin)
   const wrongBin = () => {
     if (!bin || !house) return
     addReport({ id: newId(), kind: 'Wrong label', binId: bin.id, propertyId: house.id, lat: fix?.lat, lng: fix?.lng, note: `Scanned ${code}: the collector says it is on the wrong bin`, reportedAt: new Date().toISOString() })
