@@ -8,11 +8,11 @@
 ------------------------------------------------------------------- */
 import { useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronDown, Copy, Download, FileBarChart, Hourglass, MapPinOff, Megaphone, Route, type LucideIcon } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronDown, Copy, Download, FileBarChart, Hourglass, MapPinOff, Megaphone, Package, Route, Tag, type LucideIcon } from 'lucide-react'
 import { BigNumber, Card, CardHeader, OpenButton, StatusChip, cx } from '../components/ui'
 import { Dropdown, MenuOption } from '../components/Dropdown'
 import { useSession } from '../auth/auth'
-import { useApi, type Area, type Collector, type DueRow, type EventRow, type HouseholdRow, type LivePosition, type Report, type Summary } from '../pilot/api'
+import { useApi, type Area, type Collector, type DueRow, type EventRow, type HouseholdRow, type LivePosition, type QueueHousehold, type Report, type Summary } from '../pilot/api'
 import { PilotGate, Loading, ErrorLine, Empty, ago, addDays, todayLocal } from '../pilot/ui'
 import { PilotMap, STATUS_COLOR, LIVE_COLOR, isStale, minutesAgo, useMapProvider } from '../pilot/PilotMap'
 import { EventIcon } from '../pilot/events'
@@ -70,6 +70,7 @@ function Inner() {
   const hh = useApi<{ households: HouseholdRow[] }>('/households', { pollMs: 60_000 })
   const cols = useApi<{ collectors: Collector[] }>('/collectors', { pollMs: 30_000 })
   const reps = useApi<{ reports: Report[] }>('/reports', { pollMs: 30_000 })
+  const queue = useApi<{ households: QueueHousehold[] }>('/qr/queue', { pollMs: 60_000 })
 
   if (s.loading && !s.data) return <Loading />
   const households = hh.data?.households ?? []
@@ -157,7 +158,7 @@ function Inner() {
         </div>
       </div>
 
-      <NeedsAttention households={households} collectors={cols.data?.collectors ?? []} reports={reps.data?.reports ?? []} />
+      <NeedsAttention households={households} collectors={cols.data?.collectors ?? []} reports={reps.data?.reports ?? []} queue={queue.data?.households ?? []} />
     </div>
   )
 }
@@ -515,13 +516,21 @@ function Scorecards({ s, collectors, period }: { s: Summary | null; collectors: 
 }
 
 /* ---------------- needs your attention ---------------- */
-function NeedsAttention({ households, collectors, reports }: { households: HouseholdRow[]; collectors: Collector[]; reports: Report[] }) {
+/** Printed labels not marked delivered after this many days get flagged */
+const LABEL_OVERDUE_DAYS = 3
+
+function NeedsAttention({ households, collectors, reports, queue }: { households: HouseholdRow[]; collectors: Collector[]; reports: Report[]; queue: QueueHousehold[] }) {
+  const cutoff = Date.now() - LABEL_OVERDUE_DAYS * 24 * 3600_000
+  const firstPrint = (h: QueueHousehold) => Math.min(...h.labels.map((l) => (l.printed_at ? new Date(l.printed_at).getTime() : Infinity)))
+  const open = reports.filter((r) => r.status === 'open')
   const items: { id: string; icon: LucideIcon; count: number; label: string; hint: string; to: string }[] = [
     { id: 'approve', icon: Hourglass, count: collectors.filter((c) => c.status === 'pending').length, label: 'Sign-ups to approve', hint: 'Collectors who confirmed their email and are waiting for access', to: '/collectors' },
     { id: 'dupes', icon: Copy, count: households.filter((h) => h.possible_duplicate_of).length, label: 'Possible duplicates', hint: 'Households registered very close to one already on the system. Merge them or mark them as different places.', to: '/review?tab=duplicates' },
     { id: 'round', icon: Route, count: households.filter((h) => !h.collector_id).length, label: 'Not on a round', hint: 'Households no collector is assigned to, so nobody picks them up', to: '/households?quick=noround' },
     { id: 'outside', icon: MapPinOff, count: households.filter((h) => !h.area_id).length, label: 'Outside any area', hint: 'Households that fall outside every pilot area you’ve drawn', to: '/households?quick=noarea' },
-    { id: 'reports', icon: Megaphone, count: reports.filter((r) => r.status === 'open').length, label: 'Open reports', hint: 'Full or overflowing bins collectors reported, not yet fixed', to: '/reports' },
+    { id: 'reports', icon: Megaphone, count: open.filter((r) => r.kind !== 'Wrong label').length, label: 'Open reports', hint: 'Full or overflowing bins collectors reported, not yet fixed', to: '/reports' },
+    { id: 'labels', icon: Package, count: queue.filter((h) => h.stage === 'deliver' && firstPrint(h) < cutoff).length, label: 'Labels not delivered', hint: `Printed more than ${LABEL_OVERDUE_DAYS} days ago and not marked delivered yet`, to: '/qr-codes?view=queue' },
+    { id: 'wrong', icon: Tag, count: open.filter((r) => r.kind === 'Wrong label').length, label: 'Wrong labels', hint: 'A collector says a label is on the wrong bin. Swap it.', to: '/reports' },
   ]
   const total = items.reduce((a, i) => a + i.count, 0)
   return (
