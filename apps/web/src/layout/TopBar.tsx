@@ -42,7 +42,7 @@ function Notifications() {
               Mark all as read
             </button>
           </div>
-          <ul className="max-h-[380px] overflow-y-auto">
+          <ul className="max-h-[min(380px,calc(100dvh-140px))] overflow-y-auto">
             {(data?.events ?? []).map((n) => (
               <li key={n.id}>
                 <button
@@ -57,7 +57,7 @@ function Notifications() {
                 >
                   <EventIcon kind={n.kind} />
                   <span className="min-w-0 flex-1">
-                    <span className={cx('block truncate text-[14px]', n.read_at ? 'font-medium text-ink-2' : 'font-semibold')}>{n.title}</span>
+                    <span className={cx('line-clamp-2 block text-[14px] leading-snug', n.read_at ? 'font-medium text-ink-2' : 'font-semibold')}>{n.title}</span>
                     {n.detail && <span className="block truncate text-[12px] text-ink-2">{n.detail}</span>}
                     <span className="mt-0.5 block text-[11px] text-ink-3">{ago(n.at)}</span>
                   </span>

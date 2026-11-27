@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { cx } from './ui'
 
 /*
   Small popover menu anchored to its trigger.
   Closes on outside click, Escape, or when an item calls close().
+  On narrow screens (phones) it slides sideways as needed so it never goes off the screen.
 */
+/** Space kept between the menu and the screen edges */
+const EDGE = 16
 export function Dropdown({
   trigger,
   children,
@@ -21,6 +24,25 @@ export function Dropdown({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  // Where the menu sits, measured from the trigger's left edge; null until measured
+  const [left, setLeft] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    if (!open) return setLeft(null)
+    const place = () => {
+      const box = ref.current?.getBoundingClientRect()
+      if (!box) return
+      const vw = document.documentElement.clientWidth
+      const w = Math.min(width, vw - EDGE * 2)
+      // Where it would like to be (lined up with the trigger), then pulled back inside the screen
+      const wanted = align === 'right' ? box.right - w : box.left
+      const onScreen = Math.max(EDGE, Math.min(wanted, vw - EDGE - w))
+      setLeft(onScreen - box.left)
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open, width, align])
 
   useEffect(() => {
     if (!open) return
@@ -44,7 +66,7 @@ export function Dropdown({
       {open && (
         <div
           role="menu"
-          style={{ width }}
+          style={{ width, ...(left == null ? {} : { left, right: 'auto' }), visibility: left == null ? 'hidden' : undefined }}
           className={cx(
             'absolute top-[calc(100%+8px)] z-[1500] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] border border-line bg-surface p-1.5 shadow-[0_24px_48px_-20px_rgb(18_23_20/0.35)] animate-[swas-pop_.16s_ease-out]',
             align === 'right' ? 'right-0' : 'left-0',
