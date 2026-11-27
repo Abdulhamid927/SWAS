@@ -7,8 +7,8 @@
 ------------------------------------------------------------------- */
 import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
-import { ArrowLeft, Keyboard, Flashlight, CircleCheck, TriangleAlert, CircleHelp, CircleX, Trash2, MapPinOff, Navigation, Info, Clock, ExternalLink, CircleSlash, ScanLine } from 'lucide-react'
-import { useStore, getState, binForLabel, householdOf, parseLabel, todaysStops, distanceM, fmtDistance, fmtTime, addPickup, addReport, newId, type Bin, type Household, type Stop } from '../store'
+import { ArrowLeft, Keyboard, Flashlight, CircleCheck, TriangleAlert, CircleHelp, CircleX, Trash2, MapPinOff, Navigation, Info, Clock, ExternalLink, CircleSlash, ScanLine, Tag, Check } from 'lucide-react'
+import { useStore, getState, binForLabel, householdOf, parseLabel, todaysStops, distanceM, fmtDistance, fmtTime, addPickup, addReport, firstScanPending, newId, type Bin, type Household, type Stop } from '../store'
 import { currentFix, useLocation, type Fix } from '../geo'
 import { Button, Chip, ErrorNote, Sheet, cx } from '../ui'
 import { FixChip, FixHouseholdSheet } from './Fix'
@@ -216,6 +216,14 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
   else if (dist <= radius) v = 'match'
   else v = 'far'
 
+  // First scan of a label made in the office: check it's on the right bin before it counts
+  const ask = !!bin && !!house && (v === 'match' || v === 'locate' || v === 'far') && firstScanPending(st, bin)
+  const wrongBin = () => {
+    if (!bin || !house) return
+    addReport({ id: newId(), kind: 'Wrong label', binId: bin.id, propertyId: house.id, lat: fix?.lat, lng: fix?.lng, note: `Scanned ${code}: the collector says it is on the wrong bin`, reportedAt: new Date().toISOString() })
+    onDone('Office told about the wrong label. Nothing logged.', 'warn')
+  }
+
   const log = () => {
     if (!bin || !house) return
     addPickup({ id: newId(), binId: bin.id, qrCode: code, propertyId: house.id, address: house.address, scannedAt: new Date().toISOString(), lat: fix?.lat, lng: fix?.lng, accuracy: fix?.accuracy, distanceM: v === 'locate' ? 0 : (dist ?? undefined) })
@@ -256,6 +264,23 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
             <Button onClick={() => onDone('Nothing new saved', 'warn')}>Back to my stops</Button>
             <Button variant="ghost" onClick={log}>
               Log another pickup here
+            </Button>
+          </>
+        ) : ask ? (
+          <>
+            <div className="rounded-3xl bg-surface p-4 shadow-card">
+              <p className="flex items-center gap-2 text-[16px] font-semibold">
+                <Tag className="size-5 text-brand" /> Is this the right bin?
+              </p>
+              <p className="mt-1 text-[15px] text-ink-2">
+                This label is for {house!.address}, {bin!.waste_type} {bin!.size}.
+              </p>
+            </div>
+            <Button onClick={log} disabled={locating && !fix}>
+              <Check className="size-5" /> {locating && !fix ? 'Getting your location…' : 'Yes, log it'}
+            </Button>
+            <Button variant="ghost" onClick={wrongBin}>
+              <CircleX className="size-5" /> No, wrong bin
             </Button>
           </>
         ) : (
@@ -388,6 +413,14 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
   const h = stop.household
   const away = fix ? distanceM([fix.lat, fix.lng], [h.lat, h.lng]) : null
   const area = getState().day?.areas.find((a) => a.id === h.area_id)?.name
+  // Bins whose labels haven't arrived yet: the pickup can still be logged, as unverified
+  const noLabel = stop.bins.filter((b) => b.label_delivered === false)
+  const onGate = stop.bins.some((b) => b.placed_on === 'property')
+  const logWithoutLabel = () => {
+    const now = new Date().toISOString()
+    for (const b of noLabel) addPickup({ id: newId(), binId: b.id, propertyId: h.id, address: h.address, scannedAt: now, lat: fix?.lat, lng: fix?.lng, accuracy: fix?.accuracy, distanceM: fix ? distanceM([fix.lat, fix.lng], [b.lat, b.lng]) : undefined, noLabel: true })
+    onSaved(`Pickup saved without label · ${h.address}`)
+  }
   return (
     <>
       <Sheet open={!skip && !fixing} onClose={onClose} title={h.address}>
@@ -400,6 +433,11 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
         {h.access_note && (
           <p className="mt-4 flex items-start gap-2 rounded-2xl bg-sunken px-3 py-2.5 text-[15px]">
             <Info className="mt-0.5 size-4 shrink-0 text-brand" /> {h.access_note}
+          </p>
+        )}
+        {onGate && (
+          <p className="mt-2 flex items-start gap-2 rounded-2xl bg-sunken px-3 py-2.5 text-[15px]">
+            <Tag className="mt-0.5 size-4 shrink-0 text-brand" /> Label on the gate or wall
           </p>
         )}
         <h3 className="mt-5 text-[14px] font-semibold text-ink-2">Bins</h3>
@@ -415,7 +453,7 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
                   <FixChip targetId={b.id} />
                 </span>
               </span>
-              {b.qr_code && <Chip tone="brand">{b.qr_code}</Chip>}
+              {b.label_delivered === false ? <Chip tone="warn">Label not up yet</Chip> : b.qr_code && <Chip tone="brand">{b.qr_code}</Chip>}
             </li>
           ))}
         </ul>
@@ -426,6 +464,11 @@ export function StopDetails({ stop, onClose, onScan, onSaved }: { stop: Stop | n
           <Button onClick={() => onScan(stop)}>
             <ScanLine className="size-5" /> Scan QR
           </Button>
+          {stop.status === 'pending' && noLabel.length > 0 && (
+            <Button variant="ghost" onClick={logWithoutLabel}>
+              Log without label (label not up yet)
+            </Button>
+          )}
           {stop.status === 'pending' && (
             <Button variant="ghost" onClick={() => setSkip(true)}>
               <CircleSlash className="size-5" /> Couldn’t collect or blocked

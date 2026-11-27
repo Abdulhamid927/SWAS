@@ -1,6 +1,6 @@
 /* Home: today's round. Sync status, the map (when there's network: stops, my path today, my area, bins reported full), the next stop, the rest in visiting order, and what's done. */
 import { useMemo, useState } from 'react'
-import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert } from 'lucide-react'
+import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
 import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, type Stop } from '../store'
 import { useLocation, useTrail } from '../geo'
 import { useOnline } from '../online'
@@ -130,6 +130,12 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
                 <Info className="mt-0.5 size-4 shrink-0 text-brand" /> {next.household.access_note}
               </p>
             )}
+            {next.bins.some((b) => b.placed_on === 'property') && (
+              <p className="mt-2 flex items-start gap-2 rounded-2xl bg-sunken px-3 py-2 text-[14px]">
+                <Tag className="mt-0.5 size-4 shrink-0 text-brand" /> Label on the gate or wall
+              </p>
+            )}
+            {next.bins.some((b) => b.label_delivered === false) && <p className="mt-2 text-[13px] font-medium text-warn">Label not up yet. Log the pickup from Details.</p>}
             <div className="mt-3 flex flex-wrap gap-1.5">
               {next.bins.map((b) => (
                 <Chip key={b.id} tone="brand">

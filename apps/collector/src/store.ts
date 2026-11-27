@@ -33,6 +33,12 @@ export interface Bin {
   lng: number
   /** false: an admin placed this bin on the map; the first good scan at the bin sets its exact spot */
   gps_locked?: boolean
+  /** false: the label was made in the office and hasn't been handed over or put up yet */
+  label_delivered?: boolean
+  /** Where the label went: on the bin, or on the gate or wall ('property') */
+  placed_on?: 'bin' | 'property' | null
+  /** false: nobody has scanned this label at the bin yet, so the app asks "is this the right bin?" first */
+  first_scan_done?: boolean
   last_collected: string | null
 }
 export interface ServerScan {
@@ -84,12 +90,14 @@ export interface PickupRecord {
   /** Worked out on the phone for showing; the server decides for real */
   distanceM?: number
   notCollectedReason?: string
+  /** Logged at the stop before the bin's label arrived (saved as unverified) */
+  noLabel?: boolean
   state: SendState
   rejectReason?: string
 }
 export interface ReportRecord {
   id: string
-  kind: 'Damaged bin' | 'Overflow' | 'Illegal dumping' | 'Missed pickup' | 'Full bin'
+  kind: 'Damaged bin' | 'Overflow' | 'Illegal dumping' | 'Missed pickup' | 'Full bin' | 'Wrong label'
   binId?: string
   propertyId?: string
   lat?: number
@@ -127,7 +135,7 @@ interface State {
   lastError: string | null
 }
 
-export const APP_VERSION = '0.4.0'
+export const APP_VERSION = '0.5.0'
 const KEY = 'swas.collector.data'
 
 function load(): State {
@@ -218,7 +226,7 @@ async function run() {
         body: {
           appVersion: APP_VERSION,
           pendingAfter: 0,
-          scans: scans.map((r) => ({ id: r.id, binId: r.binId, qrCode: r.qrCode, scannedAt: r.scannedAt, lat: r.lat, lng: r.lng, accuracy: r.accuracy, notCollectedReason: r.notCollectedReason })),
+          scans: scans.map((r) => ({ id: r.id, binId: r.binId, qrCode: r.qrCode, scannedAt: r.scannedAt, lat: r.lat, lng: r.lng, accuracy: r.accuracy, notCollectedReason: r.notCollectedReason, noLabel: r.noLabel || undefined })),
           reports: reports.map((r) => ({ id: r.id, kind: r.kind, binId: r.binId, propertyId: r.propertyId, lat: r.lat, lng: r.lng, note: r.note, reportedAt: r.reportedAt })),
           corrections: corrections.map((r) => ({ id: r.id, kind: r.kind, targetId: r.targetId, to: r.to, note: r.note, createdAt: r.createdAt })),
         },
@@ -294,7 +302,7 @@ export function todaysStops(s: State): Stop[] {
   for (const x of serverToday) marks.set(x.bin_id, { at: x.scanned_at, result: x.result, reason: x.reason })
   for (const r of s.records) {
     if (r.state === 'rejected' || todayAbujaOf(r.scannedAt) !== today) continue
-    const result = r.notCollectedReason ? 'not_collected' : r.distanceM != null && r.distanceM <= d.rules.verifyRadiusM ? 'collected' : 'unverified'
+    const result = r.notCollectedReason ? 'not_collected' : !r.noLabel && r.distanceM != null && r.distanceM <= d.rules.verifyRadiusM ? 'collected' : 'unverified'
     marks.set(r.binId, { at: r.scannedAt, result, reason: r.notCollectedReason })
   }
   const byHousehold = new Map<string, Bin[]>()
@@ -319,6 +327,11 @@ export function parseLabel(text: string) {
   const m = /QR-\d{4,}/i.exec(text.trim())
   return m ? m[0].toUpperCase() : null
 }
+/** This label hasn't been scanned at its bin yet (on the server or on this phone): ask the collector to check it's the right bin */
+export function firstScanPending(s: State, bin: Bin) {
+  return bin.first_scan_done === false && !s.records.some((r) => r.binId === bin.id && r.state !== 'rejected' && !r.notCollectedReason && !r.noLabel)
+}
+
 export function binForLabel(s: State, code: string) {
   return s.day?.bins.find((b) => b.qr_code === code) ?? null
 }
