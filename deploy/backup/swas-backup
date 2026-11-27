@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# SWAS nightly backup. Installed as /usr/local/bin/swas-backup and run by swas-backup.timer at 01:00 UTC (02:00 in Abuja).
+# Saves a copy of the database (and uploaded files) in /var/backups/swas, checks the copy can be read back,
+# keeps 14 nightly copies and 8 weekly (Sunday) copies, and puts a notification on the dashboard if anything fails.
+# Run it by hand any time: swas-backup     See how it went: swas-backup --status
+set -Eeuo pipefail
+
+ROOT=/var/backups/swas
+DAILY=$ROOT/daily
+WEEKLY=$ROOT/weekly
+KEEP_DAILY=14
+KEEP_WEEKLY=8
+STAMP=$(date -u +%Y%m%d-%H%M)
+
+if [[ "${1:-}" == "--status" ]]; then
+  cat "$ROOT/last-status" 2>/dev/null || echo "No backup has run yet."
+  echo; echo "Nightly copies:"; ls -lh "$DAILY" 2>/dev/null | tail -n +2 || true
+  echo; echo "Weekly copies:"; ls -lh "$WEEKLY" 2>/dev/null | tail -n +2 || true
+  exit 0
+fi
+
+umask 077
+mkdir -p "$DAILY" "$WEEKLY"
+chmod 700 "$ROOT" "$DAILY" "$WEEKLY"
+
+# If anything below fails: record it and tell the office on the dashboard (bell icon)
+fail() {
+  local msg="$1"
+  echo "FAILED $(date -u '+%Y-%m-%d %H:%M UTC'): $msg" > "$ROOT/last-status"
+  echo "insert into events (kind, title, detail, link) values ('admin', 'Nightly backup failed', :'msg', null);" \
+    | sudo -u postgres psql -q swas -v msg="$msg" >/dev/null 2>&1 || true
+  echo "Backup failed: $msg" >&2
+  exit 1
+}
+trap 'fail "the backup script stopped at line $LINENO"' ERR
+
+# 1. Database: dump to a temporary file, check it reads back, then keep it
+DB=$DAILY/swas-$STAMP.dump
+sudo -u postgres pg_dump -Fc swas > "$DB.part" || fail "the database copy could not be made"
+TABLES=$(pg_restore -l "$DB.part" | grep -c "TABLE DATA" || true)
+[[ "$TABLES" -ge 10 ]] || fail "the database copy looks incomplete ($TABLES tables)"
+mv "$DB.part" "$DB"
+
+# 2. Uploaded files (photos etc.), if there are any
+FILES=$DAILY/swas-files-$STAMP.tar.gz
+tar -czf "$FILES" -C /home/swas storage
+
+# 3. Sundays: also keep a weekly copy
+if [[ $(date -u +%u) == 7 ]]; then
+  cp "$DB" "$WEEKLY/"
+  cp "$FILES" "$WEEKLY/"
+fi
+
+# 4. Delete the oldest copies beyond what we keep
+prune() { find "$1" -maxdepth 1 -name "$2" -printf '%T@ %p
+' | sort -rn | tail -n +$(($3 + 1)) | cut -d' ' -f2- | xargs -r rm -f; }
+prune "$DAILY" 'swas-2*.dump' $KEEP_DAILY
+prune "$DAILY" 'swas-files-*.tar.gz' $KEEP_DAILY
+prune "$WEEKLY" 'swas-2*.dump' $KEEP_WEEKLY
+prune "$WEEKLY" 'swas-files-*.tar.gz' $KEEP_WEEKLY
+
+echo "OK $(date -u '+%Y-%m-%d %H:%M UTC'): $(basename "$DB") ($(du -h "$DB" | cut -f1), $TABLES tables) and $(basename "$FILES")" > "$ROOT/last-status"
+cat "$ROOT/last-status"

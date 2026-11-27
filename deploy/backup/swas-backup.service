@@ -1,0 +1,8 @@
+[Unit]
+Description=SWAS nightly backup (database and uploaded files)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/swas-backup
+Nice=10
