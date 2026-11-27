@@ -46,11 +46,11 @@ export class BinsController {
     const bin = await this.db.tx(async (q) => {
       const p = (await q.query<{ lat: number; lng: number; address: string }>('select lat, lng, address from properties where id = $1 and removed_at is null', [b.propertyId])).rows[0]
       if (!p) throw new NotFoundException('Household not found.')
-      if (b.qrCode) await freeLabel(q, b.qrCode)
+      if (b.qrCode && b.qrCode !== 'new') await freeLabel(q, b.qrCode)
       return { ...(await insertBin(q, b.propertyId, b, p.lat, p.lng, me.id)), address: p.address }
     })
     await addEvent(this.db, 'registration', `Bin ${bin.code} added on the dashboard`, { detail: `${bin.address} · by ${me.name}`, link: `/households/${b.propertyId}` })
-    return { bin: { id: bin.id, code: bin.code } }
+    return { bin: { id: bin.id, code: bin.code, qr_code: bin.qrCode }, made: bin.made }
   }
 
   /** Change a bin's size or waste type */

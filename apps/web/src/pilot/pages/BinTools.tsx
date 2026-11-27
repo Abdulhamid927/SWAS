@@ -348,7 +348,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
             </div>
           ))}
           {bins.length < 6 && (
-            <button type="button" onClick={() => setBins((s) => [...s, { key: Math.max(0, ...s.map((x) => x.key)) + 1, wasteType: 'General', size: '240 L', qrCode: '' }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
+            <button type="button" onClick={() => setBins((s) => [...s, { key: Math.max(0, ...s.map((x) => x.key)) + 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
               <Plus className="size-4" /> Add another bin
             </button>
           )}

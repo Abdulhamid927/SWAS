@@ -787,6 +787,16 @@ describe('labels made at registration', () => {
     made[0] = fresh
   })
 
+  test('adding a bin with "new" makes its label, waiting to print', async () => {
+    const r = await call('/api/bins', { cookie, body: { propertyId: madeHouse, wasteType: 'Organic', size: '120 L', qrCode: 'NEW' } })
+    assert.equal(r.status, 201)
+    assert.match(r.data.bin.qr_code, /^QR-\d{4,}$/)
+    const l = await label(r.data.bin.qr_code)
+    assert.equal(l.state, 'linked')
+    assert.equal(l.delivered_at, null)
+    await call(`/api/bins/${r.data.bin.id}/retire`, { cookie, body: { reason: 'Test bin' } })
+  })
+
   test('printing sets printed_at once', async () => {
     await call('/api/qr/printed', { cookie, body: { codes: [made[1]] } })
     const first = (await label(made[1])).printed_at
