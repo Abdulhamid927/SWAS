@@ -874,6 +874,65 @@ describe('labels made at registration', () => {
     const entries = (await call('/api/audit?limit=500', { cookie })).data.entries
     assert.ok(entries.some((e: any) => e.action === 'qr.delivered' && /2 labels delivered at Plot 6, Label Street/.test(e.summary)))
   })
+
+  // For the collector app: a household whose labels haven't reached it yet
+  let waitHouse = ''
+  let waitBin = ''
+  let waitCode = ''
+  const boot = async (id: string) => (await call('/app/bootstrap', { token: collectorToken })).data.bins.find((b: any) => b.id === id)
+  const sync = (body: unknown) => call('/app/sync', { token: collectorToken, body })
+
+  test('bootstrap tells the phone whether each label is delivered, where it is, and if it has had its first scan', async () => {
+    const r = await add(7, [{ wasteType: 'General', size: '240 L', qrCode: 'new' }])
+    waitHouse = r.data.household.id
+    waitBin = r.data.bins[0].id
+    waitCode = r.data.labelsMade[0]
+    let b = await boot(waitBin)
+    assert.equal(b.label_delivered, false)
+    assert.equal(b.placed_on, null)
+    assert.equal(b.first_scan_done, false)
+    const gate = (await call(`/api/households/${fresh}`, { cookie })).data.bins.find((x: any) => x.placed_on === 'property')
+    b = await boot(gate.id)
+    assert.equal(b.label_delivered, true)
+    assert.equal(b.placed_on, 'property')
+    assert.equal(b.first_scan_done, false)
+  })
+
+  test('a pickup logged without a label is saved as unverified with the reason "Label not up yet"', async () => {
+    const id = randomUUID()
+    const r = await sync({ scans: [{ id, binId: waitBin, noLabel: true, scannedAt: new Date().toISOString(), lat: at(7)[0], lng: at(7)[1], accuracy: 5 }] })
+    assert.deepEqual(r.data.accepted.scans, [id])
+    const s = await db.one('select result, reason, distance_m from scans where id = $1', [id])
+    assert.equal(s.result, 'unverified')
+    assert.equal(s.reason, 'Label not up yet')
+    assert.equal(s.distance_m, 0)
+    assert.equal((await db.one('select gps_locked_at from bins where id = $1', [waitBin])).gps_locked_at, null, 'no lock without the label')
+    // A no-label pickup must name the bin
+    const r2 = await sync({ scans: [{ id: randomUUID(), qrCode: waitCode, noLabel: true, scannedAt: new Date().toISOString() }] })
+    assert.equal(r2.data.rejected.length, 1)
+    assert.match(r2.data.rejected[0].reason, /no_label_needs_bin/)
+  })
+
+  test('a no-label pickup synced after the label was delivered is still accepted', async () => {
+    await call('/api/qr/printed', { cookie, body: { codes: [waitCode] } })
+    await call('/api/qr/delivered', { cookie, body: { labels: [{ code: waitCode, placedOn: 'bin' }] } })
+    const id = randomUUID()
+    const r = await sync({ scans: [{ id, binId: waitBin, noLabel: true, scannedAt: daysAgo(1), lat: at(7)[0], lng: at(7)[1] }] })
+    assert.deepEqual(r.data.accepted.scans, [id])
+    assert.equal((await db.one('select result from scans where id = $1', [id])).result, 'unverified')
+    // Pickups without the label don't count as the label's first scan
+    assert.equal((await boot(waitBin)).first_scan_done, false)
+    await sync({ scans: [{ id: randomUUID(), qrCode: waitCode, scannedAt: new Date().toISOString(), lat: at(7)[0], lng: at(7)[1], accuracy: 5 }] })
+    assert.equal((await boot(waitBin)).first_scan_done, true)
+  })
+
+  test('a collector can report a wrong label', async () => {
+    const id = randomUUID()
+    const r = await sync({ reports: [{ id, kind: 'Wrong label', binId: waitBin, propertyId: waitHouse, note: `Scanned ${waitCode}: the collector says it is on the wrong bin`, reportedAt: new Date().toISOString() }] })
+    assert.deepEqual(r.data.accepted.reports, [id])
+    const open = (await call('/api/reports?status=open', { cookie })).data.reports
+    assert.ok(open.some((x: any) => x.id === id && x.kind === 'Wrong label'))
+  })
 })
 
 describe('admin team and roles', () => {

@@ -14,7 +14,7 @@ import { Config } from '../config'
 import { Db } from '../db'
 import { writeAudit } from '../audit'
 import { localDate, parse, startOfLocal } from '../lib'
-import { SyncBody, runSync } from '../sync'
+import { NO_LABEL_REASON, SyncBody, runSync } from '../sync'
 
 const Email = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200) })
 const SignUp = Email.extend({ name: z.string().trim().min(2, 'Enter your full name').max(100), phone: z.string().trim().min(7, 'Enter your phone number').max(20) })
@@ -79,8 +79,11 @@ export class AppController {
     const bins = (
       await this.db.query(
         `select b.id, b.code, b.property_id, b.waste_type, b.size, b.qr_code, b.lat, b.lng, b.gps_locked_at is not null as gps_locked,
-                (select max(s.scanned_at) from scans s where s.bin_id = b.id and s.result <> 'not_collected') as last_collected
-           from bins b where b.retired_at is null`,
+                (select max(s.scanned_at) from scans s where s.bin_id = b.id and s.result <> 'not_collected') as last_collected,
+                -- the label: handed over or put up yet, where (on the bin, or the gate/wall), and whether it has been scanned at the bin
+                q.delivered_at is not null as label_delivered, q.placed_on,
+                exists (select 1 from scans s where s.bin_id = b.id and s.result <> 'not_collected' and s.reason is distinct from '${NO_LABEL_REASON}' and s.scanned_at >= coalesce(q.linked_at, b.created_at)) as first_scan_done
+           from bins b left join qr_codes q on q.code = b.qr_code where b.retired_at is null`,
       )
     ).rows
     const openReports = (await this.db.query(`select id, kind, bin_id, property_id, lat, lng, note, reported_at from reports where status = 'open'`)).rows
