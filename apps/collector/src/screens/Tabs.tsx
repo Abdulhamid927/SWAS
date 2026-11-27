@@ -8,6 +8,10 @@ import { useOnline } from '../online'
 import { Home, SyncStrip } from './Home'
 import { Scanner, ScanResult, StopDetails } from './Scan'
 import { FixChip, FixPickupSheet, MyFixes } from './Fix'
+import { todaysPickups } from '../today'
+
+/** Same words the server uses for a pickup logged before the bin's label arrived */
+const NO_LABEL_REASON = 'Label not up yet'
 import { Button, CANVAS, Chip, Toast, cx, useStatusBar } from '../ui'
 
 type Tab = 'home' | 'activity' | 'profile'
@@ -102,7 +106,20 @@ function Activity({ onSaved }: { onSaved: (m: string) => void }) {
   const [fixing, setFixing] = useState<PickupRecord | null>(null)
   const today = todayAbuja()
   const mine = [...st.records].sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))
-  const todays = mine.filter((r) => todayAbujaOf(r.scannedAt) === today)
+  // Today: this phone's pickups plus the ones the server already has (signing out clears the phone)
+  const d = st.day
+  const todays = todaysPickups({
+    records: st.records,
+    serverToday: d && d.today === today ? d.todayScans : [],
+    today,
+    dayOf: todayAbujaOf,
+    placeOf: (binId) => {
+      const b = d?.bins.find((x) => x.id === binId)
+      const h = b && d?.households.find((x) => x.id === b.property_id)
+      return h ? { address: h.address, propertyId: h.id } : null
+    },
+    noLabelReason: NO_LABEL_REASON,
+  })
   const earlier = mine.filter((r) => todayAbujaOf(r.scannedAt) !== today).slice(0, 30)
   const collected = todays.filter((r) => !r.notCollectedReason).length
   const skipped = todays.length - collected
@@ -115,7 +132,7 @@ function Activity({ onSaved }: { onSaved: (m: string) => void }) {
         <Stat n={skipped} label="Couldn’t collect" />
         <Stat n={waitingCount(st)} label="Waiting to send" accent />
       </section>
-      <List title="Today" rows={todays} onFix={setFixing} empty="Nothing recorded on this phone today yet. Pickups you log show here." />
+      <List title="Today" rows={todays} onFix={setFixing} empty="Nothing recorded today yet. Pickups you log show here." />
       {earlier.length > 0 && <List title="Earlier this week" rows={earlier} onFix={setFixing} />}
       <MyFixes />
       <FixPickupSheet record={fixing} onClose={() => setFixing(null)} onSaved={onSaved} />
@@ -139,7 +156,8 @@ function List({ title, rows, empty, onFix }: { title: string; rows: PickupRecord
         <ul className="overflow-hidden rounded-card bg-surface shadow-card">
           {rows.map((r) => {
             const skip = !!r.notCollectedReason
-            const unverified = !skip && !(r.distanceM != null && r.distanceM <= radius)
+            // The server's verdict when it has one; otherwise the phone's best guess
+            const unverified = !skip && (r.serverResult ? r.serverResult !== 'collected' : r.noLabel || !(r.distanceM != null && r.distanceM <= radius))
             return (
               <li key={r.id} className="flex items-start gap-3 border-b border-line/70 px-4 py-3 last:border-0">
                 <span className={cx('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', skip ? 'bg-warn-50 text-warn' : 'bg-brand text-white')}>{skip ? <CircleSlash className="size-4" /> : <Check className="size-4" strokeWidth={3} />}</span>
@@ -148,7 +166,7 @@ function List({ title, rows, empty, onFix }: { title: string; rows: PickupRecord
                     <span className="truncate text-[15px] font-semibold">{r.address}</span>
                     <span className="shrink-0 text-[12px] text-ink-2 tabular-nums">{fmtTime(r.scannedAt)}</span>
                   </span>
-                  <span className="block text-[13px] text-ink-2">{skip ? `Couldn’t collect · ${r.notCollectedReason}` : unverified ? 'Collected · GPS unverified' : 'Collected · verified'}</span>
+                  <span className="block text-[13px] text-ink-2">{skip ? `Couldn’t collect · ${r.notCollectedReason}` : r.noLabel ? 'Collected · label not up yet' : unverified ? 'Collected · GPS unverified' : 'Collected · verified'}</span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     {r.state === 'waiting' && (
                       <Chip tone="warn">

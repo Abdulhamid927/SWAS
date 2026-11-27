@@ -94,6 +94,8 @@ export interface PickupRecord {
   noLabel?: boolean
   state: SendState
   rejectReason?: string
+  /** The server's verdict, when it has this pickup (for showing only; not stored) */
+  serverResult?: ServerScan['result']
 }
 export interface ReportRecord {
   id: string
@@ -135,7 +137,7 @@ interface State {
   lastError: string | null
 }
 
-export const APP_VERSION = '0.5.0'
+export const APP_VERSION = '0.5.1'
 const KEY = 'swas.collector.data'
 
 function load(): State {
