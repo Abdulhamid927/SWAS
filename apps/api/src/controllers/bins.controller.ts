@@ -188,7 +188,19 @@ export class BinsController {
           )
         ).rows
       : []
-    return { label, bin, onBinNow, scans }
+    // Collectors' "wrong label" reports on this bin while the label was on it
+    const reports = bin
+      ? (
+          await this.db.query(
+            `select r.id, r.kind, r.status, r.note, r.reported_at, col.name as collector_name
+               from reports r left join collectors col on col.id = r.collector_id
+              where r.bin_id = $1 and r.kind = 'Wrong label' and ($2::timestamptz is null or r.reported_at >= $2) and ($3::timestamptz is null or r.reported_at <= $3)
+              order by r.reported_at desc limit 20`,
+            [bin.id, label.linked_at, onBinNow ? null : label.retired_at],
+          )
+        ).rows
+      : []
+    return { label, bin, onBinNow, scans, reports }
   }
 
   /** Create a batch of new label codes (QR-0001, QR-0002 …) ready to print */

@@ -144,7 +144,8 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
     if (qr.state === 'linked') throw new Reject(`qr_in_use: ${x.qrCode} is already on another bin`)
     // Registered at the bin, so its GPS spot is exact from the start
     await q.query('insert into bins (id, property_id, waste_type, size, qr_code, lat, lng, created_by, created_at, gps_locked_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)', [x.id, await liveHousehold(q, x.propertyId), x.wasteType, x.size, x.qrCode, x.lat, x.lng, me.id, deviceTime(x.createdAt)])
-    await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [x.qrCode])
+    // The collector stuck it on the bin there and then, so it's delivered too
+    await q.query(`update qr_codes set state = 'linked', linked_at = now(), delivered_at = now(), placed_on = 'bin' where code = $1`, [x.qrCode])
   })
 
   await each('scans', b.scans, async (q, s) => {
@@ -181,7 +182,9 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
       r.id, r.kind, r.binId ?? null, r.propertyId ? await liveHousehold(q, r.propertyId) : null, r.lat ?? null, r.lng ?? null, r.note ?? null, me.id, deviceTime(r.reportedAt),
     ])
     counts.reports++
-    await addEvent(q, 'report', `${r.kind} reported`, { detail: `By ${me.name}${r.note ? ` · ${r.note.slice(0, 80)}` : ''}`, link: `/reports/${r.id}` })
+    // A wrong label names the label, so the office can find and swap it
+    const onLabel = r.kind === 'Wrong label' && r.binId ? (await q.query<{ qr_code: string | null }>('select qr_code from bins where id = $1', [r.binId])).rows[0]?.qr_code : null
+    await addEvent(q, 'report', onLabel ? `Wrong label reported on ${onLabel}` : `${r.kind} reported`, { detail: `By ${me.name}${r.note ? ` · ${r.note.slice(0, 80)}` : ''}`, link: `/reports/${r.id}` })
   })
 
   await each('resolutions', b.resolutions, async (q, r) => {

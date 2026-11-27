@@ -942,6 +942,28 @@ describe('labels made at registration', () => {
     assert.deepEqual(r.data.accepted.reports, [id])
     const open = (await call('/api/reports?status=open', { cookie })).data.reports
     assert.ok(open.some((x: any) => x.id === id && x.kind === 'Wrong label'))
+    wrongId = id
+  })
+
+  let wrongId = ''
+  test('a wrong-label report shows on the label page and in the activity feed', async () => {
+    const d = (await call(`/api/qr/${waitCode}`, { cookie })).data
+    assert.ok(d.reports.some((x: any) => x.id === wrongId && x.kind === 'Wrong label' && x.status === 'open'))
+    const events = (await call('/api/events', { cookie })).data.events
+    assert.ok(events.some((e: any) => e.title === `Wrong label reported on ${waitCode}`))
+  })
+
+  test('a bin registered at the bin in the app counts as delivered, on the bin', async () => {
+    const [code] = (await call('/api/qr/generate', { cookie, body: { count: 1 } })).data.codes
+    const id = randomUUID()
+    const r = await sync({ bins: [{ id, propertyId: waitHouse, wasteType: 'Organic', size: '120 L', qrCode: code, lat: at(7)[0], lng: at(7)[1], createdAt: new Date().toISOString() }] })
+    assert.deepEqual(r.data.accepted.bins, [id])
+    const l = (await call(`/api/qr/${code}`, { cookie })).data.label
+    assert.ok(l.delivered_at)
+    assert.equal(l.placed_on, 'bin')
+    assert.equal((await boot(id)).label_delivered, true)
+    const q = (await call('/api/qr/queue', { cookie })).data.households
+    assert.ok(!q.some((h: any) => h.labels.some((x: any) => x.code === code)))
   })
 })
 

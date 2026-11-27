@@ -343,6 +343,8 @@ export interface QrDetail {
   bin: (Omit<Bin, 'retired_reason'> & { property_id: string; address: string; property_lat: number; property_lng: number; collector_name: string | null }) | null
   onBinNow: boolean
   scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; accuracy: number | null; lat: number | null; lng: number | null; reason: string | null; collector_name: string }[]
+  /** Collectors' "wrong label" reports on the bin while this label was on it */
+  reports: { id: string; kind: string; status: 'open' | 'resolved'; note: string | null; reported_at: string; collector_name: string | null }[]
 }
 
 /** Every bin, for picking one to put a label on */

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Archive, ArrowLeft, Link2, LocateFixed, PackageCheck, Plus, Printer } from 'lucide-react'
+import { Archive, ArrowLeft, Link2, LocateFixed, PackageCheck, Plus, Printer, TriangleAlert } from 'lucide-react'
 import { Card, CardHeader, PillToggle, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
@@ -324,7 +324,8 @@ function LabelDetail() {
 
   if (loading && !data) return <Loading />
   if (!data) return <ErrorLine error={error ?? new ApiError(404, 'No label with that code.')} />
-  const { label: l, bin, onBinNow, scans } = data
+  const { label: l, bin, onBinNow, scans, reports = [] } = data
+  const wrong = reports.filter((r) => r.status === 'open')
   const unverified = scans.filter((s) => s.result === 'unverified').length
   const collected = scans.filter((s) => s.result !== 'not_collected').length
   const tone = (r: keyof typeof STATUS_COLOR | 'unverified' | 'not_collected') => (r === 'collected' ? STATUS_COLOR.collected : r === 'unverified' ? '#b7791f' : STATUS_COLOR.missed)
@@ -378,6 +379,24 @@ function LabelDetail() {
         <Fact label="Pickups with this label" value={String(collected)} sub={scans.length ? `${unverified} GPS unverified` : 'None yet'} />
         <Fact label="Delivered" value={deliveredText(l)} sub={`Made ${fmtDate(l.created_at)} · ${l.printed_count ? `printed ${l.printed_count}×` : 'not printed'}${l.delivered_by_name ? ` · marked by ${l.delivered_by_name}` : ''}`} />
       </div>
+
+      {wrong.length > 0 && (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-50 px-4 py-3 text-[14px]">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" />
+          <div>
+            <p className="font-semibold">
+              {wrong.length === 1 ? 'A collector says this label is on the wrong bin' : `${wrong.length} collectors say this label is on the wrong bin`}
+            </p>
+            <p className="mt-0.5 text-ink-2">
+              {wrong[0].collector_name ? `${wrong[0].collector_name}, ` : ''}
+              {fmtDateTime(wrong[0].reported_at)}. Swap the labels, then close the report.{' '}
+              <Link to={`/reports/${wrong[0].id}`} className="font-semibold text-brand hover:underline">
+                Open the report
+              </Link>
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <div className="flex flex-col gap-4">
