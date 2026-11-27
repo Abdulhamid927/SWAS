@@ -220,6 +220,10 @@ export interface Bin {
   gps_locked_at: string | null
   /** Labels this bin had before (replaced or retired) */
   replaced_qr_codes: string[]
+  // The label on the bin now (from the household page only)
+  printed_count?: number | null
+  delivered_at?: string | null
+  placed_on?: 'bin' | 'property' | null
 }
 
 export interface Photo {
@@ -304,11 +308,38 @@ export interface QrRow {
   gps_locked_at: string | null
   property_id: string | null
   address: string | null
+  // Made at registration: printed, then delivered (handed over or put up) on the bin or the gate/wall
+  printed_at: string | null
+  delivered_at: string | null
+  placed_on: 'bin' | 'property' | null
+  district: string | null
+  waste_type: string | null
+  size: string | null
+}
+
+/** Labels still to print or deliver, grouped by household (oldest first) */
+export interface QueueLabel {
+  code: string
+  bin_id: string
+  bin_code: string
+  waste_type: string
+  size: string
+  printed_count: number
+  printed_at: string | null
+}
+export interface QueueHousehold {
+  id: string
+  address: string
+  district: string | null
+  area_name: string | null
+  registered_at: string
+  stage: 'print' | 'deliver'
+  labels: QueueLabel[]
 }
 
 /** One label: where it is (or was) and its bin's scans while it was on it */
 export interface QrDetail {
-  label: { code: string; state: QrRow['state']; created_at: string; printed_count: number; linked_at: string | null; retired_at: string | null; retired_reason: string | null }
+  label: { code: string; state: QrRow['state']; created_at: string; printed_count: number; printed_at: string | null; linked_at: string | null; retired_at: string | null; retired_reason: string | null; delivered_at: string | null; placed_on: 'bin' | 'property' | null; delivered_by_name: string | null }
   bin: (Omit<Bin, 'retired_reason'> & { property_id: string; address: string; property_lat: number; property_lng: number; collector_name: string | null }) | null
   onBinNow: boolean
   scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; accuracy: number | null; lat: number | null; lng: number | null; reason: string | null; collector_name: string }[]

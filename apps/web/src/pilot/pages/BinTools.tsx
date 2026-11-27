@@ -17,6 +17,9 @@ import { api, useApi, type Area, type Bin, type BinRow, type Collector, type Hou
 import { DAY_SHORT } from '../ui'
 import { PilotMap } from '../PilotMap'
 
+/** Same rule as the server: a phone location this good (± metres) fixes a new household's bins where you stand */
+const LOCK_ACCURACY_M = 50
+
 export const WASTE_TYPES = ['General', 'Recyclable', 'Organic'] as const
 export const SIZES = ['120 L', '240 L', '1,100 L'] as const
 type WasteType = (typeof WASTE_TYPES)[number]
@@ -42,19 +45,28 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
   )
 }
 
-/** Unused labels to choose from, printed ones first. Labels picked elsewhere in the same form are left out. */
-function LabelSelect({ value, onChange, taken = [], allowNone = true, label = 'QR label' }: { value: string; onChange: (v: string) => void; taken?: string[]; allowNone?: boolean; label?: string }) {
+/** "Make a new label" in a label picker: the server makes the code; the office prints and delivers it later */
+export const NEW_LABEL = 'new'
+
+/** Unused labels to choose from, printed ones first. Labels picked elsewhere in the same form are left out.
+    allowNew: first choice is making a new label for this bin (printed and delivered later). */
+function LabelSelect({ value, onChange, taken = [], allowNone = true, allowNew = false, label = 'QR label' }: { value: string; onChange: (v: string) => void; taken?: string[]; allowNone?: boolean; allowNew?: boolean; label?: string }) {
   const qr = useApi<{ codes: QrRow[] }>('/qr')
   const free = (qr.data?.codes ?? []).filter((q) => q.state === 'unused' && (q.code === value || !taken.includes(q.code)))
   const printed = free.filter((q) => q.printed_count > 0)
   const unprinted = free.filter((q) => q.printed_count === 0)
-  const none = qr.data && !free.length
+  const none = qr.data && !free.length && !allowNew
   return (
-    <Field label={label} hint={qr.data ? `${free.length} unused` : undefined} error={none ? 'No unused labels. Make some on the QR codes page.' : undefined}>
+    <Field
+      label={label}
+      hint={value === NEW_LABEL ? 'Made when you save. Print it from To print and deliver.' : qr.data ? `${free.length} unused` : undefined}
+      error={none ? 'No unused labels. Make some on the QR codes page.' : undefined}
+    >
       <select value={value} onChange={(e) => onChange(e.target.value)} disabled={!qr.data} className={cx(inputCls, 'cursor-pointer')}>
-        {allowNone ? <option value="">No label yet (put one on later)</option> : <option value="">Choose a label</option>}
+        {allowNew && <option value={NEW_LABEL}>Make a new label for this bin</option>}
+        {allowNone ? <option value="">No label yet (put one on later)</option> : !allowNew && <option value="">Choose a label</option>}
         {printed.length > 0 && (
-          <optgroup label="Printed">
+          <optgroup label="Printed, ready to stick on now">
             {printed.map((q) => (
               <option key={q.code} value={q.code}>
                 {q.code}
@@ -143,6 +155,8 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const areas = useApi<{ areas: Area[] }>('/areas')
   const working = useWorkingCollectors()
   const [pin, setPin] = useState<[number, number] | null>(null)
+  // Set only while the pin is the phone's own location: a good fix fixes the bins there at once
+  const [accuracy, setAccuracy] = useState<number | null>(null)
   const [locating, setLocating] = useState(false)
   const [address, setAddress] = useState('')
   const [district, setDistrict] = useState('')
@@ -153,7 +167,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
-  const [bins, setBins] = useState<DraftBin[]>([{ key: 1, wasteType: 'General', size: '240 L', qrCode: '' }])
+  const [bins, setBins] = useState<DraftBin[]>([{ key: 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])
 
   const all = households.data?.households ?? []
   const areaList = areas.data?.areas ?? []
@@ -175,7 +189,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
 
   const residentOk = !withResident || (name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && consent)
   const ok = !!pin && address.trim().length >= 3 && days.length > 0 && residentOk
-  const taken = bins.map((b) => b.qrCode).filter(Boolean)
+  const taken = bins.map((b) => b.qrCode).filter((c) => c && c !== NEW_LABEL)
 
   const useMyLocation = () => {
     if (!navigator.geolocation) return
@@ -183,6 +197,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setPin([Number(p.coords.latitude.toFixed(6)), Number(p.coords.longitude.toFixed(6))])
+        setAccuracy(Math.round(p.coords.accuracy))
         setLocating(false)
       },
       () => setLocating(false),
@@ -192,12 +207,13 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
 
   const { busy, err, go } = useSubmit(
     () =>
-      api<{ household: { id: string }; bins: { code: string }[]; duplicate: boolean }>('/households', {
+      api<{ household: { id: string }; bins: { code: string }[]; labelsMade: string[]; duplicate: boolean }>('/households', {
         body: {
           address: address.trim(),
           district: district.trim() || undefined,
           lat: pin![0],
           lng: pin![1],
+          accuracy: accuracy ?? undefined,
           days,
           collectorId: chosen || null,
           accessNote: note.trim() || undefined,
@@ -205,7 +221,15 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
           bins: bins.map((b) => ({ wasteType: b.wasteType, size: b.size, qrCode: b.qrCode || null })),
         },
       }),
-    (r) => onDone(r.household.id, r.duplicate ? 'Household added. It’s close to another one, so it’s waiting in Review.' : `Household added${r.bins.length ? ` with ${r.bins.length} bin${r.bins.length === 1 ? '' : 's'}` : ''}`),
+    (r) => {
+      const n = r.labelsMade.length
+      const parts = [
+        r.duplicate ? 'Household added. It’s close to another one, so it’s waiting in Review.' : `Household added${r.bins.length ? ` with ${r.bins.length} bin${r.bins.length === 1 ? '' : 's'}` : ''}.`,
+        n ? `${n} label${n === 1 ? '' : 's'} made. ${n === 1 ? 'It’s' : 'They’re'} in To print and deliver.` : '',
+        accuracy != null && accuracy <= LOCK_ACCURACY_M && r.bins.length ? 'Bins are fixed at your location.' : '',
+      ]
+      onDone(r.household.id, parts.filter(Boolean).join(' '))
+    },
   )
 
   return (
@@ -213,7 +237,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
       open
       onClose={onClose}
       title="Add a household"
-      subtitle="For households registered from the office. Collectors still register most households in the field with the app."
+      subtitle="At the house (tap Use my location) or from the office. Each bin gets its own label, printed and delivered afterwards."
       footer={
         <>
           <Cancel onClick={onClose} />
@@ -237,7 +261,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
             areas={areaList.map((a) => ({ id: a.id, name: a.name, polygon: a.polygon, highlight: a.id === area?.id }))}
             points={all.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: '#8a9190', label: h.address }))}
             pin={pin}
-            onMapClick={(p) => setPin(p)}
+            onMapClick={(p) => (setPin(p), setAccuracy(null))}
           />
           <p className="text-[12px] text-ink-2">
             {pin ? `Pin at ${pin[0].toFixed(5)}, ${pin[1].toFixed(5)} · ${area ? `inside ${area.name}` : 'outside every pilot area'}. Click again to move it.` : 'Click the map where the household’s gate is. Grey dots are households already registered.'}
@@ -320,7 +344,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
               </div>
               <Choice label="Waste type" options={WASTE_TYPES} value={b.wasteType} onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, wasteType: v } : x)))} />
               <Choice label="Size" options={SIZES} value={b.size} onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, size: v } : x)))} />
-              <LabelSelect value={b.qrCode} taken={taken} onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, qrCode: v } : x)))} />
+              <LabelSelect value={b.qrCode} taken={taken} allowNew onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, qrCode: v } : x)))} />
             </div>
           ))}
           {bins.length < 6 && (
@@ -364,7 +388,7 @@ export function AddBinDialog({ householdId, onClose, onDone }: { householdId: st
   const [wasteType, setWasteType] = useState<WasteType>('General')
   const [size, setSize] = useState<Size>('240 L')
   const [qrCode, setQrCode] = useState('')
-  const { busy, err, go } = useSubmit(() => api<{ bin: { code: string } }>('/bins', { body: { propertyId: householdId, wasteType, size, qrCode: qrCode || null } }), (r) => onDone(`Bin ${r.bin.code} added`))
+  const { busy, err, go } = useSubmit(() => api<{ bin: { code: string } }>('/bins', { body: { propertyId: householdId, wasteType, size, qrCode: qrCode || null } }), (r) => onDone(`Bin ${r.bin.code} added${qrCode === NEW_LABEL ? ' with a new label, waiting to print' : ''}`))
   return (
     <Modal
       open
@@ -383,7 +407,7 @@ export function AddBinDialog({ householdId, onClose, onDone }: { householdId: st
       <div className="flex flex-col gap-4">
         <Choice label="Waste type" options={WASTE_TYPES} value={wasteType} onChange={setWasteType} />
         <Choice label="Size" options={SIZES} value={size} onChange={setSize} />
-        <LabelSelect value={qrCode} onChange={setQrCode} />
+        <LabelSelect value={qrCode} onChange={setQrCode} allowNew />
         <Err>{err}</Err>
       </div>
     </Modal>
@@ -421,9 +445,16 @@ export function EditBinDialog({ bin, onClose, onDone }: { bin: Bin; onClose: () 
 
 /** Put a label on a bin, or replace its label. The old one is retired for good. */
 export function LabelDialog({ bin, onClose, onDone }: { bin: Pick<Bin, 'id' | 'code' | 'qr_code'>; onClose: () => void; onDone: (msg: string) => void }) {
-  const [qrCode, setQrCode] = useState('')
+  const [qrCode, setQrCode] = useState(NEW_LABEL)
   const replacing = !!bin.qr_code
-  const { busy, err, go } = useSubmit(() => api(`/bins/${bin.id}/qr`, { method: 'PUT', body: { qrCode } }), () => onDone(replacing ? `${bin.code} now has ${qrCode}. ${bin.qr_code} is retired.` : `${qrCode} is on ${bin.code}`))
+  const { busy, err, go } = useSubmit(
+    () => api<{ bin: { qr_code: string }; made: boolean }>(`/bins/${bin.id}/qr`, { method: 'PUT', body: { qrCode } }),
+    (r) => {
+      const code = r.bin.qr_code
+      const what = r.made ? `has new label ${code}, waiting to print` : replacing ? `now has ${code}` : `has label ${code}`
+      onDone(`${bin.code} ${what}.${replacing ? ` ${bin.qr_code} is retired.` : ''}`)
+    },
+  )
   return (
     <Modal
       open
@@ -440,7 +471,7 @@ export function LabelDialog({ bin, onClose, onDone }: { bin: Pick<Bin, 'id' | 'c
       }
     >
       <div className="flex flex-col gap-4">
-        <LabelSelect value={qrCode} onChange={setQrCode} allowNone={false} label="New label" />
+        <LabelSelect value={qrCode} onChange={setQrCode} allowNone={false} allowNew label="New label" />
         <Err>{err}</Err>
       </div>
     </Modal>
