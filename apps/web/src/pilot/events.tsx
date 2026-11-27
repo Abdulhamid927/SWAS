@@ -1,5 +1,5 @@
 /* Icons for server events (notifications and the activity list) */
-import { CloudUpload, MapPinOff, Megaphone, CircleCheck, UserPlus, UserX, QrCode, Copy, ShieldOff, Bell, type LucideIcon } from 'lucide-react'
+import { CloudUpload, MapPinOff, Megaphone, CircleCheck, UserPlus, UserX, QrCode, Copy, ShieldOff, Bell, LogIn, LogOut, type LucideIcon } from 'lucide-react'
 import { cx } from '../components/ui'
 
 const map: Record<string, { icon: LucideIcon; tint: string }> = {
@@ -12,6 +12,8 @@ const map: Record<string, { icon: LucideIcon; tint: string }> = {
   qr: { icon: QrCode, tint: 'bg-brand-50 text-brand' },
   duplicate: { icon: Copy, tint: 'bg-warn-50 text-warn' },
   resident_erased: { icon: ShieldOff, tint: 'bg-idle-50 text-idle' },
+  signin: { icon: LogIn, tint: 'bg-good-50 text-good' },
+  signout: { icon: LogOut, tint: 'bg-idle-50 text-idle' },
 }
 
 export function EventIcon({ kind }: { kind: string }) {

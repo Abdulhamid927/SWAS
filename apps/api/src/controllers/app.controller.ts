@@ -9,10 +9,11 @@ import type { Request } from 'express'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AuthService, CollectorGuard, collectorOf, tokenFrom } from '../auth'
+import { AuthService, CollectorGuard, collectorOf, tokenFrom, type CollectorUser } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { writeAudit } from '../audit'
+import { recordSignIn } from '../signins'
 import { localDate, parse, startOfLocal } from '../lib'
 import { NO_LABEL_REASON, SyncBody, runSync } from '../sync'
 
@@ -64,7 +65,10 @@ export class AppController {
   @HttpCode(200)
   async logout(@Req() req: Request) {
     const t = tokenFrom(req)
+    // Who it was, before the session is gone (nobody: nothing to record)
+    const who = t ? ((await this.auth.resolve(t, 'collector')) as CollectorUser | null) : null
     if (t) await this.auth.endSession(t)
+    if (who) await recordSignIn(this.db, { kind: 'collector', id: who.id, name: who.name }, true, { detail: who.code })
     return { ok: true }
   }
 

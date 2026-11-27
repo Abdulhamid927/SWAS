@@ -15,6 +15,7 @@ import type { Request } from 'express'
 import { randomInt } from 'node:crypto'
 import { Db } from './db'
 import { addEvent } from './events'
+import { recordSignIn } from './signins'
 import { newToken, sha256, verifyPassword } from './lib'
 import { Mailer, codeEmail } from './mailer'
 
@@ -158,8 +159,9 @@ export class AuthService {
       return { pending: true as const, name: c.name as string, message: PENDING }
     }
     await this.db.query('update collectors set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [c.id])
-    if (!c.first_signed_in_at) await addEvent(this.db, 'collector', `${c.name} signed in to the app`, { detail: `${c.code} · first sign-in`, link: '/collectors' })
     const token = await this.createSession('collector', c.id, 30)
+    // A first ever sign-in also rings the bell, so the office knows a new collector is out
+    await recordSignIn(this.db, { kind: 'collector', id: c.id, name: c.name }, false, { detail: c.first_signed_in_at ? c.code : `${c.code} · first sign-in`, alert: !c.first_signed_in_at })
     return { token, collector: { id: c.id, code: c.code, name: c.name, email: c.email } as CollectorUser }
   }
 

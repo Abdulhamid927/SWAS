@@ -2,10 +2,11 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Query, Req, Res, UseGuards } from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
-import { AdminGuard, AuthService, COOKIE, adminOf, tokenFrom } from '../auth'
+import { AdminGuard, AuthService, COOKIE, adminOf, tokenFrom, type AdminUser } from '../auth'
 import { Db } from '../db'
 import { addEvent } from '../events'
 import { writeAudit } from '../audit'
+import { recordSignIn } from '../signins'
 import { hashPassword, parse, sha256, verifyPassword } from '../lib'
 
 const Login = z.object({ username: z.string().min(1).max(100), password: z.string().min(1).max(200), remember: z.boolean().optional() })
@@ -33,7 +34,7 @@ export class AuthController {
       await writeAudit(this.db, { actorKind: 'system', actorName: 'SWAS', action: 'admin.sign_in_failed', entity: 'admin', summary: `Failed sign-in for username “${tried}”` }).catch(() => {})
       throw e
     }
-    await writeAudit(this.db, { actorKind: 'admin', actorId: r.admin.id, actorName: r.admin.name, action: 'admin.sign_in', entity: 'admin', entityId: r.admin.id, summary: 'Signed in to the dashboard' }).catch(() => {})
+    await recordSignIn(this.db, { kind: 'admin', id: r.admin.id, name: r.admin.name }, false, { detail: `Username ${r.admin.username}` })
     res.cookie(COOKIE, r.token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: r.maxAgeMs, path: '/' })
     return { admin: r.admin }
   }
@@ -42,7 +43,10 @@ export class AuthController {
   @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const t = tokenFrom(req)
+    // Who it was, before the session is gone (nobody: nothing to record)
+    const who = t ? ((await this.auth.resolve(t, 'admin')) as AdminUser | null) : null
     if (t) await this.auth.endSession(t)
+    if (who) await recordSignIn(this.db, { kind: 'admin', id: who.id, name: who.name }, true, { detail: `Username ${who.username}` })
     res.clearCookie(COOKIE, { path: '/' })
     return { ok: true }
   }

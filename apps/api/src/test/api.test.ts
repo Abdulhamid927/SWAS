@@ -967,6 +967,65 @@ describe('labels made at registration', () => {
   })
 })
 
+describe('sign-ins and sign-outs in Live activity', () => {
+  const events = async () => (await call('/api/events?limit=50', { cookie })).data
+  const audit = async () => (await call('/api/audit?limit=50', { cookie })).data.entries
+  const adminName = async () => (await call('/api/auth/me', { cookie })).data.admin.name
+
+  test('an admin signing in to the dashboard shows in Live activity, without ringing the bell', async () => {
+    const before = (await events()).unread
+    const r = await call('/api/auth/login', { body: { username: 'testadmin', password: ADMIN_PW } })
+    assert.equal(r.status, 200)
+    const name = await adminName()
+    const e = await events()
+    const ev = e.events.find((x: any) => x.title === `${name} signed in to the dashboard`)
+    assert.ok(ev)
+    assert.equal(ev.kind, 'signin')
+    assert.ok(ev.read_at, 'sign-ins do not add to the unread count')
+    assert.equal(e.unread, before)
+    // The extra session is signed out again in the next test
+    adminSecond = r.res.headers.get('set-cookie')!.split(';')[0]
+  })
+
+  let adminSecond = ''
+  test('an admin signing out of the dashboard shows in Live activity and the audit log', async () => {
+    const name = await adminName()
+    assert.equal((await call('/api/auth/logout', { cookie: adminSecond, body: {} })).status, 200)
+    assert.ok((await events()).events.some((x: any) => x.title === `${name} signed out of the dashboard` && x.kind === 'signout'))
+    assert.ok((await audit()).some((x: any) => x.action === 'admin.sign_out' && x.actor_name === name && x.summary === 'Signed out of the dashboard'))
+    // The audit log can show every sign-in and sign-out on their own
+    const only = (await call('/api/audit?entity=sign_in&limit=50', { cookie })).data.entries
+    assert.ok(only.length >= 2 && only.every((x: any) => /^(admin|collector)\.sign_(in|out)$/.test(x.action)))
+  })
+
+  test('signing out with no session records nothing', async () => {
+    const n = (await events()).events.length
+    await call('/api/auth/logout', { body: {} })
+    await call('/app/auth/logout', { body: {} })
+    assert.equal((await events()).events.length, n)
+  })
+
+  let phone = ''
+  test('a collector signing in to the app shows in Live activity and the audit log', async () => {
+    await call('/app/auth/request-code', { body: { email: 'one@test.example' } })
+    const r = await call('/app/auth/verify', { body: { email: 'one@test.example', code: lastCode() } })
+    assert.equal(r.status, 200)
+    phone = r.data.token
+    const ev = (await events()).events.find((x: any) => x.title === 'Test Collector One signed in to the app')
+    assert.ok(ev)
+    assert.equal(ev.kind, 'signin')
+    assert.ok((await audit()).some((x: any) => x.action === 'collector.sign_in' && x.actor_kind === 'collector' && x.actor_name === 'Test Collector One'))
+  })
+
+  test('a collector signing out of the app shows in Live activity and the audit log', async () => {
+    assert.equal((await call('/app/auth/logout', { token: phone, body: {} })).status, 200)
+    assert.ok((await events()).events.some((x: any) => x.title === 'Test Collector One signed out of the app' && x.kind === 'signout'))
+    assert.ok((await audit()).some((x: any) => x.action === 'collector.sign_out' && x.actor_name === 'Test Collector One'))
+    // The collector's other phone session still works
+    assert.equal((await call('/app/me', { token: collectorToken })).status, 200)
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {
