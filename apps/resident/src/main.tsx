@@ -2,8 +2,12 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { res, session, useSession, type Resident } from './api'
-import { replace, useRoute } from './route'
-import { SignedInPlaceholder } from './screens/Home'
+import { replace, useRoute, type Route } from './route'
+import { HomeScreen } from './screens/Home'
+import { NewReport } from './screens/NewReport'
+import { PickupsScreen } from './screens/Pickups'
+import { ReportDetail, ReportsScreen } from './screens/Reports'
+import { Shell } from './screens/Shell'
 import { SignIn } from './screens/SignIn'
 import { SignUp } from './screens/SignUp'
 
@@ -20,6 +24,22 @@ async function checkSession() {
   }
 }
 
+function Signed({ route }: { route: Route }) {
+  switch (route.page) {
+    case 'pickups':
+      return <PickupsScreen />
+    case 'reports':
+      return <ReportsScreen />
+    case 'report':
+      return <ReportDetail id={route.id} />
+    case 'new-report':
+      // A new key per prefill, so a different dispute starts a clean form
+      return <NewReport key={`${route.kind}|${route.scanId}|${route.missedDate}|${route.binId}`} prefill={route} />
+    default:
+      return <HomeScreen />
+  }
+}
+
 function App() {
   const s = useSession()
   const route = useRoute()
@@ -33,7 +53,11 @@ function App() {
   }, [s, route.page])
   if (!s) return route.page === 'sign-up' ? <SignUp /> : <SignIn />
   if (route.page === 'sign-in' || route.page === 'sign-up') return null
-  return <SignedInPlaceholder route={route} />
+  return (
+    <Shell route={route}>
+      <Signed route={route} />
+    </Shell>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(

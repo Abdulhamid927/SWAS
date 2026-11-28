@@ -1,31 +1,90 @@
-/* Placeholders behind sign-in. Task 14 fills in Home, Pickups and Reports; the routes are ready. */
-import { signOut, useSession } from '../api'
-import { go, type Route } from '../route'
-import { Button, Card, Screen, Title } from '../ui'
+/* Home: where I live, when the next pickup is, who collects, my bins, and a big way to report a problem. */
+import { MapPin, Trash2 } from 'lucide-react'
+import { signOut } from '../api'
+import { useLoad } from '../load'
+import { go } from '../route'
+import { Button, Card, cx } from '../ui'
+import type { Me } from '../types'
+import { nextPickupLine, pickupLine, dayWords, todayLagos } from '../words'
+import { LoadFailed, Loading } from './Shell'
 
-const NAMES: Record<string, string> = { home: 'Home', pickups: 'Pickups', reports: 'Reports', report: 'Report', 'new-report': 'New report' }
+const LABEL_TONE: Record<string, string> = { 'On the bin': 'bg-good-50 text-good', 'On the gate or wall': 'bg-good-50 text-good', 'On the way': 'bg-info-50 text-info', 'Waiting to print': 'bg-warn-50 text-warn', 'No label yet': 'bg-idle-50 text-idle' }
+const DAY_TONE: Record<string, string> = { collected: 'text-good', missed: 'text-bad', not_collected: 'text-warn', pending: 'text-ink-2' }
 
-export function SignedInPlaceholder({ route }: { route: Route }) {
-  const s = useSession()
-  const first = s?.resident.name.trim().split(/\s+/)[0]
-  const title = NAMES[route.page] ?? 'Home'
+export function HomeScreen() {
+  const { data: me, error, reload } = useLoad<Me>('/me')
+  if (error && !me) return <LoadFailed message={error} onRetry={reload} />
+  if (!me) return <Loading />
+  const today = todayLagos()
   return (
-    <Screen>
-      <div className="mt-6" />
-      <Title sub={route.page === 'home' ? 'Your pickups and reports will show here soon.' : 'This screen is coming soon.'}>{route.page === 'home' && first ? `Hello, ${first}` : title}</Title>
-      <Card className="mt-6">
-        <p className="text-[15px] text-ink-2">{title}</p>
+    <>
+      <header className="mt-2">
+        <p className="text-[15px] font-medium text-ink-2">Hello, {me.resident.firstName}</p>
+        <h1 className="mt-0.5 flex items-start gap-1.5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
+          <MapPin className="mt-1 size-5 shrink-0 text-brand" />
+          <span className="min-w-0 break-words">{me.household.address}</span>
+        </h1>
+      </header>
+
+      <Card className="mt-4 bg-brand text-white">
+        <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
+        <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
       </Card>
-      <div className="mt-auto flex flex-col gap-2 pt-8">
-        {route.page !== 'home' && (
-          <Button variant="ghost" onClick={() => go({ page: 'home' })}>
-            Back to Home
-          </Button>
+
+      <Button className="mt-3" onClick={() => go({ page: 'new-report' })}>
+        Report a problem
+      </Button>
+
+      <Card className="mt-3">
+        <p className="text-[13px] font-semibold text-ink-2">Your collector</p>
+        <p className="mt-0.5 text-[17px] font-semibold">{me.collector}</p>
+      </Card>
+
+      <Card className="mt-3">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Your bins</h2>
+        {me.bins.length === 0 && <p className="mt-2 text-[14px] text-ink-2">No bins yet.</p>}
+        <ul className="mt-2 divide-y divide-line">
+          {me.bins.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 py-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand">
+                <Trash2 className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">
+                {b.wasteType}
+                <span className="block text-[13px] font-medium text-ink-2">{b.size}</span>
+              </span>
+              <span className={cx('rounded-full px-2.5 py-1 text-right text-[12px] leading-tight font-semibold', LABEL_TONE[b.label])}>{b.label}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="mt-3">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">This month</h2>
+        <p className="mt-1 text-[15px] text-ink-2">
+          <b className="text-ink">
+            {me.month.done} of {me.month.due}
+          </b>{' '}
+          pickups done
+        </p>
+        {me.recent.length > 0 && (
+          <ul className="mt-2 divide-y divide-line">
+            {me.recent.map((d) => (
+              <li key={d.date} className="flex items-baseline justify-between gap-3 py-2.5 text-[14px]">
+                <span className="shrink-0 font-semibold">{dayWords(d.date)}</span>
+                <span className={cx('text-right font-medium', DAY_TONE[d.status])}>{pickupLine(d)}</span>
+              </li>
+            ))}
+          </ul>
         )}
-        <Button variant="ghost" onClick={() => void signOut()}>
-          Sign out
+        <Button variant="link" className="mt-1 -ml-2" onClick={() => go({ page: 'pickups' })}>
+          See all pickups
         </Button>
-      </div>
-    </Screen>
+      </Card>
+
+      <Button variant="ghost" className="mt-6" onClick={() => void signOut()}>
+        Sign out
+      </Button>
+    </>
   )
 }
