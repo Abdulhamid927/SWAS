@@ -2,13 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Residents get their own phone-first web dashboard (sign in by email code, Home, Pickups with disputes, Reports with office replies), can join in two ways (registered by the team, or self sign-up approved by the office), and every bin label's QR opens a public "Report a problem with this bin" page.
+**Goal:** Residents get their own phone-first web dashboard (sign in by email code, Home, Pickups with disputes, Reports with office replies), can join in two ways (registered by the team, or self sign-up approved by the office).
 
-**Architecture:** One migration adds resident accounts and widens `reports` so a report can come from a collector, a resident or an anonymous bin scan. A new `ResidentController` (`/res/...`, Bearer token, sessions of kind `resident`) serves a new `apps/resident` Vite app, built like `apps/collector`. Office additions extend the existing review, reports, households, collectors and contractors endpoints and pages. Collectors only ever see resident reports the office sent them as jobs.
+**Architecture:** One migration adds resident accounts and widens `reports` so a report can come from a collector or a resident. A new `ResidentController` (`/res/...`, Bearer token, sessions of kind `resident`) serves a new `apps/resident` Vite app, built like `apps/collector`. Office additions extend the existing review, reports, households, collectors and contractors endpoints and pages. Collectors only ever see resident reports the office sent them as jobs.
 
 **Tech Stack:** NestJS 11 + Postgres (PGlite locally), zod, node:test; React 19 + Vite 8 + Tailwind 4 + Leaflet; Resend email.
 
 **Spec:** `docs/superpowers/specs/2026-11-27-residents-dashboard-design.md` (approved by Innocent, 27 Nov 2026). Read it with this plan; where they differ, the spec wins.
+
+**Changed 28 Nov 2026 (Innocent):** no web address in the QR labels and no public bin page. Labels stay as they are, scanned by collectors only; residents report from their dashboard. Tasks 8 and 11 are dropped, and nothing in this plan makes anonymous reports. Migration 11's `reporter = 'anonymous'`, `caller_name` and `caller_phone` stay in the database unused.
 
 ## Global Constraints
 
@@ -33,7 +35,6 @@
 2. **The same email used twice** (self sign-up with an email that already has an approved account, or the office adding an email used by another household) must be refused with the spec's words, not create a second account. Tests in Tasks 4, 5.
 3. **A day on the 7-day edge and timezone edges**: a pickup at 23:30 Lagos time 7 days ago is still disputable; 8 days ago is not. Dates are always Lagos dates (`localDate`). Tests in Tasks 2, 7.
 4. **A collector phone with an old app** that still sends `resolutions` for a resident report must get it refused (`office_only`), and its download must never contain resident reports, names, phones or resident words. Tests in Task 10.
-5. **Anonymous bin-scan flooding** (same IP or same label, many reports) must be throttled with a clear message, and an unknown or retired label must say so instead of erroring. Tests in Task 8.
 
 ---
 
@@ -541,62 +542,9 @@ git commit -m "API: residents report problems and dispute pickups"
 
 ---
 
-### Task 8: The public bin page and anonymous reports
+### Task 8: (dropped 28 Nov 2026)
 
-**Files:**
-- Modify: `apps/api/src/controllers/resident.controller.ts`
-- Test: `apps/api/src/test/api.test.ts` (`describe('residents: bin page', ...)`)
-
-**Interfaces:**
-- Consumes: `savePhoto` (Task 7), `RESIDENT_KINDS`.
-- Produces:
-  - `GET /res/bin/:code` (no sign-in) → `{ code: 'QR-0142', state: 'active' | 'retired' | 'unknown', area: string | null /* 'Outside any area' when none */, binId: string | null }` (404 never used; unknown → `state: 'unknown'`). No address, names or household id.
-  - `POST /res/bin/:code/report` (multipart, no sign-in) `{ kind: RESIDENT_KINDS[number], note (3–1000), name? (≤100), phone? (≤20), file? }` → `reporter = 'anonymous'`, `bin_id`, `property_id` from the bin, `caller_name`, `caller_phone`, subject collector as in Task 7 for 'Problem with the collector'; event `'resident_report'` "<kind> reported from a bin scan" (`detail: 'Anonymous, from bin scan'` or the caller's name)
-  - Limits (in-memory, like `failures` in `auth.ts`): 3 per IP per hour and 10 per label per day → 429 `'Too many reports from here. Try again later, or call the office.'`; unknown/retired label → 404 `'This label isn’t in use. Check the code on the bin.'`
-  - Use `req.ip` behind Caddy: set `app.set('trust proxy', 'loopback')` in `server.ts`.
-
-- [ ] **Step 1: Write the failing tests**
-
-```ts
-describe('residents: bin page', () => {
-  test('a stranger sees the label and area only', async () => {
-    const r = await call(`/res/bin/${qr[0].toLowerCase()}`)
-    assert.equal(r.data.state, 'active')
-    assert.equal(JSON.stringify(r.data).includes('address'), false)
-    assert.equal((await call('/res/bin/QR-999999')).data.state, 'unknown')
-  })
-  test('anonymous reports are marked and throttled', async () => {
-    const f = () => { const d = new FormData(); d.append('kind', 'Illegal dumping'); d.append('note', 'Rubbish dumped by the bin'); return d }
-    assert.equal((await call(`/res/bin/${qr[0]}/report`, { form: f() })).status, 200)
-    const r = await db.one<any>(`select reporter, caller_name from reports where reporter = 'anonymous' order by received_at desc limit 1`)
-    assert.equal(r.reporter, 'anonymous')
-    await call(`/res/bin/${qr[0]}/report`, { form: f() })
-    await call(`/res/bin/${qr[0]}/report`, { form: f() })
-    assert.equal((await call(`/res/bin/${qr[0]}/report`, { form: f() })).status, 429)
-  })
-})
-```
-
-`qr[0]` must be a label linked to a live bin by this point in the file; if not, link one in the describe's `before`.
-
-- [ ] **Step 2: Run to verify it fails**
-
-Run: `pnpm --filter @swas/api test`
-Expected: FAIL, `/res/bin/...` 404.
-
-- [ ] **Step 3: Implement** as in Interfaces.
-
-- [ ] **Step 4: Run to verify it passes**
-
-Run: `pnpm --filter @swas/api test`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add apps/api/src
-git commit -m "API: public bin page with anonymous, rate-limited reports"
-```
+The public bin page and anonymous reports are not built (see the change note at the top). Task 7's `savePhoto` stays.
 
 ---
 
@@ -613,15 +561,15 @@ git commit -m "API: public bin page with anonymous, rate-limited reports"
 **Interfaces:**
 - Consumes: `applyCorrection` (`review.ts`), `NEVER_A_JOB` (Task 2).
 - Produces:
-  - `GET /api/reports?status=open|in_progress|resolved&from=collector|resident` (`resident` covers resident + anonymous). Each row adds `reporter`, `reported_by: { name, property_id, address } | { name: caller_name ?? 'Anonymous', phone: caller_phone, anonymous: true } | null`, `subject_collector: { id, name, code } | null`, `dispute_decision`, `job: { collector_id, collector_name, instruction, sent_at, done_at, note } | null`. Existing `collector_name` stays for collector reports (left join).
+  - `GET /api/reports?status=open|in_progress|resolved&from=collector|resident` Each row adds `reporter`, `reported_by: { name, property_id, address } | null`, `subject_collector: { id, name, code } | null`, `dispute_decision`, `job: { collector_id, collector_name, instruction, sent_at, done_at, note } | null`. Existing `collector_name` stays for collector reports (left join).
   - `GET /api/reports/:id` adds the same plus `replies: [{ at, body, admin_name }]` and `scan: { id, scanned_at, result, original_result, collector_name, collector_code } | null`
   - `POST /api/reports/:id/replies {body: 1–1000}`; `POST /api/reports/:id/status {status: 'open' | 'in_progress'}`; `POST /api/reports/:id/resolve {note: 3–1000}` (any open report; sets `resolution`, `resolved_at`)
   - `POST /api/reports/:id/dispute {decision: 'confirmed' | 'not_happened', note: 3–1000}`: only open `'Disputed pickup'`; `not_happened` runs `applyCorrection(q, { kind: 'scan_result', target_id: scan_id, to_value: 'not_collected', note: 'Resident dispute upheld: ' + note })`; both resolve the report and set `dispute_decision`, `decided_*`
-  - `POST /api/reports/:id/job {collectorId, instruction: 3–300}`: 409 `'This report can’t be sent to a collector.'` when `kind` in `NEVER_A_JOB` or `reporter = 'anonymous'` or `reporter = 'collector'`; collector must be approved and active
+  - `POST /api/reports/:id/job {collectorId, instruction: 3–300}`: 409 `'This report can’t be sent to a collector.'` when `kind` in `NEVER_A_JOB` or `reporter <> 'resident'`; collector must be approved and active
   - Collectors list: `reports` counts only `reporter = 'collector'`; add `upheld_disputes` (subject = c, `dispute_decision = 'not_happened'`) and `resident_complaints` (subject = c, kind `'Problem with the collector'`)
-  - `GET /api/collectors/:id` adds `complaints: [{ id, kind, reported_at, status, dispute_decision, from: resident name | caller name | 'Anonymous', property_id, address }]` (subject = this collector, newest first)
+  - `GET /api/collectors/:id` adds `complaints: [{ id, kind, reported_at, status, dispute_decision, from: resident name, property_id, address }]` (subject = this collector, newest first)
   - Contractor `Scorecard` adds `upheldDisputes`, `residentComplaints`; CSV gets two columns `Upheld disputes`, `Resident complaints` (counts only, no names)
-  - `GET /api/review/counts` adds `disputes` (open disputes) and `residentReports` (open/in-progress resident + anonymous reports that are not disputes)
+  - `GET /api/review/counts` adds `disputes` (open disputes) and `residentReports` (open/in-progress resident reports that are not disputes)
   - Audit actions: `report.reply`, `report.status`, `report.resolve`, `report.dispute`, `report.job`
 
 - [ ] **Step 1: Write the failing tests**
@@ -650,10 +598,10 @@ describe('residents: office handles reports', () => {
     const page = await call(`/api/collectors/${collectorId}`, { cookie })
     assert.equal(page.data.complaints[0].from, 'Chidi Okafor')
   })
-  test('disputes and anonymous reports can’t become collector jobs', async () => {
+  test('disputes and complaints about a collector can’t become collector jobs', async () => {
     const all = (await call('/api/reports?from=resident', { cookie })).data.reports
-    const anon = all.find((r: any) => r.reporter === 'anonymous')
-    assert.equal((await call(`/api/reports/${anon.id}/job`, { cookie, body: { collectorId, instruction: 'Check it' } })).status, 409)
+    const d = all.find((r: any) => r.kind === 'Disputed pickup')
+    assert.equal((await call(`/api/reports/${d.id}/job`, { cookie, body: { collectorId, instruction: 'Check it' } })).status, 409)
   })
   test('the contractor CSV has the two counts and no resident names', async () => {
     const r = await call('/api/contractors?format=csv', { cookie })
@@ -693,7 +641,7 @@ git commit -m "API: office replies to resident reports, decides disputes, sends 
 - Modify: `apps/api/src/sync.ts` (`resolutions` guard, new `jobsDone`)
 - Modify: `apps/collector/src/store.ts` (types, `jobsDone` queue, `APP_VERSION = '0.6.0'`)
 - Modify: `apps/collector/src/screens/Home.tsx` (an "Office jobs" list with "Done")
-- Test: `apps/api/src/test/api.test.ts` (`describe('residents: collector jobs', ...)`), `apps/collector/src/label.test.ts` (new)
+- Test: `apps/api/src/test/api.test.ts` (`describe('residents: collector jobs', ...)`)
 
 **Interfaces:**
 - Consumes: job columns (Task 1), `POST /api/reports/:id/job` (Task 9).
@@ -731,24 +679,12 @@ describe('residents: collector jobs', () => {
 
 Use the real bootstrap path and rejected-item field names from `app.controller.ts` / `sync.ts` (`rejected: [{ type, id, reason }]`).
 
-```ts
-// apps/collector/src/label.test.ts
-import { test } from 'node:test'
-import assert from 'node:assert/strict'
-import { parseLabel } from './store'
-test('labels holding a web address still read as their code', () => {
-  assert.equal(parseLabel('https://swaswaste.com/b/QR-0142'), 'QR-0142')
-  assert.equal(parseLabel('https://resident.swaswaste.com/b/qr-0142'), 'QR-0142')
-  assert.equal(parseLabel('SWAS:QR-0007'), 'QR-0007')
-})
-```
-
 - [ ] **Step 2: Run to verify they fail**
 
 Run: `pnpm --filter @swas/api test` and `pnpm --filter @swas/collector test`
-Expected: API FAIL (`jobs` undefined). Collector: if `parseLabel` is not case-insensitive the second assert fails; if it already passes, that's a finding about existing behaviour; keep the test and note it in the ledger.
+Expected: API FAIL (`jobs` undefined). Collector: the existing tests pass (no new collector test in this task).
 
-- [ ] **Step 3: Implement** the API side, then the collector app: store the `jobs` list from bootstrap, a `jobsDone` outbox sent with the next sync, and on Home an "Office jobs" card list (address, bin code, kind, instruction, "Done" with optional note and photo). If `store.ts` imports browser-only code, move `parseLabel` into `apps/collector/src/label.ts` and re-export it from `store.ts`.
+- [ ] **Step 3: Implement** the API side, then the collector app: store the `jobs` list from bootstrap, a `jobsDone` outbox sent with the next sync, and on Home an "Office jobs" card list (address, bin code, kind, instruction, "Done" with optional note and photo).
 
 - [ ] **Step 4: Run to verify they pass**
 
@@ -766,46 +702,9 @@ git commit -m "Collectors get office jobs only; resident reports stay with the o
 
 ---
 
-### Task 11: QR labels hold a web address
+### Task 11: (dropped 28 Nov 2026)
 
-**Files:**
-- Modify: `apps/web/src/data/binStore.ts` (`qrPayload`)
-- Test: `apps/web/src/data/labelUrl.test.ts` (new; add `"test": "node --test src/**/*.test.ts"` to `apps/web/package.json` and exclude `src/**/*.test.ts` in its tsconfig, as done in `apps/collector`)
-
-**Interfaces:**
-- Produces: `LABEL_URL_BASE = 'https://swaswaste.com/b/'` (one exported constant), `qrPayload(code) => LABEL_URL_BASE + code.toUpperCase()`. The printed text on the label does not change.
-
-- [ ] **Step 1: Write the failing test**
-
-```ts
-import { test } from 'node:test'
-import assert from 'node:assert/strict'
-import { qrPayload } from './binStore'
-test('a label’s QR is the bin page address', () => {
-  assert.equal(qrPayload('QR-0142'), 'https://swaswaste.com/b/QR-0142')
-})
-```
-
-If `binStore.ts` can't load under node (browser imports), move `qrPayload` and `LABEL_URL_BASE` to `apps/web/src/data/labelUrl.ts` and import it in `binStore.ts` and `Qr.tsx`.
-
-- [ ] **Step 2: Run to verify it fails**
-
-Run: `pnpm --filter @swas/web test`
-Expected: FAIL, actual `'SWAS:QR-0142'`.
-
-- [ ] **Step 3: Implement.**
-
-- [ ] **Step 4: Run to verify it passes**
-
-Run: `pnpm --filter @swas/web test` then `pnpm --filter @swas/web build`
-Expected: PASS, build succeeds. In the admin preview, open a label page, and decode the QR in the collector app's scanner (or check the SVG's payload) to confirm the address.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add apps/web
-git commit -m "Labels: QR codes open the bin page (https://swaswaste.com/b/<code>)"
-```
+Labels keep their current QR content. Nothing to build.
 
 ---
 
@@ -813,7 +712,7 @@ git commit -m "Labels: QR codes open the bin page (https://swaswaste.com/b/<code
 
 **Files:**
 - Modify: `apps/web/src/pilot/pages/ReviewQueue.tsx` (Sign-ups tab, `?tab=signups`)
-- Modify: `apps/web/src/pilot/pages/Reports.tsx` (and the report detail page it holds): "From a resident" / "Anonymous, from bin scan" badges, collector vs resident filter, who made it with link to the household, replies thread with reply box, "We're on it", "Resolve", dispute block with "Pickup confirmed" / "Pickup didn't happen", "Send to a collector" (hidden for `NEVER_A_JOB` and anonymous), job status
+- Modify: `apps/web/src/pilot/pages/Reports.tsx` (and the report detail page it holds): "From a resident" badge, collector vs resident filter, who made it with link to the household, replies thread with reply box, "We're on it", "Resolve", dispute block with "Pickup confirmed" / "Pickup didn't happen", "Send to a collector" (hidden for `NEVER_A_JOB`), job status
 - Modify: `apps/web/src/pilot/pages/Households.tsx` (household page: "Resident account" card with Add email / Change email / Send sign-in instructions; Add household form: optional resident email)
 - Modify: `apps/web/src/pilot/pages/CollectorProfile.tsx` ("Upheld disputes" and "Resident complaints" figures; complaints list with resident name and household link)
 - Modify: `apps/web/src/pilot/pages/Collectors.tsx`, `Contractors.tsx` (the two new figures)
@@ -827,7 +726,7 @@ git commit -m "Labels: QR codes open the bin page (https://swaswaste.com/b/<code
 
 The web app has no component tests; this task is verified by type-check, build and the preview.
 
-- [ ] **Step 1: Seed fictional demo data.** Extend `apps/api/src/seed-demo.ts`: two approved resident accounts on existing demo households, one pending confirmed sign-up, one resident Full bin report, one dispute on a recent scan, one anonymous bin report. Fictional names only (e.g. "Ngozi Demo", "Tunde Demo").
+- [ ] **Step 1: Seed fictional demo data.** Extend `apps/api/src/seed-demo.ts`: two approved resident accounts on existing demo households, one pending confirmed sign-up, one resident Full bin report, one dispute on a recent scan. Fictional names only (e.g. "Ngozi Demo", "Tunde Demo").
 
 - [ ] **Step 2: Build the pages** listed above, following the existing page patterns (cards, `Dropdown`, the flat look from `index.css`). Sign-ups tab: each sign-up card shows name, email, phone, address, a small map with its pin and nearby households, then "Approve as a new household" (form prefilled from the sign-up: address, district, pin, bins, days, collector "Not on a round" allowed), "Link to an existing household" (pick from nearby), "Reject" (reason required).
 
@@ -859,7 +758,7 @@ git commit -m "Dashboard: sign-ups, resident reports and disputes, resident acco
 **Interfaces:**
 - Consumes: `/res/auth/*` (Tasks 3, 4).
 - Produces:
-  - `route.ts`: `type Route = { page: 'home' } | { page: 'pickups' } | { page: 'reports' } | { page: 'report'; id: string } | { page: 'new-report'; kind?: string; scanId?: string; missedDate?: string; binId?: string } | { page: 'sign-in' } | { page: 'sign-up' } | { page: 'bin'; code: string }`; `parseRoute(pathname: string, search: string): Route`; `go(r: Route): void` (history.pushState + an event); `/b/<code>` → `bin` with the code upper-cased
+  - `route.ts`: `type Route = { page: 'home' } | { page: 'pickups' } | { page: 'reports' } | { page: 'report'; id: string } | { page: 'new-report'; kind?: string; scanId?: string; missedDate?: string; binId?: string } | { page: 'sign-in' } | { page: 'sign-up' }`; `parseRoute(pathname: string, search: string): Route`; `go(r: Route): void` (history.pushState + an event)
   - `api.ts`: `res<T>(path: string, opts?: { method?: string; body?: unknown; form?: FormData }): Promise<T>` throwing `ApiError { status, code?, message }`
 - Screens: SignIn (email → "We sent a 6-digit code to e•••@example.com", code box, resend countdown 60 s, the spec's unknown/rejected messages with a "Sign up" link), SignUp (name, email, phone, address, district, Leaflet map with a draggable pin and "Use my location", bins list with waste type `General / Recyclable / Organic` and size `120 L / 240 L / 1,100 L`, access note, consent tick with text "I agree that AEPB and SWAS may keep my name, phone, email and address to run waste collection at my home. I can ask for them to be removed at any time."), then the code step, then Waiting ("Waiting for approval"), which is all a pending account sees.
 
@@ -870,7 +769,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseRoute } from './route'
 test('routes', () => {
-  assert.deepEqual(parseRoute('/b/qr-0142', ''), { page: 'bin', code: 'QR-0142' })
   assert.deepEqual(parseRoute('/', ''), { page: 'home' })
   assert.deepEqual(parseRoute('/reports/new', '?kind=Full%20bin'), { page: 'new-report', kind: 'Full bin' })
   assert.deepEqual(parseRoute('/nonsense', ''), { page: 'home' })
@@ -900,16 +798,16 @@ git commit -m "Residents' app: sign in and sign up"
 
 ---
 
-### Task 14: Residents' app: Home, Pickups, Reports and the bin page
+### Task 14: Residents' app: Home, Pickups and Reports
 
 **Files:**
-- Create: `apps/resident/src/screens/Home.tsx`, `Pickups.tsx`, `Reports.tsx` (list + detail with replies), `NewReport.tsx`, `BinPage.tsx`
+- Create: `apps/resident/src/screens/Home.tsx`, `Pickups.tsx`, `Reports.tsx` (list + detail with replies), `NewReport.tsx`
 - Create: `apps/resident/src/photo.ts`
 - Test: `apps/resident/src/photo.test.ts`, `apps/resident/src/words.test.ts`
 - Create: `apps/resident/src/words.ts`
 
 **Interfaces:**
-- Consumes: `/res/me`, `/res/pickups`, `/res/reports`, `/res/photos/:id`, `/res/bin/:code` (Tasks 6–8); `route.ts`, `api.ts` (Task 13).
+- Consumes: `/res/me`, `/res/pickups`, `/res/reports`, `/res/photos/:id` (Tasks 6–7); `route.ts`, `api.ts` (Task 13).
 - Produces:
   - `photo.ts`: `fitInside(w: number, h: number, max: number): [number, number]` (keep aspect, longest side ≤ max) and `shrinkPhoto(file: File, targetBytes = 200_000): Promise<Blob>` (canvas, longest side 1280 then 960, JPEG quality 0.8 down to 0.5 until ≤ target)
   - `words.ts`: `pickupLine(d: PickupDay): string` ('Collected at 9:45', 'Missed', 'Couldn’t collect: <reason>', 'Not due yet'), `nextPickupLine(n: { date; collectedAt } | null, today: string): string` ('Not scheduled yet. The office will set your pickup days', 'Collected today at 9:45', 'Today', 'Tomorrow', 'Friday 27 November'), `statusWords(s): 'Open' | 'We’re on it' | 'Resolved'`; all times in Africa/Lagos
@@ -946,20 +844,19 @@ Expected: FAIL, modules missing.
   - **Pickups:** paged list ("Show older"); "This didn't happen" on disputable collected days and "Report missed pickup" on missed days within 7 days, both opening NewReport prefilled; "Already reported" when done.
   - **NewReport:** type (from `KIND_WORDS` order in the spec), note, optional bin, location (household / "Use my location"), optional photo (shrunk), Send; offline or error shows what to do.
   - **Reports:** list with status chips; detail with photos and office replies in order.
-  - **BinPage (`/b/<code>`):** "Bin label QR-0142 · <area>", unknown/retired message; if signed in and the bin is one of theirs, go to NewReport with that bin; otherwise the anonymous form (type, note, optional photo, optional name and phone, "We'll only use these to call you back about this report").
 
 - [ ] **Step 4: Run to verify they pass**
 
 Run: `pnpm --filter @swas/resident test` then `pnpm --filter @swas/resident build`
 Expected: PASS, build succeeds; check the built JS size is under 250 KB gzip (`vite build` prints it).
 
-- [ ] **Step 5: Check in the preview** (`swas-api-demo` + `swas-resident`, fictional accounts): Home, a dispute, a missed-pickup report, a report with a photo, the office reply from Task 12 showing, `/b/<code>` signed out (anonymous form) and signed in (own bin). At 320 px, 375 px and desktop. Screenshots with personal info cropped.
+- [ ] **Step 5: Check in the preview** (`swas-api-demo` + `swas-resident`, fictional accounts): Home, a dispute, a missed-pickup report, a report with a photo, the office reply from Task 12 showing. At 320 px, 375 px and desktop. Screenshots with personal info cropped.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add apps/resident
-git commit -m "Residents' app: home, pickups with disputes, reports and the bin page"
+git commit -m "Residents' app: home, pickups with disputes and reports"
 ```
 
 ---
@@ -968,7 +865,7 @@ git commit -m "Residents' app: home, pickups with disputes, reports and the bin 
 
 **Files:**
 - Create: `deploy/resident/Caddyfile.snippet` (the site block to add on the server)
-- Modify: `docs/PROJECT_HANDBOOK.md` (residents' app, address, DNS record, Caddy block, how `swas-update` builds and copies `apps/resident/dist`, the QR redirect, new commands and to-dos)
+- Modify: `docs/PROJECT_HANDBOOK.md` (residents' app, address, DNS record, Caddy block, how `swas-update` builds and copies `apps/resident/dist`, new commands and to-dos)
 - Modify: `.gitattributes` only if new deploy files need LF (already covered by `deploy/** text eol=lf`)
 
 **Interfaces:**
@@ -979,18 +876,16 @@ git commit -m "Residents' app: home, pickups with disputes, reports and the bin 
 
 - [ ] **Step 2: Write the DNS record** for whoever has NairaHost access: type `A`, host `resident`, value `189.105.32.173`, TTL default.
 
-- [ ] **Step 3: Find out the NairaHost redirect.** Check (in the browser, Innocent signed in, or by asking him) whether NairaHost can redirect `swaswaste.com/b/*` to `https://resident.swaswaste.com/b/*` keeping the path. If it can't, change `LABEL_URL_BASE` (Task 11) to `https://resident.swaswaste.com/b/`, rerun `pnpm --filter @swas/web test`, update the test's expected value, and write the reason in the handbook. **Pilot labels must not be printed until this is settled.**
+- [ ] **Step 3: Run everything**
 
-- [ ] **Step 4: Run everything**
-
-Run: `pnpm --filter @swas/api test`, `pnpm --filter @swas/collector test`, `pnpm --filter @swas/web test`, `pnpm --filter @swas/resident test`, then `pnpm -r build`
+Run: `pnpm --filter @swas/api test`, `pnpm --filter @swas/collector test`, `pnpm --filter @swas/resident test`, then `pnpm -r build`
 Expected: all PASS, all builds succeed.
 
-- [ ] **Step 5: Update the handbook** (no secrets), then commit
+- [ ] **Step 4: Update the handbook** (no secrets), then commit
 
 ```bash
-git add deploy docs/PROJECT_HANDBOOK.md apps/web
+git add deploy docs/PROJECT_HANDBOOK.md
 git commit -m "Residents' app: Caddy block, DNS record and publish steps"
 ```
 
-- [ ] **Step 6: Stop and report to Innocent.** Publishing (DNS, Caddy, `swas-update` changes, database backup, migration 11 on live) waits for him to say "publish".
+- [ ] **Step 5: Stop and report to Innocent.** Publishing (DNS, Caddy, `swas-update` changes, database backup, migration 11 on live) waits for him to say "publish".

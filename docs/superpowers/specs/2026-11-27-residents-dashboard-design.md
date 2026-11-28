@@ -24,8 +24,7 @@ What the office gets: feedback from the people who live there; reports that arri
    - My details
 4. **Reporting first:** reports reach the office instantly, can include a photo, and the office replies.
 5. **Disputes:** a resident can say "this didn't happen" about any pickup logged at their bins, and the office sees a dispute against that collector's pickup.
-6. **QR labels hold a web address** (`https://swaswaste.com/b/QR-0142`), so scanning a bin with any phone camera opens "Report a problem with this bin". The collector app keeps working.
-7. Everything residents do shows in the office dashboard, Live activity and the audit log.
+6. Everything residents do shows in the office dashboard, Live activity and the audit log.
 
 ## 3. Non-goals (not in this project)
 
@@ -35,6 +34,7 @@ What the office gets: feedback from the people who live there; reports that arri
 - No more than one account per household in this project. Extra household members come later.
 - No landing page and no move to `swaswaste.com/resident`. Those come with the public website project; see §9 on addresses.
 - No ratings or surveys yet.
+- No web address in the QR labels and no public "report this bin" page (dropped by Innocent, 28 Nov). Labels stay as they are, for collectors to scan. Residents report from their dashboard.
 - No "My week" section in the collector app yet (agreed for later).
 - No separate collector dashboard. This was decided on 27 Nov: the collector app is the collectors' dashboard.
 
@@ -208,11 +208,11 @@ The builder decides the migration. Collector-app reports must keep working uncha
 - **Sending a job:** on any resident report, the admin can press **"Send to a collector"** and pick the collector, usually the household's own. A "Full bin" report becomes an extra stop that day, for example.
 - **What the collector sees:** the job in their app, with only what they need: the address, the bin, the job type and the office's instruction. They never see the resident's name, phone, or the resident's own words.
 - **Closing a job:** the collector marks it "Done" (with an optional photo). The report stays open until the office checks it and resolves it.
-- **What collectors never see:** disputes, "Problem with the collector" reports and anonymous bin-scan reports (with the caller's phone number). The office can't send these as jobs.
+- **What collectors never see:** disputes and "Problem with the collector" reports. The office can't send these as jobs.
 - **Who resolves resident reports:** only the office. Today the collector app downloads every open report and can resolve any of them, so the collector download and the sync "resolutions" must leave out resident reports (apart from jobs sent to that collector, which they can only mark Done).
 
 **Who made a complaint is always shown to the office** (Innocent, 27 Nov):
-- Every resident report and dispute shows the office **which resident made it**: their name, household address and a link to the household. Anonymous bin-scan reports show the caller's name and phone if given, otherwise "Anonymous".
+- Every resident report and dispute shows the office **which resident made it**: their name, household address and a link to the household.
 - **On the collector's page:** complaints about that collector are listed with the resident's name and household on each one, so the office can tell they came from a resident, not the collector.
 - **Scorecard figures:** resident reports never count as reports the collector filed. Upheld disputes and resident complaints are their own figures: "Upheld disputes" and "Resident complaints".
 - **The contractor scorecard download** (sent outside AEPB) gives these as counts only, without residents' names (Claude's call, to protect residents' privacy).
@@ -241,21 +241,9 @@ The builder decides the migration. Collector-app reports must keep working uncha
 - **Phone and access note:** the resident can change them. The change is logged in the audit.
 - **Address and pin:** changes go through a request, because an address change affects rounds.
 
-### 7.9 QR labels become web addresses (stage 1, before pilot labels are printed)
+### 7.9 QR labels (dropped, 28 Nov)
 
-- **What the QR holds:** printed labels' QR codes hold `https://swaswaste.com/b/<code>`. The printed text on the label is unchanged.
-- **The collector app:** already reads any text containing `QR-NNNN` (`parseLabel`), so it keeps working. Add a test that proves it.
-- **`swaswaste.com/b/<code>` today:**
-  - swaswaste.com is the company website on NairaHost, so until the landing page project moves the domain, `/b/` must forward to the residents' site's bin page;
-  - preferred: a redirect on NairaHost from `/b/*` to `https://resident.swaswaste.com/b/*`;
-  - the builder confirms what NairaHost allows. If it can't redirect, use `https://resident.swaswaste.com/b/<code>` in the QR for now and note it. This is the one point where the domain shapes labels; see §9.
-- **The bin page** (no sign-in needed):
-  - shows only "Bin label QR-0142" and the area name. No address or names are shown to strangers;
-  - offers "Report a problem with this bin": a type, a note, an optional photo, and an optional name and phone so the office can call back;
-  - a signed-in resident whose household owns the bin gets their normal report form instead;
-  - an unknown or retired label says so;
-  - anonymous reports are rate-limited and marked "Anonymous, from bin scan" on the dashboard.
-- **Existing labels** (with code-only QR) keep working with the collector app. The office can reprint them.
+Innocent dropped the web address in the labels and the public bin page: residents already report from their dashboard, so a second way in isn't needed. Labels keep their current QR content and are scanned by collectors only.
 
 ### 7.10 Office dashboard additions (summary)
 
@@ -289,7 +277,6 @@ The builder decides the migration. Collector-app reports must keep working uncha
 - Home;
 - Pickups with disputes;
 - Reports with office replies;
-- the QR web address and bin page;
 - office additions for those;
 - emails for codes and approval decisions.
 
@@ -318,6 +305,7 @@ Each stage is planned, built, reviewed and published separately.
 - Disputes and missed-pickup reports go back 7 days at most (27 Nov).
 - The office always sees which resident made a complaint, with name and household (27 Nov).
 - No separate collector dashboard; "My week" in the collector app comes later (27 Nov).
+- No web address in the labels and no public bin page; labels are for collectors, residents report from their dashboard (28 Nov).
 
 ## 11. My calls (Claude's), for Innocent to check
 
@@ -326,7 +314,6 @@ Each stage is planned, built, reviewed and published separately.
 - A collector marks a job Done; the office resolves the report.
 - The contractor scorecard download shows complaint counts without residents' names.
 - Sessions last 90 days.
-- The bin page shows strangers no address or names.
 - Two stages, with reporting and sign-up first.
 - One account per household for now.
 
@@ -335,6 +322,5 @@ Each stage is planned, built, reviewed and published separately.
 - Table and column design, migration numbering, endpoint names.
 - Component structure of `apps/resident`, and how much is shared with `apps/collector` (copying is fine).
 - How the next pickup and history are worked out, using the dashboard's existing missed-pickup logic.
-- Rate-limit numbers for anonymous bin reports.
 - Exact copy for emails and screens, in the project's plain style.
 - Whether open resident reports join the existing "Open reports" count or get their own Needs-attention item.
