@@ -1268,6 +1268,78 @@ describe('residents: registered by the team', () => {
   })
 })
 
+describe('residents: home and pickups', () => {
+  const lagosMidday = (n: number) => new Date(`${localDate(Date.now() - n * 24 * 3600_000)}T12:00:00+01:00`).toISOString()
+  const S_RECENT = randomUUID()
+  const S_OLD = randomUUID()
+  const S_H2 = randomUUID()
+  before(async () => {
+    // Fictional history: H1 is collected every day and registered long ago; H2 gets one scan yesterday
+    await db.query(`update properties set collection_days = '{0,1,2,3,4,5,6}', registered_at = $2 where id = $1`, [H1, daysAgo(40)])
+    await db.query(`update bins set created_at = $2 where id = $1`, [B1, daysAgo(40)])
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, $4, 'collected'), ($5, $2, $3, $6, 'collected')`, [S_RECENT, B1, collectorId, lagosMidday(2), S_OLD, lagosMidday(9)])
+    let h2bin = await db.one<{ id: string }>('select id from bins where property_id = $1 and retired_at is null limit 1', [H2])
+    if (!h2bin) {
+      h2bin = { id: randomUUID() }
+      await db.query(`insert into bins (id, property_id, waste_type, size, lat, lng, created_at) values ($1, $2, 'General', '240 L', $3, $4, $5)`, [h2bin.id, H2, G[0], G[1], daysAgo(40)])
+    }
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, $4, 'collected')`, [S_H2, h2bin.id, collectorId, lagosMidday(1)])
+  })
+  test('home shows only first name and code for the collector, and the household’s bins', async () => {
+    const me = await call('/res/me', { token: residentToken })
+    assert.equal(me.status, 200)
+    assert.match(me.data.collector, /^[^ ]+ \(COL-\d{3,}\)$|^Not assigned yet$/)
+    assert.ok(me.data.bins.length >= 1)
+    assert.ok(me.data.bins.every((b: any) => typeof b.label === 'string'))
+    assert.equal(JSON.stringify(me.data).includes('0800'), false) // no collector phone
+    assert.equal(me.data.resident.email, 'chidi.test@example.com')
+    assert.equal(me.data.resident.firstName, 'Chidi')
+    assert.ok(me.data.nextPickup.date)
+    assert.equal(me.data.recent.length, 5)
+    assert.ok(me.data.month.due >= me.data.month.done)
+  })
+  test('pickups list due days with a dispute button only within 7 days', async () => {
+    const p = await call('/res/pickups', { token: residentToken })
+    assert.equal(p.status, 200)
+    assert.equal(p.data.days.length, 30)
+    assert.equal(p.data.more, true)
+    const today = localDate(Date.now())
+    for (const d of p.data.days) {
+      const age = (Date.parse(today) - Date.parse(d.date)) / 86400_000
+      if (age > 7) assert.equal(d.canDispute || d.canReportMissed, false)
+      assert.equal(d.disputed, false)
+      assert.equal(d.missedReported, false)
+    }
+    const recent = p.data.days.find((d: any) => d.scanId === S_RECENT)
+    assert.equal(recent.status, 'collected')
+    assert.equal(recent.date, localDate(Date.now() - 2 * 24 * 3600_000))
+    assert.equal(recent.canDispute, true)
+    const old = p.data.days.find((d: any) => d.scanId === S_OLD)
+    assert.equal(old.status, 'collected')
+    assert.equal(old.canDispute, false)
+    const missed = p.data.days.find((d: any) => d.status === 'missed' && d.date >= localDate(Date.now() - 7 * 24 * 3600_000))
+    assert.equal(missed.canReportMissed, true)
+    assert.equal(missed.canDispute, false)
+    assert.equal(JSON.stringify(p.data).includes('0800'), false)
+  })
+  test('older pages follow on and stop at registration', async () => {
+    const first = (await call('/res/pickups', { token: residentToken })).data
+    const oldest = first.days.at(-1).date
+    const next = (await call(`/res/pickups?before=${oldest}`, { token: residentToken })).data
+    assert.ok(next.days.length >= 1 && next.days[0].date < oldest)
+    assert.equal(next.more, false)
+    assert.ok(next.days.every((d: any) => d.date >= localDate(daysAgo(40))))
+    assert.equal((await call('/res/pickups?before=nonsense', { token: residentToken })).status, 400)
+  })
+  test('a resident never sees another household', async () => {
+    const plain = await call('/res/pickups', { token: residentToken })
+    assert.equal(JSON.stringify(plain.data).includes(S_H2), false)
+    const sneaky = await call(`/res/pickups?propertyId=${H2}`, { token: residentToken })
+    assert.deepEqual(sneaky.data, plain.data)
+    assert.ok(plain.data.days.every((d: any) => !('propertyId' in d) && d.scanId !== S_H2))
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

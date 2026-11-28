@@ -23,7 +23,8 @@ export interface DueRow {
   status: 'collected' | 'missed' | 'pending'
 }
 
-export async function dueBetween(db: Db, from: string, to: string): Promise<DueRow[]> {
+/** `opts.propertyId` limits the answer to one household (the residents' app); without it, everything is returned as before */
+export async function dueBetween(db: Db, from: string, to: string, opts: { propertyId?: string } = {}): Promise<DueRow[]> {
   const today = localDate(Date.now())
   const end = to > today ? today : to
   if (from > end) return []
@@ -31,13 +32,16 @@ export async function dueBetween(db: Db, from: string, to: string): Promise<DueR
     await db.query<{ id: string; code: string; property_id: string; address: string; area_name: string | null; collector_id: string | null; days: number[]; created_at: string; retired_at: string | null }>(
       `select b.id, b.code, b.property_id, p.address, a.name as area_name, p.collector_id, p.collection_days as days, b.created_at, b.retired_at
          from bins b join properties p on p.id = b.property_id left join areas a on a.id = p.area_id
-        where p.removed_at is null`,
+        where p.removed_at is null and ($1::uuid is null or p.id = $1::uuid)`,
+      [opts.propertyId ?? null],
     )
   ).rows
   const scans = (
     await db.query<{ bin_id: string; scanned_at: string }>(
-      `select bin_id, scanned_at from scans where result <> 'not_collected' and scanned_at >= $1 and scanned_at < $2`,
-      [startOfLocal(from), new Date(startOfLocal(end).getTime() + 24 * 3600_000)],
+      `select s.bin_id, s.scanned_at from scans s
+         where s.result <> 'not_collected' and s.scanned_at >= $1 and s.scanned_at < $2
+           and ($3::uuid is null or s.bin_id in (select id from bins where property_id = $3::uuid))`,
+      [startOfLocal(from), new Date(startOfLocal(end).getTime() + 24 * 3600_000), opts.propertyId ?? null],
     )
   ).rows
   const done = new Set(scans.map((s) => `${s.bin_id}|${localDate(s.scanned_at)}`))
