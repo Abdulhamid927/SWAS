@@ -1,0 +1,16 @@
+{
+  "name": "SWAS Residents",
+  "short_name": "SWAS",
+  "description": "Your household's waste pickups with SWAS",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f3ef",
+  "theme_color": "#f1f3ef",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
