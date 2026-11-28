@@ -1362,6 +1362,131 @@ describe('residents: home and pickups', () => {
   })
 })
 
+describe('residents: reports and disputes', () => {
+  const form = (f: Record<string, string>, photo = false) => {
+    const d = new FormData()
+    for (const [k, v] of Object.entries(f)) d.append(k, v)
+    if (photo) d.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9])], { type: 'image/jpeg' }), 'p.jpg')
+    return d
+  }
+  let otherResidentToken = ''
+  before(async () => {
+    await db.query(`update login_codes set created_at = created_at - interval '2 minutes' where resident_id = (select id from resident_accounts where lower(email) = 'emeka.test@example.com')`)
+    const v = await residentSignIn('emeka.test@example.com')
+    assert.equal(v.status, 200)
+    otherResidentToken = v.data.token
+    if (!(await db.one('select 1 from bins where property_id = $1 and retired_at is null', [H2]))) {
+      await db.query(`insert into bins (id, property_id, waste_type, size, lat, lng, created_at) values ($1, $2, 'General', '240 L', $3, $4, $5)`, [randomUUID(), H2, G[0], G[1], daysAgo(40)])
+    }
+  })
+  test('a full-bin report reaches the office with the resident’s name', async () => {
+    const id = randomUUID()
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id, kind: 'Full bin', note: 'Overflowing since Monday', binId: B1, lat: '', lng: '' }) })).status, 200)
+    const r = await db.one<any>(`select reporter, resident_id, collector_id, property_id, status from reports where id = $1`, [id])
+    assert.equal(r.reporter, 'resident')
+    assert.ok(r.resident_id)
+    assert.equal(r.property_id, H1)
+    assert.equal(r.collector_id, null)
+    assert.equal(r.status, 'open')
+    const ev = await db.one<any>(`select kind, detail from events where link = $1`, [`/reports/${id}`])
+    assert.equal(ev.kind, 'resident_report')
+    assert.match(ev.detail, /Chidi Okafor/)
+    assert.ok(await db.one(`select 1 from audit_log where action = 'resident.report' and entity_id = $1 and actor_kind = 'resident'`, [id]))
+  })
+  test('a dispute links the scan and its collector, once, within 7 days', async () => {
+    const recent = (await call('/res/pickups', { token: residentToken })).data.days.find((d: any) => d.canDispute && d.scanId)
+    const id = randomUUID()
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id, kind: 'Disputed pickup', note: 'Bin still full', scanId: recent.scanId }) })).status, 200)
+    const r = await db.one<any>(`select subject_collector_id, scan_id from reports where id = $1`, [id])
+    assert.equal(r.subject_collector_id, collectorId)
+    assert.equal((await db.one<any>(`select kind from events where link = $1`, [`/reports/${id}`])).kind, 'dispute')
+    const again = await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Disputed pickup', note: 'Again', scanId: recent.scanId }) })
+    assert.equal(again.status, 409)
+    assert.equal(again.data.message, 'You’ve already said this pickup didn’t happen.')
+    const day = (await call('/res/pickups', { token: residentToken })).data.days.find((d: any) => d.scanId === recent.scanId)
+    assert.equal(day.disputed, true)
+  })
+  test('an old pickup or another household’s bin is refused', async () => {
+    const old = await db.one<any>(`select id from scans where bin_id = $1 and scanned_at < now() - interval '8 days' limit 1`, [B1])
+    const o = await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Disputed pickup', note: 'x', scanId: old.id }) })
+    assert.equal(o.status, 400)
+    assert.equal(o.data.message, 'You can only report pickups from the last 7 days.')
+    const other = await db.one<any>(`select id from bins where property_id = $1 limit 1`, [H2])
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Full bin', note: 'x', binId: other.id }) })).status, 404)
+    const h2scan = await db.one<any>(`select s.id from scans s join bins b on b.id = s.bin_id where b.property_id = $1 limit 1`, [H2])
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Disputed pickup', note: 'x', scanId: h2scan.id }) })).status, 404)
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Disputed pickup', note: 'x' }) })).status, 400)
+  })
+  test('a missed pickup needs a missed day in the last 7 days, once', async () => {
+    const days = (await call('/res/pickups', { token: residentToken })).data.days
+    const missed = days.find((d: any) => d.canReportMissed)
+    const ok = await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Missed pickup', note: '', missedDate: missed.date }) })
+    assert.equal(ok.status, 200)
+    const again = await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Missed pickup', missedDate: missed.date }) })
+    assert.equal(again.status, 409)
+    assert.equal(again.data.message, 'You’ve already reported this day.')
+    const collectedDay = days.find((d: any) => d.status === 'collected' && d.canDispute)
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Missed pickup', missedDate: collectedDay.date }) })).status, 400)
+    const oldDay = days.find((d: any) => !d.canDispute && !d.canReportMissed && d.status === 'missed')
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Missed pickup', missedDate: oldDay.date }) })).data.message, 'You can only report pickups from the last 7 days.')
+    // From the Reports screen there is no date
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Missed pickup' }) })).status, 200)
+  })
+  test('collector problems need a note and point at the collector', async () => {
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Problem with the collector', note: 'ok' }) })).status, 400)
+    const id = randomUUID()
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id, kind: 'Problem with the collector', note: 'Left the bin on the road' }) })).status, 200)
+    assert.equal((await db.one<any>(`select subject_collector_id from reports where id = $1`, [id])).subject_collector_id, collectorId)
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Safety or something else', note: '' }) })).status, 400)
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Wrong label', note: 'xxx' }) })).status, 400)
+  })
+  test('retrying with the same id is safe; another resident’s id is a conflict', async () => {
+    const id = randomUUID()
+    const f = () => form({ id, kind: 'Illegal dumping', note: 'Rubbish by the road', lat: '9.03', lng: '7.49' })
+    assert.equal((await call('/res/reports', { token: residentToken, form: f() })).status, 200)
+    const again = await call('/res/reports', { token: residentToken, form: f() })
+    assert.equal(again.status, 200)
+    assert.deepEqual(again.data, { ok: true, id })
+    assert.equal((await db.one<any>(`select count(*)::int as n from reports where id = $1`, [id])).n, 1)
+    assert.equal((await call('/res/reports', { token: otherResidentToken, form: f() })).status, 409)
+  })
+  test('a photo is stored, listed and shown only to its owner', async () => {
+    const id = randomUUID()
+    assert.equal((await call('/res/reports', { token: residentToken, form: form({ id, kind: 'Bin damaged or stolen', note: 'Lid broken', binId: B1 }, true) })).status, 200)
+    const list = (await call('/res/reports', { token: residentToken })).data.reports.find((r: any) => r.id === id)
+    assert.equal(list.photos.length, 1)
+    const got = await call(`/res/photos/${list.photos[0]}`, { token: residentToken })
+    assert.equal(got.status, 200)
+    assert.equal(got.res.headers.get('content-type'), 'image/jpeg')
+    assert.equal((await call(`/res/photos/${list.photos[0]}`, { token: otherResidentToken })).status, 404)
+    assert.equal((await call(`/res/photos/${list.photos[0]}`)).status, 401)
+    const bad = new FormData()
+    for (const [k, v] of Object.entries({ id: randomUUID(), kind: 'Full bin', note: '' })) bad.append(k, v)
+    bad.append('file', new Blob(['hello'], { type: 'text/plain' }), 'x.txt')
+    assert.equal((await call('/res/reports', { token: residentToken, form: bad })).status, 400)
+  })
+  test('the resident lists only their own reports, newest first', async () => {
+    const r = await call('/res/reports', { token: residentToken })
+    assert.ok(r.data.reports.length >= 2)
+    const times = r.data.reports.map((x: any) => Date.parse(x.reported_at))
+    assert.deepEqual([...times].sort((a, b) => b - a), times)
+    const d = r.data.reports.find((x: any) => x.kind === 'Disputed pickup')
+    assert.equal(d.kindWords, 'Disputed pickup')
+    assert.ok(d.scan_date)
+    assert.deepEqual(d.replies, [])
+    assert.equal(r.data.reports.find((x: any) => x.kind === 'Full bin').kindWords, 'Full bin (before pickup day)')
+    assert.equal((await call('/res/reports', { token: otherResidentToken })).data.reports.length, 0)
+  })
+  test('too many reports in a day are refused', async () => {
+    const have = (await db.one<any>(`select count(*)::int as n from reports where property_id = $1 and reporter = 'resident' and reported_at >= now() - interval '1 day'`, [H1])).n
+    for (let i = have; i < 20; i++) await db.query(`insert into reports (id, kind, property_id, note, reporter, reported_at) values ($1, 'Illegal dumping', $2, 'filler', 'resident', now())`, [randomUUID(), H1])
+    const r = await call('/res/reports', { token: residentToken, form: form({ id: randomUUID(), kind: 'Full bin', note: 'x' }) })
+    assert.equal(r.status, 429)
+    assert.equal(r.data.message, 'You’ve sent a lot of reports today. Try again tomorrow, or call the office.')
+    await db.query(`delete from reports where note = 'filler'`)
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

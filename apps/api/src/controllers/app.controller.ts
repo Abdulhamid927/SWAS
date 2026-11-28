@@ -3,16 +3,15 @@
    Sign in → download what's needed for the day → work offline →
    send everything back with /app/sync → upload photos last.
 ------------------------------------------------------------------- */
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { Body, ConflictException, Controller, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request } from 'express'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { z } from 'zod'
 import { AuthService, CollectorGuard, collectorOf, tokenFrom, type CollectorUser } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { writeAudit } from '../audit'
+import { checkPhoto, savePhoto } from '../photos'
 import { recordSignIn } from '../signins'
 import { localDate, parse, startOfLocal } from '../lib'
 import { NO_LABEL_REASON, SyncBody, runSync } from '../sync'
@@ -23,7 +22,6 @@ const Position = z.object({ lat: z.number().min(-90).max(90), lng: z.number().mi
 const Verify = Email.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') })
 const PhotoMeta = z.object({ id: z.string().uuid(), ownerType: z.enum(['property', 'bin', 'report', 'report_after']), ownerId: z.string().uuid(), takenAt: z.string().optional() })
 const OWNER_TABLE = { property: 'properties', bin: 'bins', report: 'reports', report_after: 'reports' } as const
-const MIME_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 @Controller('app')
 export class AppController {
@@ -141,15 +139,9 @@ export class AppController {
   async photo(@Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
     const m = parse(PhotoMeta, body)
     if (await this.db.one('select 1 from photos where id = $1', [m.id])) return { ok: true, already: true }
-    if (!file) throw new BadRequestException('file: missing')
-    const ext = MIME_EXT[file.mimetype]
-    if (!ext) throw new BadRequestException('file: must be a JPEG, PNG or WebP photo')
+    checkPhoto(file)
     if (!(await this.db.one(`select 1 from ${OWNER_TABLE[m.ownerType]} where id = $1`, [m.ownerId]))) throw new ConflictException('owner_not_synced: send the record first, then the photo')
-    await mkdir(this.cfg.storageDir, { recursive: true })
-    const name = `${m.id}.${ext}`
-    await writeFile(join(this.cfg.storageDir, name), file.buffer)
-    const taken = m.takenAt && !Number.isNaN(Date.parse(m.takenAt)) ? new Date(Math.min(Date.parse(m.takenAt), Date.now())) : null
-    await this.db.query('insert into photos (id, owner_type, owner_id, path, mime, bytes, taken_at) values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing', [m.id, m.ownerType, m.ownerId, name, file.mimetype, file.size, taken])
+    await savePhoto(this.cfg, this.db, { ...m, file })
     return { ok: true }
   }
 
