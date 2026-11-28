@@ -4,15 +4,20 @@
      Same place → merge into one. Different places → clear the warning.
    - Corrections: a collector asked to fix a record already on the
      server. Approve applies it; reject sends the reason to their phone.
+   - Sign-ups: residents who signed themselves up and confirmed their
+     email. Approve as a new household (labels made, to print and
+     deliver), link to a household already registered, or reject with
+     a reason. The resident is emailed either way.
    Every decision goes into the audit log.
 ------------------------------------------------------------------- */
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { ArrowRight, Copy, GitMerge, Split, Check, X, TriangleAlert, MapPin, Smartphone, ScrollText, ExternalLink } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ArrowRight, Copy, GitMerge, Split, Check, X, TriangleAlert, MapPin, Smartphone, ScrollText, ExternalLink, UserPlus, Link2, Mail, Phone } from 'lucide-react'
 import { Card, PillToggle, StatusChip, cx } from '../../components/ui'
 import { Modal, Toast, Button } from '../../components/overlay'
 import { inputCls } from '../../components/form'
-import { api, ApiError, useApi } from '../api'
+import { api, ApiError, useApi, type HouseholdRow, type Signup } from '../api'
+import { ApproveSignupDrawer } from './BinTools'
 import { PilotMap } from '../PilotMap'
 import { PageHeader, PilotGate, ErrorLine, Empty, Loading, fmtDate, fmtDateTime, daysLabel, ago } from '../ui'
 import { useRole } from '../../auth/auth'
@@ -76,12 +81,13 @@ interface DecidedDuplicate {
   decided_by_name: string | null
 }
 interface ReviewData {
+  signups: Signup[]
   duplicates: Duplicate[]
   corrections: Correction[]
   decided: { corrections: Correction[]; duplicates: DecidedDuplicate[] }
 }
 
-type Tab = 'duplicates' | 'corrections' | 'decided'
+type Tab = 'signups' | 'duplicates' | 'corrections' | 'decided'
 
 export function ReviewQueue() {
   return (
@@ -98,19 +104,21 @@ function Queue() {
   const canDecide = useRole() !== 'viewer'
   const d = data?.duplicates ?? []
   const c = data?.corrections ?? []
+  const su = data?.signups ?? []
   // Open on whichever list has something waiting
-  const tab = (params.get('tab') as Tab | null) ?? (d.length || !c.length ? 'duplicates' : 'corrections')
+  const tab = (params.get('tab') as Tab | null) ?? (su.length ? 'signups' : d.length || !c.length ? 'duplicates' : 'corrections')
   const setTab = (t: Tab) => setParams((p) => (p.set('tab', t), p), { replace: true })
   const done = (msg: string) => (setToast(msg), void reload())
 
   return (
     <div>
       <PageHeader title="Review" subtitle="Things from the field that need your yes or no. Nothing changes until you decide, and every decision goes into the audit log." />
-      <div className="mb-5">
+      <div className="mb-5 overflow-x-auto [scrollbar-width:none] [&_button]:whitespace-nowrap">
         <PillToggle<Tab>
           value={tab}
           onChange={setTab}
           options={[
+            { value: 'signups', label: `Sign-ups${data ? ` · ${su.length}` : ''}` },
             { value: 'duplicates', label: `Possible duplicates${data ? ` · ${d.length}` : ''}` },
             { value: 'corrections', label: `Corrections${data ? ` · ${c.length}` : ''}` },
             { value: 'decided', label: 'Decided' },
@@ -121,6 +129,8 @@ function Queue() {
         <Loading />
       ) : !data ? (
         <ErrorLine error={error} onRetry={reload} />
+      ) : tab === 'signups' ? (
+        <Signups list={su} canDecide={canDecide} onDone={done} />
       ) : tab === 'duplicates' ? (
         d.length ? (
           <div className="flex flex-col gap-4">
@@ -146,6 +156,226 @@ function Queue() {
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+  )
+}
+
+/* ======================= residents' sign-ups ======================= */
+function Signups({ list, canDecide, onDone }: { list: Signup[]; canDecide: boolean; onDone: (m: string) => void }) {
+  // Registered households, to show the ones near each pin on its map
+  const hh = useApi<{ households: HouseholdRow[] }>(list.length ? '/households' : null)
+  const byId = new Map((hh.data?.households ?? []).map((h) => [h.id, h]))
+  if (!list.length) return <Empty title="No sign-ups waiting">Residents can sign themselves up on the residents’ dashboard. Once they confirm their email, they wait here for you to approve, link or reject.</Empty>
+  return (
+    <div className="flex flex-col gap-4">
+      {list.map((s) => (
+        <SignupCard key={s.id} s={s} households={byId} canDecide={canDecide} onDone={onDone} />
+      ))}
+    </div>
+  )
+}
+
+function SignupCard({ s, households, canDecide, onDone }: { s: Signup; households: Map<string, HouseholdRow>; canDecide: boolean; onDone: (m: string) => void }) {
+  const navigate = useNavigate()
+  const [action, setAction] = useState<'approve' | 'link' | 'reject' | null>(null)
+  const f = s.signup ?? {}
+  const pin = typeof f.lat === 'number' && typeof f.lng === 'number' ? { lat: f.lat, lng: f.lng } : null
+  const nearbyPoints = s.nearby.flatMap((n) => {
+    const h = households.get(n.id)
+    return h ? [{ id: h.id, lat: h.lat, lng: h.lng, color: '#063B19', label: `Registered: ${h.address} (${n.distance_m} m)` }] : []
+  })
+  const rows: [string, string][] = [
+    ['Address', [f.address, f.district].filter(Boolean).join(', ') || 'Not given'],
+    ['Bins', f.bins?.length ? f.bins.map((b) => `${b.size} ${b.wasteType.toLowerCase()}`).join(', ') : 'None given'],
+  ]
+  if (f.accessNote) rows.push(['Access note', f.accessNote])
+  rows.push(['Consent', f.consentAt ? `Given ${fmtDateTime(f.consentAt)}` : 'Given at sign-up'])
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+            <UserPlus className="size-[18px] shrink-0 text-accent" /> <span className="break-words">{s.name}</span>
+          </h2>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
+            <a href={`mailto:${s.email}`} className="inline-flex min-w-0 items-center gap-1.5 break-all hover:text-brand">
+              <Mail className="size-3.5 shrink-0" /> {s.email}
+            </a>
+            <a href={`tel:${s.phone}`} className="inline-flex items-center gap-1.5 hover:text-brand">
+              <Phone className="size-3.5 shrink-0" /> {s.phone}
+            </a>
+          </div>
+        </div>
+        <span className="text-[13px] text-ink-2">Signed up {ago(s.created_at).toLowerCase()}</span>
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-[1fr_1.1fr]">
+        <div className="min-w-0">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+            {rows.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-ink-2">{k}</dt>
+                <dd className="min-w-0 break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-4">
+            <p className="text-[12px] font-semibold text-ink-2">Registered households nearby</p>
+            {s.nearby.length ? (
+              <ul className="mt-1.5 flex flex-col gap-1 text-[13px]">
+                {s.nearby.map((n) => (
+                  <li key={n.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link to={`/households/${n.id}`} className="font-medium break-words hover:underline">
+                      {n.address}
+                    </Link>
+                    <span className="text-ink-2">{n.distance_m} m away</span>
+                    {n.has_account && <StatusChip tone="idle">Has a resident account</StatusChip>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[13px] text-ink-2">None within 20 m of the pin.</p>
+            )}
+          </div>
+        </div>
+        <div className="min-w-0">
+          {pin ? (
+            <div className="overflow-hidden rounded-2xl">
+              <PilotMap height={220} points={[...nearbyPoints, { id: s.id, lat: pin.lat, lng: pin.lng, color: '#D34E15', label: `Sign-up: ${f.address ?? s.name}` }]} />
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-sunken">
+              <Empty title="No pin">The resident didn’t put a pin on the map.</Empty>
+            </div>
+          )}
+          {pin && (
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-2">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-accent" /> The sign-up’s pin
+              </span>
+              {nearbyPoints.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full bg-brand" /> Registered nearby
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+      {canDecide ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => setAction('approve')}>
+            <Check className="size-4" /> Approve as a new household
+          </Button>
+          <Button variant="ghost" onClick={() => setAction('link')} disabled={!s.nearby.length} title={s.nearby.length ? undefined : 'No registered household within 20 m'}>
+            <Link2 className="size-4" /> Link to an existing household
+          </Button>
+          <Button variant="ghost" onClick={() => setAction('reject')}>
+            <X className="size-4" /> Reject
+          </Button>
+        </div>
+      ) : (
+        <p className="mt-4 text-[13px] text-ink-2">View only: an operations or super admin decides.</p>
+      )}
+      {action === 'approve' && <ApproveSignupDrawer s={s} onClose={() => setAction(null)} onDone={(id, note) => navigate(`/households/${id}`, { state: { toast: note } })} />}
+      {action === 'link' && <LinkSignupDialog s={s} onClose={() => setAction(null)} onDone={(m) => (setAction(null), onDone(m))} />}
+      {action === 'reject' && <RejectSignupDialog s={s} onClose={() => setAction(null)} onDone={(m) => (setAction(null), onDone(m))} />}
+    </Card>
+  )
+}
+
+function LinkSignupDialog({ s, onClose, onDone }: { s: Signup; onClose: () => void; onDone: (m: string) => void }) {
+  const free = s.nearby.filter((n) => !n.has_account)
+  const [pick, setPick] = useState(free[0]?.id ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const link = async () => {
+    if (!pick) return
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await api<{ emailed: boolean }>(`/review/signups/${s.id}/link`, { body: { propertyId: pick } })
+      const where = s.nearby.find((n) => n.id === pick)?.address
+      onDone(`${s.name} linked to ${where ?? 'the household'}.${r.emailed ? ' They’ve been emailed.' : ' The email couldn’t be sent.'}`)
+    } catch (e) {
+      setErr((e as ApiError).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Link to an existing household"
+      subtitle="For a household that’s already registered. No new labels are made."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => void link()} disabled={busy || !pick}>
+            <Link2 className="size-4" /> {busy ? 'Linking…' : 'Link'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Household to link to">
+        {s.nearby.map((n) => {
+          const on = pick === n.id
+          return (
+            <button key={n.id} type="button" role="radio" aria-checked={on} disabled={n.has_account} onClick={() => setPick(n.id)} className={cx('flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60', on ? 'border-brand bg-brand-50' : 'border-line enabled:hover:bg-sunken')}>
+              <span className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2', on ? 'border-brand' : 'border-ink-3')}>{on && <span className="size-2.5 rounded-full bg-brand" />}</span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-semibold break-words">{n.address}</span>
+                <span className="block text-[13px] text-ink-2">{n.has_account ? 'Already has a resident account, so it can’t be linked.' : `${n.distance_m} m from the sign-up’s pin`}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {!free.length && <p className="mt-3 text-[13px] text-ink-2">Every household nearby already has a resident account. Reject this sign-up with a reason instead.</p>}
+      {err && <p className="mt-3 text-[13px] font-medium text-bad">{err}</p>}
+    </Modal>
+  )
+}
+
+function RejectSignupDialog({ s, onClose, onDone }: { s: Signup; onClose: () => void; onDone: (m: string) => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const reject = async () => {
+    if (reason.trim().length < 3) return setErr('Say why, so the resident knows.')
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await api<{ emailed: boolean }>(`/review/signups/${s.id}/reject`, { body: { reason: reason.trim() } })
+      onDone(`Sign-up rejected.${r.emailed ? ` ${s.name} has been emailed the reason.` : ' The email couldn’t be sent, but they see the reason when they try to sign in.'}`)
+    } catch (e) {
+      setErr((e as ApiError).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Reject this sign-up"
+      subtitle={`${s.name} is emailed your reason and can sign up again with corrected details.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={() => void reject()} disabled={busy}>
+            {busy ? 'Rejecting…' : 'Reject'}
+          </Button>
+        </>
+      }
+    >
+      <label className="block">
+        <span className="text-[13px] font-semibold">Reason</span>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={300} placeholder="For example: we couldn’t find this address. Check the pin and sign up again." className={cx(inputCls, 'mt-1.5 h-auto py-2.5')} />
+      </label>
+      {err && <p className="mt-2 text-[13px] font-medium text-bad">{err}</p>}
+    </Modal>
   )
 }
 

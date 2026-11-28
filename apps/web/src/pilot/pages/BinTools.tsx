@@ -13,7 +13,7 @@ import { cx } from '../../components/ui'
 import { Button, Drawer, Modal } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { distanceM, pointInPolygon } from '../../lib/geo'
-import { api, useApi, type Area, type Bin, type BinRow, type Collector, type HouseholdRow, type QrRow } from '../api'
+import { api, useApi, type Area, type Bin, type BinRow, type Collector, type HouseholdRow, type QrRow, type Signup } from '../api'
 import { DAY_SHORT } from '../ui'
 import { PilotMap } from '../PilotMap'
 
@@ -26,11 +26,13 @@ type WasteType = (typeof WASTE_TYPES)[number]
 type Size = (typeof SIZES)[number]
 /** Same distance the server uses to flag a possible duplicate */
 const DUPLICATE_M = 20
+/** A light check before the server's own */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /* ---------------- small shared pieces ---------------- */
 
 /** A row of pill buttons for one choice (waste type, size) */
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
+export function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[13px] font-semibold text-ink">{label}</span>
@@ -89,7 +91,7 @@ function LabelSelect({ value, onChange, taken = [], allowNone = true, allowNew =
 }
 
 /** Collectors who can be given a round: approved and switched on */
-function useWorkingCollectors() {
+export function useWorkingCollectors() {
   const team = useApi<{ collectors: Collector[] }>('/collectors')
   return { list: (team.data?.collectors ?? []).filter((c) => c.active && c.status === 'approved'), loading: team.loading && !team.data }
 }
@@ -104,7 +106,7 @@ function suggestCollector(areaIds: (string | null)[], all: HouseholdRow[], worki
   return best ? { collector: working.find((c) => c.id === best[0])!, households: best[1] } : null
 }
 
-function useSubmit<T>(fn: () => Promise<T>, onDone: (r: T) => void) {
+export function useSubmit<T>(fn: () => Promise<T>, onDone: (r: T) => void) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const go = async () => {
@@ -120,7 +122,7 @@ function useSubmit<T>(fn: () => Promise<T>, onDone: (r: T) => void) {
   return { busy, err, go }
 }
 
-function Cancel({ onClick }: { onClick: () => void }) {
+export function Cancel({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="ghost" onClick={onClick}>
       Cancel
@@ -128,7 +130,7 @@ function Cancel({ onClick }: { onClick: () => void }) {
   )
 }
 
-function Err({ children }: { children: ReactNode }) {
+export function Err({ children }: { children: ReactNode }) {
   return children ? <p className="text-[13px] font-medium text-bad">{children}</p> : null
 }
 
@@ -141,7 +143,7 @@ interface DraftBin {
   qrCode: string
 }
 
-const DAY_PRESETS: [string, number[]][] = [
+export const DAY_PRESETS: [string, number[]][] = [
   ['Mon · Wed · Fri', [1, 3, 5]],
   ['Tue · Thu · Sat', [2, 4, 6]],
   ['Daily', [0, 1, 2, 3, 4, 5, 6]],
@@ -167,6 +169,8 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
+  // Optional: gives the household a sign-in to the residents' dashboard straight away
+  const [email, setEmail] = useState('')
   const [bins, setBins] = useState<DraftBin[]>([{ key: 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])
 
   const all = households.data?.households ?? []
@@ -188,7 +192,8 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const chosen = collectorId ?? suggestion?.collector.id ?? ''
 
   const residentOk = !withResident || (name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && consent)
-  const ok = !!pin && address.trim().length >= 3 && days.length > 0 && residentOk
+  const emailOk = !email.trim() || EMAIL_RE.test(email.trim())
+  const ok = !!pin && address.trim().length >= 3 && days.length > 0 && residentOk && emailOk
   const taken = bins.map((b) => b.qrCode).filter((c) => c && c !== NEW_LABEL)
 
   const useMyLocation = () => {
@@ -218,6 +223,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
           collectorId: chosen || null,
           accessNote: note.trim() || undefined,
           resident: withResident ? { fullName: name.trim(), phone: phone.trim(), consent: true } : undefined,
+          residentEmail: email.trim() || undefined,
           bins: bins.map((b) => ({ wasteType: b.wasteType, size: b.size, qrCode: b.qrCode || null })),
         },
       }),
@@ -227,6 +233,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
         r.duplicate ? 'Household added. It’s close to another one, so it’s waiting in Review.' : `Household added${r.bins.length ? ` with ${r.bins.length} bin${r.bins.length === 1 ? '' : 's'}` : ''}.`,
         n ? `${n} label${n === 1 ? '' : 's'} made. ${n === 1 ? 'It’s' : 'They’re'} in To print and deliver.` : '',
         accuracy != null && accuracy <= LOCK_ACCURACY_M && r.bins.length ? 'Bins are fixed at your location.' : '',
+        email.trim() ? 'The resident account is ready. Send the sign-in instructions from the household page.' : '',
       ]
       onDone(r.household.id, parts.filter(Boolean).join(' '))
     },
@@ -374,6 +381,176 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
                 <span>The resident agreed to SWAS storing their name and phone for waste collection. You’re recorded as the person who took their agreement.</span>
               </label>
             </>
+          )}
+          <Field label="Resident email" hint="Optional" error={!emailOk && 'That doesn’t look like an email address.'}>
+            <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} inputMode="email" autoComplete="off" placeholder="e.g. name@example.com" />
+          </Field>
+          <p className="-mt-1 text-[12px] text-ink-2">Gives the household a sign-in to the residents’ dashboard, where they see their pickups and send reports. It’s approved straight away.</p>
+        </section>
+        <Err>{err}</Err>
+      </div>
+    </Drawer>
+  )
+}
+
+/* ---------------- approve a resident's self sign-up as a new household ---------------- */
+
+/** Prefilled from the sign-up (address, district, pin, bins). The office sets the days and collector; both may stay empty ("Not on a round").
+    Saving makes the household, the resident's row, the bins and a new label per bin, waiting in To print and deliver. */
+export function ApproveSignupDrawer({ s, onClose, onDone }: { s: Signup; onClose: () => void; onDone: (householdId: string, note: string) => void }) {
+  const households = useApi<{ households: HouseholdRow[] }>('/households')
+  const areas = useApi<{ areas: Area[] }>('/areas')
+  const working = useWorkingCollectors()
+  const f = s.signup ?? {}
+  const start: [number, number] | null = typeof f.lat === 'number' && typeof f.lng === 'number' ? [f.lat, f.lng] : null
+  const [pin, setPin] = useState<[number, number] | null>(start)
+  const [address, setAddress] = useState(f.address ?? '')
+  const [district, setDistrict] = useState(f.district ?? '')
+  const [days, setDays] = useState<number[]>([])
+  const [collectorId, setCollectorId] = useState('')
+  const [note, setNote] = useState(f.accessNote ?? '')
+  const okType = (v: string): v is WasteType => (WASTE_TYPES as readonly string[]).includes(v)
+  const okSize = (v: string): v is Size => (SIZES as readonly string[]).includes(v)
+  const [bins, setBins] = useState<DraftBin[]>(() => (f.bins ?? []).map((b, i) => ({ key: i + 1, wasteType: okType(b.wasteType) ? b.wasteType : 'General', size: okSize(b.size) ? b.size : '240 L', qrCode: NEW_LABEL })))
+
+  const all = households.data?.households ?? []
+  const areaList = areas.data?.areas ?? []
+  const area = pin ? areaList.find((a) => pointInPolygon(pin, a.polygon)) : undefined
+  const near = pin ? all.filter((h) => distanceM(pin, [h.lat, h.lng]) <= DUPLICATE_M) : []
+  const moved = !!pin && !!start && (pin[0] !== start[0] || pin[1] !== start[1])
+  const ok = !!pin && address.trim().length >= 3
+
+  const { busy, err, go } = useSubmit(
+    () =>
+      api<{ household: { id: string }; labels: number; emailed: boolean }>(`/review/signups/${s.id}/approve`, {
+        body: {
+          address: address.trim(),
+          district: district.trim() || undefined,
+          lat: pin![0],
+          lng: pin![1],
+          // The phone's accuracy only holds while the pin is where the resident put it
+          accuracy: !moved && f.accuracy != null ? f.accuracy : undefined,
+          days,
+          collectorId: collectorId || null,
+          accessNote: note.trim() || undefined,
+          bins: bins.map((b) => ({ wasteType: b.wasteType, size: b.size })),
+        },
+      }),
+    (r) =>
+      onDone(
+        r.household.id,
+        [
+          `${s.name} approved.`,
+          r.labels ? `${r.labels} label${r.labels === 1 ? '' : 's'} made. ${r.labels === 1 ? 'It’s' : 'They’re'} in To print and deliver.` : '',
+          r.emailed ? 'They’ve been emailed.' : 'The approval email couldn’t be sent, so let them know another way.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ),
+  )
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Approve as a new household"
+      subtitle={`From ${s.name}’s sign-up. Check the address, pin and bins, then set the collection days and collector.`}
+      footer={
+        <>
+          <Cancel onClick={onClose} />
+          <Button disabled={!ok || busy} onClick={go}>
+            {busy ? 'Approving…' : 'Approve'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <section className="flex flex-col gap-3">
+          <h3 className="text-[15px] font-semibold">Where is it?</h3>
+          <PilotMap
+            height={240}
+            areas={areaList.map((a) => ({ id: a.id, name: a.name, polygon: a.polygon, highlight: a.id === area?.id }))}
+            points={all.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: '#8a9190', label: h.address }))}
+            pin={pin}
+            onMapClick={setPin}
+          />
+          <p className="text-[12px] text-ink-2">
+            {pin ? `Pin at ${pin[0].toFixed(5)}, ${pin[1].toFixed(5)} · ${area ? `inside ${area.name}` : 'outside any area'}. ${moved ? 'Moved from where the resident put it.' : 'Where the resident put it.'} Click to move it.` : 'The resident didn’t put a pin. Click the map where the gate is.'}
+          </p>
+          {near.length > 0 && (
+            <p className="flex items-start gap-2 rounded-2xl bg-warn-50 px-3 py-2.5 text-[13px] font-medium text-warn">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>Within {DUPLICATE_M} m of {near.map((h) => h.address).join(', ')}. If it’s the same place, link the sign-up to that household instead.</span>
+            </p>
+          )}
+          <Field label="Address">
+            <input className={inputCls} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} />
+          </Field>
+          <Field label="District" hint="Optional">
+            <input className={inputCls} value={district} onChange={(e) => setDistrict(e.target.value)} maxLength={100} />
+          </Field>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h3 className="text-[15px] font-semibold">Collection</h3>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold">Collection days</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+                const on = days.includes(d)
+                return (
+                  <button key={d} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== d) : [...x, d]))} className={cx('h-10 w-12 rounded-full text-[13px] font-semibold transition-colors', on ? 'swas-gloss bg-brand text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
+                    {DAY_SHORT[d]}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DAY_PRESETS.map(([label, v]) => (
+                <button key={label} type="button" onClick={() => setDays(v)} className="rounded-full border border-line px-3 py-1 text-[12px] font-medium text-ink-2 hover:border-brand hover:text-brand">
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!days.length && <span className="text-[12px] text-ink-2">No days yet. You can set them later on the household page.</span>}
+          </div>
+          <Field label="Collector">
+            <select value={collectorId} onChange={(e) => setCollectorId(e.target.value)} disabled={working.loading} className={cx(inputCls, 'cursor-pointer')}>
+              <option value="">Not on a round</option>
+              {working.list.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Access note" hint={`${note.trim().length}/200 · optional`}>
+            <input className={inputCls} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Blue gate, ring the bell" />
+          </Field>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[15px] font-semibold">Bins</h3>
+            <span className="text-[12px] text-ink-2">A new label is made for each one</span>
+          </div>
+          {bins.map((b, i) => (
+            <div key={b.key} className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[14px] font-semibold">Bin {i + 1}</span>
+                <button type="button" onClick={() => setBins((x) => x.filter((y) => y.key !== b.key))} aria-label={`Remove bin ${i + 1}`} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-bad-50 hover:text-bad">
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+              <Choice label="Waste type" options={WASTE_TYPES} value={b.wasteType} onChange={(v) => setBins((x) => x.map((y) => (y.key === b.key ? { ...y, wasteType: v } : y)))} />
+              <Choice label="Size" options={SIZES} value={b.size} onChange={(v) => setBins((x) => x.map((y) => (y.key === b.key ? { ...y, size: v } : y)))} />
+            </div>
+          ))}
+          {!bins.length && <p className="text-[13px] text-ink-2">No bins. You can add them later on the household page.</p>}
+          {bins.length < 6 && (
+            <button type="button" onClick={() => setBins((x) => [...x, { key: Math.max(0, ...x.map((y) => y.key)) + 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
+              <Plus className="size-4" /> Add another bin
+            </button>
           )}
         </section>
         <Err>{err}</Err>

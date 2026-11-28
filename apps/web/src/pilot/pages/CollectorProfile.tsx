@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, CloudOff, Download, Mail, Phone, Smartphone } from 'lucide-react'
 import { Card, CardHeader, StatusChip, Avatar, cx } from '../../components/ui'
 import { CollectorContractor } from './Contractors'
-import { useApi, type Collector, type DueRow, type HouseholdRow, type LivePosition, type ScanRow } from '../api'
+import { useApi, type ApiError, type Collector, type CollectorComplaint, type DueRow, type HouseholdRow, type LivePosition, type ScanRow } from '../api'
 import { PilotGate, ErrorLine, Empty, Table, Loading, Tile, RowLink, ago, addDays, daysLabel, fmtDate, fmtDateTime, todayLocal, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap, STATUS_COLOR, isStale, minutesAgo } from '../PilotMap'
 import { downloadCsv, stamp } from '../../lib/csv'
@@ -33,6 +33,8 @@ function Inner() {
   const live = useApi<{ collectors: LivePosition[] }>('/collectors/live', { pollMs: 15_000 })
   const hh = useApi<{ households: HouseholdRow[] }>('/households', { pollMs: 60_000 })
   const due = useApi<{ due: DueRow[] }>(`/due?from=${today}`, { pollMs: 30_000 })
+  // Residents' complaints and disputes about this collector, with who made each one (office only)
+  const about = useApi<{ complaints: CollectorComplaint[] }>(`/collectors/${id}`, { pollMs: 60_000 })
   const scans = useApi<{ total: number; scans: ScanRow[] }>(`/collections?collector=${encodeURIComponent(id)}&from=${from}&to=${today}&limit=200`, { pollMs: 30_000 })
 
   const c = list.data?.collectors.find((x) => x.id === id)
@@ -118,11 +120,13 @@ function Inner() {
       </Card>
 
       {/* Numbers */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
         <Tile tone="brand" label="Today’s round" value={`${doneToday}/${dueToday.length}`} hint={dueToday.length ? 'households collected' : 'nobody due today'} />
         <Tile label="Scans today" value={c.scans_today} hint={`${c.scans_total} in total`} />
         <Tile label="GPS verified (14 days)" value={rows.length ? `${Math.round((verified / rows.length) * 100)}%` : '-'} hint={`${verified} of ${rows.length} scans`} />
         <Tile label="Reports sent" value={c.reports} hint="full, overflowing or damaged bins" />
+        <Tile label="Upheld disputes" value={c.upheld_disputes ?? 0} tone={c.upheld_disputes ? 'bad' : undefined} hint="pickups residents disputed that didn’t happen" />
+        <Tile label="Resident complaints" value={c.resident_complaints ?? 0} tone={c.resident_complaints ? 'warn' : undefined} hint="“Problem with the collector” reports" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -196,6 +200,9 @@ function Inner() {
         </Card>
       </div>
 
+      {/* What residents said about them */}
+      <ComplaintsCard list={about.data?.complaints ?? null} error={about.error} onRetry={about.reload} />
+
       {/* Scans */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-0">
@@ -259,5 +266,48 @@ function Inner() {
         )}
       </Card>
     </div>
+  )
+}
+
+const DISPUTE_WORDS = { not_happened: 'Upheld: didn’t happen', confirmed: 'Pickup confirmed' } as const
+
+/** Residents' complaints and disputes about the collector. Each shows the resident who made it, so the office can tell it came from a resident. */
+function ComplaintsCard({ list, error, onRetry }: { list: CollectorComplaint[] | null; error: ApiError | null; onRetry: () => void }) {
+  return (
+    <Card>
+      <div className="p-5 pb-0">
+        <CardHeader title="From residents" subtitle="Disputed pickups and complaints about this collector, newest first. The resident’s name is for the office only." />
+      </div>
+      <ErrorLine error={error} onRetry={onRetry} />
+      {!list ? (
+        !error && <Loading />
+      ) : list.length ? (
+        <Table head={['Report', 'From', 'Household', 'When', 'Status']}>
+          {list.map((r) => (
+            <tr key={r.id}>
+              <td>
+                <RowLink to={`/reports/${r.id}`}>{r.kind}</RowLink>
+              </td>
+              <td className="whitespace-nowrap">{r.from ?? 'A resident'}</td>
+              <td>{r.property_id ? <RowLink to={`/households/${r.property_id}`}>{r.address ?? 'Open household'}</RowLink> : <span className="text-ink-3">-</span>}</td>
+              <td className="whitespace-nowrap">{fmtDateTime(r.reported_at)}</td>
+              <td>
+                {r.dispute_decision ? (
+                  <StatusChip tone={r.dispute_decision === 'not_happened' ? 'bad' : 'good'}>{DISPUTE_WORDS[r.dispute_decision]}</StatusChip>
+                ) : r.status === 'resolved' ? (
+                  <StatusChip tone="good">Resolved</StatusChip>
+                ) : r.status === 'in_progress' ? (
+                  <StatusChip tone="info">We’re on it</StatusChip>
+                ) : (
+                  <StatusChip tone="warn">{r.kind === 'Disputed pickup' ? 'Waiting for a decision' : 'Open'}</StatusChip>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <Empty title="Nothing from residents">Disputed pickups and complaints residents make about this collector show here.</Empty>
+      )}
+    </Card>
   )
 }

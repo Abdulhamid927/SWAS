@@ -90,7 +90,7 @@ function Inner() {
         {loading && !data ? (
           <Loading />
         ) : rows.length ? (
-          <Table head={['Collector', 'Contact', 'Status', 'Households', 'Scans today / total', 'Reports', 'Last synced', 'Waiting on phone', '']}>
+          <Table head={['Collector', 'Contact', 'Status', 'Households', 'Scans today / total', 'Reports', 'Upheld disputes', 'Resident complaints', 'Last synced', 'Waiting on phone', '']}>
             {rows.map((c) => {
               const stale = c.active && (!c.last_sync_at || Date.now() - new Date(c.last_sync_at).getTime() > 24 * 3600_000)
               return (
@@ -121,6 +121,8 @@ function Inner() {
                     {c.scans_today} / {c.scans_total}
                   </td>
                   <td className="tabular-nums">{c.reports}</td>
+                  <td className={cx('tabular-nums', c.upheld_disputes > 0 && 'font-semibold text-bad')}>{c.upheld_disputes ?? 0}</td>
+                  <td className={cx('tabular-nums', c.resident_complaints > 0 && 'font-semibold text-warn')}>{c.resident_complaints ?? 0}</td>
                   <td className="whitespace-nowrap">
                     <span className={cx('inline-flex items-center gap-1', stale && 'font-semibold text-bad')}>
                       {stale && <CloudOff className="size-3.5" />}

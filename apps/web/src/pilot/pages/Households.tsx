@@ -3,13 +3,13 @@
    and the data-protection actions (export, erase on request). */
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck } from 'lucide-react'
+import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck, Mail, Send } from 'lucide-react'
 import { useRole } from '../../auth/auth'
 import { AddBinDialog, AddHouseholdDrawer, AssignDialog, DeliverDialog, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls, pillSelectCls } from '../../components/form'
-import { api, apiUrl, useApi, ApiError, type Area, type Bin, type Collector, type HouseholdDetail, type HouseholdRow, type Resident } from '../api'
+import { api, apiUrl, useApi, ApiError, type Area, type Bin, type Collector, type HouseholdDetail, type HouseholdRow, type Resident, type ResidentAccount } from '../api'
 import { PageHeader, PilotGate, Loading, ErrorLine, Empty, Table, RowLink, fmtDate, fmtDateTime, ago, daysLabel, DAY_SHORT, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap } from '../PilotMap'
 
@@ -321,6 +321,8 @@ function Detail() {
               {!residents.length && <p className="text-[13px] text-ink-2">No resident recorded.</p>}
             </div>
           </Card>
+
+          {!h.removed_at && <ResidentAccountCard householdId={h.id} account={data.residentAccount} canEdit={canEdit} onSaved={(m) => (setToast(m), reload())} />}
 
           <DaysCard id={h.id} days={h.collection_days} onSaved={() => (setToast('Collection days saved'), reload())} />
           <RoundCard key={`${h.collector_id}|${h.access_note}`} id={h.id} collectorId={h.collector_id} accessNote={h.access_note} onSaved={(m) => (setToast(m), reload())} />
@@ -634,6 +636,98 @@ function RoundCard({ id, collectorId, accessNote, onSaved }: { id: string; colle
             {busy ? 'Saving…' : 'Save'}
           </Button>
         </div>
+      </div>
+    </Card>
+  )
+}
+
+/* The household's sign-in to the residents' dashboard: its email and status, with Add or Change email and Send sign-in instructions */
+function ResidentAccountCard({ householdId, account, canEdit, onSaved }: { householdId: string; account: ResidentAccount | null; canEdit: boolean; onSaved: (m: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState<'save' | 'send' | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const startEdit = () => (setEmail(account?.email ?? ''), setErr(null), setEditing(true))
+  const save = async () => {
+    const v = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return setErr('That doesn’t look like an email address.')
+    setBusy('save')
+    setErr(null)
+    try {
+      await api(`/households/${householdId}/resident-account`, { method: 'PUT', body: { email: v } })
+      setEditing(false)
+      onSaved(account ? 'Email changed. The resident was signed out and signs in again with the new email.' : 'Resident account added. Send them the sign-in instructions.')
+    } catch (e) {
+      setErr((e as ApiError).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  const send = async () => {
+    setBusy('send')
+    setErr(null)
+    try {
+      await api(`/households/${householdId}/resident-account/instructions`, { body: {} })
+      onSaved(`Sign-in instructions sent to ${account?.email}`)
+    } catch (e) {
+      const a = e as ApiError
+      // 502 email_failed: the mail service didn't take it; nothing was recorded
+      setErr(a.status === 502 ? 'The email couldn’t be sent. Nothing was changed. Try again in a few minutes, or give the resident the instructions another way.' : a.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  const status = !account ? null : account.status === 'pending' ? <StatusChip tone="warn">Waiting for approval</StatusChip> : account.first_signed_in_at ? <StatusChip tone="good">Signed in</StatusChip> : <StatusChip tone="info">Not signed in yet</StatusChip>
+  return (
+    <Card className="p-5">
+      <CardHeader title="Resident account" subtitle="The household’s sign-in to the residents’ dashboard, where they see their pickups and send reports." />
+      <div className="mt-4 flex flex-col gap-3">
+        {account ? (
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line p-4">
+            <div className="min-w-0">
+              <p className="inline-flex max-w-full items-center gap-1.5 text-[15px] font-semibold break-all">
+                <Mail className="size-4 shrink-0 text-ink-3" /> {account.email}
+              </p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+                {status}
+                {account.first_signed_in_at && <span>Last seen {ago(account.last_seen_at).toLowerCase()}</span>}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[13px] text-ink-2">No resident account yet. Add the resident’s email to give them one. It’s approved straight away.</p>
+        )}
+        {editing && (
+          <Field label={account ? 'New email' : 'Resident’s email'} hint={account ? 'They’ll be signed out everywhere' : undefined}>
+            <input className={inputCls} type="email" inputMode="email" autoComplete="off" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. name@example.com" autoFocus />
+          </Field>
+        )}
+        {err && <p className="text-[13px] font-medium text-bad">{err}</p>}
+        {canEdit && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {editing ? (
+              <>
+                <Button variant="ghost" onClick={() => (setEditing(false), setErr(null))}>
+                  Cancel
+                </Button>
+                <Button disabled={busy !== null || !email.trim()} onClick={() => void save()}>
+                  {busy === 'save' ? 'Saving…' : 'Save'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="ghost" onClick={startEdit}>
+                  {account ? <Pencil className="size-4" /> : <Plus className="size-4" />} {account ? 'Change email' : 'Add email'}
+                </Button>
+                {account?.status === 'approved' && (
+                  <Button disabled={busy !== null} onClick={() => void send()}>
+                    <Send className="size-4" /> {busy === 'send' ? 'Sending…' : 'Send sign-in instructions'}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   )

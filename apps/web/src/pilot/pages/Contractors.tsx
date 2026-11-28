@@ -32,6 +32,10 @@ export interface Scorecard {
   reports: number
   reportsResolved: number
   avgResolveHours: number | null
+  /** Residents' disputes the office upheld against these collectors (counts only) */
+  upheldDisputes: number
+  /** Residents' "Problem with the collector" reports about them (counts only) */
+  residentComplaints: number
 }
 interface Contractor {
   id: string
@@ -145,7 +149,7 @@ function List() {
       ) : (
         data && (
           <Card>
-            <Table head={['Contractor', 'Collectors', 'Households', 'Collection rate', 'Missed', 'GPS verified', 'Reports closed', '']}>
+            <Table head={['Contractor', 'Collectors', 'Households', 'Collection rate', 'Missed', 'GPS verified', 'Reports closed', 'Upheld disputes', 'Resident complaints', '']}>
               {list.map((c) => (
                 <tr key={c.id} className={cx(!c.active && 'text-ink-2')}>
                   <td className="whitespace-nowrap">
@@ -163,6 +167,8 @@ function List() {
                   <td className="tabular-nums">
                     {c.stats.reportsResolved} of {c.stats.reports}
                   </td>
+                  <td className={cx('tabular-nums', c.stats.upheldDisputes > 0 && 'font-semibold text-bad')}>{c.stats.upheldDisputes ?? 0}</td>
+                  <td className={cx('tabular-nums', c.stats.residentComplaints > 0 && 'font-semibold text-warn')}>{c.stats.residentComplaints ?? 0}</td>
                   <td className="text-right">
                     <a href={apiUrl(`/contractors/${c.id}?${r.qs}&format=csv`)} download title="Download scorecard (CSV)" aria-label={`Download ${c.name} scorecard`} className="inline-grid size-9 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink">
                       <Download className="size-4" />
@@ -188,6 +194,8 @@ function List() {
                   <td className="tabular-nums">
                     {loose.reportsResolved} of {loose.reports}
                   </td>
+                  <td className="tabular-nums">{loose.upheldDisputes ?? 0}</td>
+                  <td className="tabular-nums">{loose.residentComplaints ?? 0}</td>
                   <td />
                 </tr>
               )}
@@ -293,11 +301,13 @@ function Detail() {
       {err && <p className="mb-3 text-[13px] font-medium text-bad">{err}</p>}
       <RangeBar r={r} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <Tile tone="brand" label="Collection rate" value={s.rate == null ? '–' : pct(s.rate)} hint={s.due ? `${s.collected} of ${s.due} pickups due were collected` : 'No pickups were due on their rounds'} />
         <Tile label="Missed pickups" value={s.missed} tone={s.missed ? 'bad' : undefined} hint="Due on a day that’s over, and not scanned" />
         <Tile label="Verified by GPS" value={pct(s.verifiedRate)} hint={`${s.verified} at the bin, ${s.unverified} too far away to check`} />
         <Tile label="Reports closed" value={`${s.reportsResolved} of ${s.reports}`} hint={s.avgResolveHours != null ? `On average ${s.avgResolveHours} h to close` : 'Full, overflowing or damaged bins they reported'} />
+        <Tile label="Upheld disputes" value={s.upheldDisputes ?? 0} tone={s.upheldDisputes ? 'bad' : undefined} hint="Pickups residents disputed that didn’t happen" />
+        <Tile label="Resident complaints" value={s.residentComplaints ?? 0} tone={s.residentComplaints ? 'warn' : undefined} hint="“Problem with the collector” reports about them" />
       </div>
 
       <Card className="mt-4 p-5">
@@ -316,7 +326,7 @@ function Detail() {
           </CardHeader>
         </div>
         {data.collectors.length ? (
-          <Table head={['Collector', 'Households', 'Collection rate', 'Missed', 'GPS verified', 'Reports', 'Last sync', '']}>
+          <Table head={['Collector', 'Households', 'Collection rate', 'Missed', 'GPS verified', 'Reports', 'Upheld disputes', 'Resident complaints', 'Last sync', '']}>
             {data.collectors.map((c) => (
               <tr key={c.id} className={cx(!c.active && 'text-ink-2')}>
                 <td className="whitespace-nowrap">
@@ -334,6 +344,8 @@ function Detail() {
                 <td className={cx('tabular-nums', c.stats.missed > 0 && 'font-semibold text-bad')}>{c.stats.missed}</td>
                 <td>{pct(c.stats.verifiedRate)}</td>
                 <td className="tabular-nums">{c.stats.reports}</td>
+                <td className={cx('tabular-nums', c.stats.upheldDisputes > 0 && 'font-semibold text-bad')}>{c.stats.upheldDisputes ?? 0}</td>
+                <td className={cx('tabular-nums', c.stats.residentComplaints > 0 && 'font-semibold text-warn')}>{c.stats.residentComplaints ?? 0}</td>
                 <td className="text-[13px] text-ink-2">{ago(c.last_sync_at)}</td>
                 <td className="text-right">
                   {canEdit && (

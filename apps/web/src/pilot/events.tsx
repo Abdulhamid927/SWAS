@@ -1,5 +1,5 @@
 /* Icons for server events (notifications and the activity list) */
-import { CloudUpload, MapPinOff, Megaphone, CircleCheck, UserPlus, UserX, QrCode, Copy, ShieldOff, Bell, LogIn, LogOut, type LucideIcon } from 'lucide-react'
+import { CloudUpload, MapPinOff, Megaphone, CircleCheck, UserPlus, UserX, QrCode, Copy, ShieldOff, Bell, LogIn, LogOut, House, MessageSquareWarning, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { cx } from '../components/ui'
 
 const map: Record<string, { icon: LucideIcon; tint: string }> = {
@@ -14,6 +14,10 @@ const map: Record<string, { icon: LucideIcon; tint: string }> = {
   resident_erased: { icon: ShieldOff, tint: 'bg-idle-50 text-idle' },
   signin: { icon: LogIn, tint: 'bg-good-50 text-good' },
   signout: { icon: LogOut, tint: 'bg-idle-50 text-idle' },
+  // Residents: sign-ups and decisions on them, their reports, their disputed pickups
+  resident: { icon: House, tint: 'bg-info-50 text-info' },
+  resident_report: { icon: MessageSquareWarning, tint: 'bg-accent-50 text-accent-dark' },
+  dispute: { icon: ShieldQuestion, tint: 'bg-warn-50 text-warn' },
 }
 
 export function EventIcon({ kind }: { kind: string }) {

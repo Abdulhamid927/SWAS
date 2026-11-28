@@ -150,6 +150,10 @@ export interface Collector {
   scans_total: number
   scans_today: number
   reports: number
+  /** Residents' disputes about this collector that the office upheld (the pickup didn't happen) */
+  upheld_disputes: number
+  /** Residents' "Problem with the collector" reports about them */
+  resident_complaints: number
   /** pending: signed up in the app and confirmed their email, waiting for an admin */
   status: 'pending' | 'approved'
   self_signup: boolean
@@ -239,6 +243,16 @@ export interface HouseholdDetail {
   bins: Bin[]
   photos: Photo[]
   scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; reason: string | null; bin_code: string; collector_name: string }[]
+  /** The household's sign-in to the residents' dashboard (null: none yet) */
+  residentAccount: ResidentAccount | null
+}
+
+export interface ResidentAccount {
+  id: string
+  email: string
+  status: 'pending' | 'approved'
+  first_signed_in_at: string | null
+  last_seen_at: string | null
 }
 
 export type ScanResult = 'collected' | 'unverified' | 'not_collected'
@@ -271,22 +285,82 @@ export interface DueRow {
   status: 'collected' | 'missed' | 'pending'
 }
 
+/** Reports residents can't have sent to a collector as a job (same list as the server's NEVER_A_JOB) */
+export const NEVER_A_JOB = ['Disputed pickup', 'Problem with the collector']
+
+export type ReportStatus = 'open' | 'in_progress' | 'resolved'
+
 export interface Report {
   id: string
   kind: string
-  status: 'open' | 'resolved'
+  status: ReportStatus
   note: string | null
-  lat: number
-  lng: number
+  lat: number | null
+  lng: number | null
   reported_at: string
   received_at: string
   resolved_at: string | null
   resolution: string | null
-  collector_name: string
+  /** Who sent it: a collector from the app, or a resident from their dashboard */
+  reporter: 'collector' | 'resident'
+  /** The collector who sent it (null for residents' reports) */
+  collector_id: string | null
+  collector_name: string | null
   bin_code: string | null
   property_id?: string | null
   address: string | null
   photos?: { id: string; type: string }[] | null
+  /** Residents' reports: who made it (office only) */
+  reported_by: { name: string | null; property_id: string | null; address: string | null } | null
+  /** The collector the report is about (disputes, problems with the collector) */
+  subject_collector: { id: string; name: string; code: string } | null
+  /** Sent to a collector as a job */
+  job: { collector_id: string; collector_name: string | null; instruction: string | null; sent_at: string; done_at: string | null; note: string | null } | null
+  scan_id: string | null
+  missed_date: string | null
+  dispute_decision: 'confirmed' | 'not_happened' | null
+  decided_at: string | null
+}
+
+export interface ReportDetail {
+  report: Report
+  photos: Photo[]
+  replies: { at: string; body: string; admin_name: string | null }[]
+  /** The pickup a dispute is about */
+  scan: { id: string; scanned_at: string; result: ScanResult; original_result: ScanResult | null; collector_name: string | null; collector_code: string | null } | null
+}
+
+/** What the Review page and the menu badge count */
+export interface ReviewCounts {
+  duplicates: number
+  corrections: number
+  signups: number
+  disputes: number
+  residentReports: number
+}
+
+/** A resident who signed themselves up and confirmed their email, waiting for the office */
+export interface Signup {
+  id: string
+  name: string
+  email: string
+  phone: string
+  created_at: string
+  signup: { address?: string; district?: string | null; lat?: number; lng?: number; accuracy?: number | null; bins?: { wasteType: string; size: string }[]; accessNote?: string | null; consentAt?: string } | null
+  /** Registered households within the duplicate distance of the pin, nearest first */
+  nearby: { id: string; address: string; distance_m: number; has_account: boolean }[]
+}
+
+/** Residents' complaints and disputes about one collector (GET /collectors/:id) */
+export interface CollectorComplaint {
+  id: string
+  kind: string
+  reported_at: string
+  status: ReportStatus
+  dispute_decision: 'confirmed' | 'not_happened' | null
+  from: string | null
+  property_id: string | null
+  address: string | null
 }
 
 export interface Area {
@@ -344,7 +418,7 @@ export interface QrDetail {
   onBinNow: boolean
   scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; accuracy: number | null; lat: number | null; lng: number | null; reason: string | null; collector_name: string }[]
   /** Collectors' "wrong label" reports on the bin while this label was on it */
-  reports: { id: string; kind: string; status: 'open' | 'resolved'; note: string | null; reported_at: string; collector_name: string | null }[]
+  reports: { id: string; kind: string; status: ReportStatus; note: string | null; reported_at: string; collector_name: string | null }[]
 }
 
 /** Every bin, for picking one to put a label on */

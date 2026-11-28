@@ -3,7 +3,7 @@ import { NavLink } from 'react-router'
 import { signOut, useSession } from '../auth/auth'
 import { LayoutGrid, Users, CircleUserRound, QrCode, Megaphone, Map as MapIcon, CalendarDays, PanelLeftClose, PanelLeftOpen, X, KeyRound, LogOut, Home, ListChecks, FileBarChart, Hexagon, LifeBuoy, ShieldCheck, ScrollText, ClipboardCheck, Building2, type LucideIcon } from 'lucide-react'
 import { cx } from '../components/ui'
-import { useApi, type Collector, type Report } from '../pilot/api'
+import { useApi, type Collector, type Report, type ReviewCounts } from '../pilot/api'
 
 interface NavItem {
   to: string
@@ -56,10 +56,10 @@ function useBadges(): Record<string, number | undefined> {
   const signedIn = useSession()?.source === 'api'
   const cols = useApi<{ collectors: Collector[] }>(signedIn ? '/collectors' : null, { pollMs: 60_000 })
   const reps = useApi<{ reports: Report[] }>(signedIn ? '/reports' : null, { pollMs: 60_000 })
-  const rev = useApi<{ duplicates: number; corrections: number }>(signedIn ? '/review/counts' : null, { pollMs: 60_000 })
+  const rev = useApi<ReviewCounts>(signedIn ? '/review/counts' : null, { pollMs: 60_000 })
   const waiting = (cols.data?.collectors ?? []).filter((c) => c.status === 'pending').length
   const open = (reps.data?.reports ?? []).filter((r) => r.status === 'open').length
-  const toReview = (rev.data?.duplicates ?? 0) + (rev.data?.corrections ?? 0)
+  const toReview = (rev.data?.duplicates ?? 0) + (rev.data?.corrections ?? 0) + (rev.data?.signups ?? 0)
   return { '/collectors': waiting || undefined, '/reports': open || undefined, '/review': toReview || undefined }
 }
 

@@ -5,7 +5,7 @@
 ------------------------------------------------------------------- */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ShieldCheck, ShieldAlert, Download, Search, ChevronDown, Smartphone, UserRound, Cog, Loader2 } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, Download, Search, ChevronDown, Smartphone, UserRound, Cog, Loader2, House } from 'lucide-react'
 import { Card, cx } from '../../components/ui'
 import { inputCls, pillSelectCls } from '../../components/form'
 import { apiUrl, useApi } from '../api'
@@ -14,7 +14,7 @@ import { PageHeader, PilotGate, ErrorLine, Empty, Loading, fmtDateTime, todayLoc
 interface Entry {
   id: number
   at: string
-  actor_kind: 'admin' | 'collector' | 'system'
+  actor_kind: 'admin' | 'collector' | 'resident' | 'system'
   actor_id: string | null
   actor_name: string
   action: string
@@ -32,6 +32,8 @@ const WHAT: [string, string][] = [
   ['', 'Everything'],
   ['household', 'Households'],
   ['resident', 'Residents'],
+  ['resident_account', 'Resident accounts'],
+  ['report', 'Reports'],
   ['collector', 'Collectors'],
   ['sign_in', 'Sign-ins and sign-outs'],
   ['admin', 'Admin team'],
@@ -110,7 +112,7 @@ function Inner() {
             {(list.data?.actors ?? []).map((a) => (
               <option key={a.actor_id} value={a.actor_id}>
                 {a.actor_name}
-                {a.actor_kind === 'collector' ? ' (collector)' : ''}
+                {a.actor_kind === 'collector' ? ' (collector)' : a.actor_kind === 'resident' ? ' (resident)' : ''}
               </option>
             ))}
           </select>
@@ -207,23 +209,23 @@ function ChainStatus({ v, loading, onCheck }: { v: Verify | undefined | null; lo
   )
 }
 
-const KIND_ICON = { admin: UserRound, collector: Smartphone, system: Cog }
+const KIND_ICON = { admin: UserRound, collector: Smartphone, resident: House, system: Cog }
 
 function Row({ e }: { e: Entry }) {
   const [open, setOpen] = useState(false)
-  const Icon = KIND_ICON[e.actor_kind]
+  const Icon = KIND_ICON[e.actor_kind] ?? UserRound
   const changes = diff(e.before, e.after)
   const hasDetail = changes.length > 0 || !!e.after || !!e.before
   return (
     <li className="border-b border-line last:border-0">
       <button type="button" aria-expanded={open} disabled={!hasDetail} onClick={() => setOpen((o) => !o)} className={cx('flex w-full items-start gap-3 px-5 py-3 text-left', hasDetail && 'hover:bg-sunken/60')}>
-        <span className={cx('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', e.actor_kind === 'system' ? 'bg-warn-50 text-warn' : e.actor_kind === 'collector' ? 'bg-accent-50 text-accent-dark' : 'bg-brand-50 text-brand')}>
+        <span className={cx('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', e.actor_kind === 'system' ? 'bg-warn-50 text-warn' : e.actor_kind === 'collector' ? 'bg-accent-50 text-accent-dark' : e.actor_kind === 'resident' ? 'bg-info-50 text-info' : 'bg-brand-50 text-brand')}>
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[14px]">{e.summary}</span>
           <span className="block text-[12px] text-ink-2">
-            {e.actor_name} · {fmtDateTime(e.at)}
+            {e.actor_kind === 'resident' ? `Resident ${e.actor_name}` : e.actor_name} · {fmtDateTime(e.at)}
           </span>
         </span>
         {hasDetail && <ChevronDown className={cx('mt-1 size-4 shrink-0 text-ink-3 transition-transform', open && 'rotate-180')} />}
