@@ -318,4 +318,68 @@ update qr_codes set delivered_at = linked_at, placed_on = 'bin' where state = 'l
 alter table reports drop constraint reports_kind_check;--;
 alter table reports add constraint reports_kind_check check (kind in ('Overflow', 'Illegal dumping', 'Damaged bin', 'Missed pickup', 'Full bin', 'Wrong label'))
 `,
+  // 11: residents' accounts; reports from residents and bin scans, replies, disputes and jobs
+  `
+create table resident_accounts (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  name text not null,
+  phone text not null,
+  property_id uuid references properties(id),
+  resident_row_id uuid references residents(id),
+  status text not null check (status in ('pending', 'approved', 'rejected')),
+  reject_reason text,
+  self_signup boolean not null default false,
+  signup jsonb,
+  email_verified_at timestamptz,
+  first_signed_in_at timestamptz,
+  last_seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  created_by_admin uuid references admins(id),
+  decided_at timestamptz,
+  decided_by uuid references admins(id),
+  closed_at timestamptz
+);--;
+create unique index resident_accounts_email on resident_accounts (lower(email)) where closed_at is null;--;
+create unique index resident_accounts_household on resident_accounts (property_id) where closed_at is null and status <> 'rejected' and property_id is not null;--;
+alter table login_codes alter column collector_id drop not null;--;
+alter table login_codes add column resident_id uuid references resident_accounts(id) on delete cascade;--;
+alter table login_codes add constraint login_codes_one_owner check ((collector_id is not null) <> (resident_id is not null));--;
+create index login_codes_resident on login_codes (resident_id, created_at desc);--;
+alter table sessions drop constraint sessions_kind_check;--;
+alter table sessions add constraint sessions_kind_check check (kind in ('admin', 'collector', 'resident'));--;
+alter table audit_log drop constraint audit_log_actor_kind_check;--;
+alter table audit_log add constraint audit_log_actor_kind_check check (actor_kind in ('admin', 'collector', 'resident', 'system'));--;
+alter table reports add column reporter text not null default 'collector' check (reporter in ('collector', 'resident', 'anonymous'));--;
+alter table reports add column resident_id uuid references resident_accounts(id);--;
+alter table reports add column subject_collector_id uuid references collectors(id);--;
+alter table reports add column scan_id uuid references scans(id);--;
+alter table reports add column missed_date date;--;
+alter table reports add column caller_name text;--;
+alter table reports add column caller_phone text;--;
+alter table reports add column dispute_decision text check (dispute_decision in ('confirmed', 'not_happened'));--;
+alter table reports add column decided_by uuid references admins(id);--;
+alter table reports add column decided_at timestamptz;--;
+alter table reports add column job_collector_id uuid references collectors(id);--;
+alter table reports add column job_instruction text;--;
+alter table reports add column job_sent_at timestamptz;--;
+alter table reports add column job_done_at timestamptz;--;
+alter table reports add column job_note text;--;
+alter table reports alter column collector_id drop not null;--;
+alter table reports add constraint reports_collector_needed check (reporter <> 'collector' or collector_id is not null);--;
+alter table reports drop constraint reports_status_check;--;
+alter table reports add constraint reports_status_check check (status in ('open', 'in_progress', 'resolved'));--;
+alter table reports drop constraint reports_kind_check;--;
+alter table reports add constraint reports_kind_check check (kind in ('Overflow', 'Illegal dumping', 'Damaged bin', 'Missed pickup', 'Full bin', 'Wrong label', 'Problem with the collector', 'Bin damaged or stolen', 'Label torn or missing', 'Neighbour hiding bins or blocking collectors', 'Safety or something else', 'Disputed pickup'));--;
+create unique index reports_one_dispute on reports (scan_id) where kind = 'Disputed pickup';--;
+create index reports_job_open on reports (job_collector_id) where job_done_at is null;--;
+create table report_replies (
+  id bigint generated always as identity primary key,
+  report_id uuid not null references reports(id),
+  at timestamptz not null default now(),
+  admin_id uuid not null references admins(id),
+  body text not null
+);--;
+create index report_replies_report on report_replies (report_id, at)
+`,
 ]

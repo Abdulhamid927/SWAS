@@ -1026,6 +1026,19 @@ describe('sign-ins and sign-outs in Live activity', () => {
   })
 })
 
+describe('residents: database', () => {
+  test('a resident report needs no collector, a collector report still does', async () => {
+    const acc = (await db.one<{ id: string }>(`insert into resident_accounts (email, name, phone, status) values ('ada.test@example.com', 'Ada Test', '08000000001', 'pending') returning id`))!
+    await db.query(`insert into reports (id, kind, reporter, resident_id, reported_at) values ($1, 'Full bin', 'resident', $2, now())`, [randomUUID(), acc.id])
+    await assert.rejects(db.query(`insert into reports (id, kind, reported_at) values ($1, 'Full bin', now())`, [randomUUID()]))
+    await assert.rejects(db.query(`insert into resident_accounts (email, name, phone, status) values ('ADA.TEST@example.com', 'Copy', '08000000002', 'pending')`))
+    const s = await db.one<{ n: number }>(`select count(*)::int as n from reports where status = 'in_progress'`)
+    assert.equal(s!.n, 0)
+    await db.query(`delete from reports where resident_id = $1`, [acc.id])
+    await db.query(`delete from resident_accounts where id = $1`, [acc.id])
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {
