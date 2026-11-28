@@ -26,8 +26,8 @@ type WasteType = (typeof WASTE_TYPES)[number]
 type Size = (typeof SIZES)[number]
 /** Same distance the server uses to flag a possible duplicate */
 const DUPLICATE_M = 20
-/** A light check before the server's own */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** A light check on an email address before the server's own (Add household, Resident account) */
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /* ---------------- small shared pieces ---------------- */
 
@@ -134,6 +134,81 @@ export function Err({ children }: { children: ReactNode }) {
   return children ? <p className="text-[13px] font-medium text-bad">{children}</p> : null
 }
 
+/* ---------------- shared by Add household and Approve sign-up ---------------- */
+
+/** The map for placing a household's pin: drawn areas (the pin's one highlighted) and registered households as grey dots */
+function PinMap({ height, areas, highlight, households, pin, onMapClick }: { height: number; areas: Area[]; highlight?: string; households: HouseholdRow[]; pin: [number, number] | null; onMapClick: (p: [number, number]) => void }) {
+  return (
+    <PilotMap
+      height={height}
+      areas={areas.map((a) => ({ id: a.id, name: a.name, polygon: a.polygon, highlight: a.id === highlight }))}
+      points={households.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: '#8a9190', label: h.address }))}
+      pin={pin}
+      onMapClick={onMapClick}
+    />
+  )
+}
+
+/** Collection days, Monday first, with quick presets.
+    required: no days is an error (Add household); otherwise it's fine and can be set later (Approve sign-up). */
+export function DaysPicker({ days, setDays, required = false }: { days: number[]; setDays: React.Dispatch<React.SetStateAction<number[]>>; required?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[13px] font-semibold">Collection days</span>
+      <div className="flex flex-wrap gap-1.5">
+        {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+          const on = days.includes(d)
+          return (
+            <button key={d} type="button" aria-pressed={on} onClick={() => setDays((s) => (on ? s.filter((x) => x !== d) : [...s, d]))} className={cx('h-10 w-12 rounded-full text-[13px] font-semibold transition-colors', on ? 'swas-gloss bg-brand text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
+              {DAY_SHORT[d]}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {DAY_PRESETS.map(([label, v]) => (
+          <button key={label} type="button" onClick={() => setDays(v)} className="rounded-full border border-line px-3 py-1 text-[12px] font-medium text-ink-2 hover:border-brand hover:text-brand">
+            {label}
+          </button>
+        ))}
+      </div>
+      {!days.length && (required ? <span className="text-[12px] font-medium text-bad">Choose at least one day</span> : <span className="text-[12px] text-ink-2">No days yet. You can set them later on the household page.</span>)}
+    </div>
+  )
+}
+
+/** The bins of a new household, each with its waste type and size, up to 6.
+    labels: pick or make each bin's label (Add household). canBeEmpty: every bin can be removed (Approve sign-up); otherwise one always stays. */
+export function BinsEditor({ bins, setBins, labels = false, canBeEmpty = false }: { bins: DraftBin[]; setBins: React.Dispatch<React.SetStateAction<DraftBin[]>>; labels?: boolean; canBeEmpty?: boolean }) {
+  const taken = bins.map((b) => b.qrCode).filter((c) => c && c !== NEW_LABEL)
+  const change = (key: number, patch: Partial<DraftBin>) => setBins((s) => s.map((x) => (x.key === key ? { ...x, ...patch } : x)))
+  return (
+    <>
+      {bins.map((b, i) => (
+        <div key={b.key} className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-semibold">Bin {i + 1}</span>
+            {(canBeEmpty || bins.length > 1) && (
+              <button type="button" onClick={() => setBins((s) => s.filter((x) => x.key !== b.key))} aria-label={`Remove bin ${i + 1}`} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-bad-50 hover:text-bad">
+                <Trash2 className="size-4" />
+              </button>
+            )}
+          </div>
+          <Choice label="Waste type" options={WASTE_TYPES} value={b.wasteType} onChange={(v) => change(b.key, { wasteType: v })} />
+          <Choice label="Size" options={SIZES} value={b.size} onChange={(v) => change(b.key, { size: v })} />
+          {labels && <LabelSelect value={b.qrCode} taken={taken} allowNew onChange={(v) => change(b.key, { qrCode: v })} />}
+        </div>
+      ))}
+      {canBeEmpty && !bins.length && <p className="text-[13px] text-ink-2">No bins. You can add them later on the household page.</p>}
+      {bins.length < 6 && (
+        <button type="button" onClick={() => setBins((s) => [...s, { key: Math.max(0, ...s.map((x) => x.key)) + 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
+          <Plus className="size-4" /> Add another bin
+        </button>
+      )}
+    </>
+  )
+}
+
 /* ---------------- add a household ---------------- */
 
 interface DraftBin {
@@ -194,7 +269,6 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const residentOk = !withResident || (name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && consent)
   const emailOk = !email.trim() || EMAIL_RE.test(email.trim())
   const ok = !!pin && address.trim().length >= 3 && days.length > 0 && residentOk && emailOk
-  const taken = bins.map((b) => b.qrCode).filter((c) => c && c !== NEW_LABEL)
 
   const useMyLocation = () => {
     if (!navigator.geolocation) return
@@ -263,13 +337,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
               <Crosshair className="size-4" /> {locating ? 'Finding you…' : 'Use my location'}
             </button>
           </div>
-          <PilotMap
-            height={260}
-            areas={areaList.map((a) => ({ id: a.id, name: a.name, polygon: a.polygon, highlight: a.id === area?.id }))}
-            points={all.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: '#8a9190', label: h.address }))}
-            pin={pin}
-            onMapClick={(p) => (setPin(p), setAccuracy(null))}
-          />
+          <PinMap height={260} areas={areaList} highlight={area?.id} households={all} pin={pin} onMapClick={(p) => (setPin(p), setAccuracy(null))} />
           <p className="text-[12px] text-ink-2">
             {pin ? `Pin at ${pin[0].toFixed(5)}, ${pin[1].toFixed(5)} · ${area ? `inside ${area.name}` : 'outside every pilot area'}. Click again to move it.` : 'Click the map where the household’s gate is. Grey dots are households already registered.'}
           </p>
@@ -292,27 +360,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
         {/* When and who */}
         <section className="flex flex-col gap-3">
           <h3 className="text-[15px] font-semibold">Collection</h3>
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold">Collection days</span>
-            <div className="flex flex-wrap gap-1.5">
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-                const on = days.includes(d)
-                return (
-                  <button key={d} type="button" aria-pressed={on} onClick={() => setDays((s) => (on ? s.filter((x) => x !== d) : [...s, d]))} className={cx('h-10 w-12 rounded-full text-[13px] font-semibold transition-colors', on ? 'swas-gloss bg-brand text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
-                    {DAY_SHORT[d]}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {DAY_PRESETS.map(([label, v]) => (
-                <button key={label} type="button" onClick={() => setDays(v)} className="rounded-full border border-line px-3 py-1 text-[12px] font-medium text-ink-2 hover:border-brand hover:text-brand">
-                  {label}
-                </button>
-              ))}
-            </div>
-            {!days.length && <span className="text-[12px] font-medium text-bad">Choose at least one day</span>}
-          </div>
+          <DaysPicker days={days} setDays={setDays} required />
           <Field label="Collector" error={!chosen && 'On nobody’s round until you choose a collector.'}>
             <select value={chosen} onChange={(e) => setCollectorId(e.target.value)} disabled={working.loading} className={cx(inputCls, 'cursor-pointer')}>
               <option value="">No collector yet</option>
@@ -339,26 +387,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
             <h3 className="text-[15px] font-semibold">Bins</h3>
             <span className="text-[12px] text-ink-2">Each bin gets its own label</span>
           </div>
-          {bins.map((b, i) => (
-            <div key={b.key} className="flex flex-col gap-3 rounded-2xl border border-line p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[14px] font-semibold">Bin {i + 1}</span>
-                {bins.length > 1 && (
-                  <button type="button" onClick={() => setBins((s) => s.filter((x) => x.key !== b.key))} aria-label={`Remove bin ${i + 1}`} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-bad-50 hover:text-bad">
-                    <Trash2 className="size-4" />
-                  </button>
-                )}
-              </div>
-              <Choice label="Waste type" options={WASTE_TYPES} value={b.wasteType} onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, wasteType: v } : x)))} />
-              <Choice label="Size" options={SIZES} value={b.size} onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, size: v } : x)))} />
-              <LabelSelect value={b.qrCode} taken={taken} allowNew onChange={(v) => setBins((s) => s.map((x) => (x.key === b.key ? { ...x, qrCode: v } : x)))} />
-            </div>
-          ))}
-          {bins.length < 6 && (
-            <button type="button" onClick={() => setBins((s) => [...s, { key: Math.max(0, ...s.map((x) => x.key)) + 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
-              <Plus className="size-4" /> Add another bin
-            </button>
-          )}
+          <BinsEditor bins={bins} setBins={setBins} labels />
           <p className="text-[12px] text-ink-2">The bins sit at the pin for now. The collector’s first scan at each bin sets its exact spot, so later scans are checked against it.</p>
         </section>
 
@@ -467,13 +496,7 @@ export function ApproveSignupDrawer({ s, onClose, onDone }: { s: Signup; onClose
       <div className="flex flex-col gap-6">
         <section className="flex flex-col gap-3">
           <h3 className="text-[15px] font-semibold">Where is it?</h3>
-          <PilotMap
-            height={240}
-            areas={areaList.map((a) => ({ id: a.id, name: a.name, polygon: a.polygon, highlight: a.id === area?.id }))}
-            points={all.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng, color: '#8a9190', label: h.address }))}
-            pin={pin}
-            onMapClick={setPin}
-          />
+          <PinMap height={240} areas={areaList} highlight={area?.id} households={all} pin={pin} onMapClick={setPin} />
           <p className="text-[12px] text-ink-2">
             {pin ? `Pin at ${pin[0].toFixed(5)}, ${pin[1].toFixed(5)} · ${area ? `inside ${area.name}` : 'outside any area'}. ${moved ? 'Moved from where the resident put it.' : 'Where the resident put it.'} Click to move it.` : 'The resident didn’t put a pin. Click the map where the gate is.'}
           </p>
@@ -493,27 +516,7 @@ export function ApproveSignupDrawer({ s, onClose, onDone }: { s: Signup; onClose
 
         <section className="flex flex-col gap-3">
           <h3 className="text-[15px] font-semibold">Collection</h3>
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold">Collection days</span>
-            <div className="flex flex-wrap gap-1.5">
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-                const on = days.includes(d)
-                return (
-                  <button key={d} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== d) : [...x, d]))} className={cx('h-10 w-12 rounded-full text-[13px] font-semibold transition-colors', on ? 'swas-gloss bg-brand text-white' : 'bg-sunken text-ink-2 hover:text-ink')}>
-                    {DAY_SHORT[d]}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {DAY_PRESETS.map(([label, v]) => (
-                <button key={label} type="button" onClick={() => setDays(v)} className="rounded-full border border-line px-3 py-1 text-[12px] font-medium text-ink-2 hover:border-brand hover:text-brand">
-                  {label}
-                </button>
-              ))}
-            </div>
-            {!days.length && <span className="text-[12px] text-ink-2">No days yet. You can set them later on the household page.</span>}
-          </div>
+          <DaysPicker days={days} setDays={setDays} />
           <Field label="Collector">
             <select value={collectorId} onChange={(e) => setCollectorId(e.target.value)} disabled={working.loading} className={cx(inputCls, 'cursor-pointer')}>
               <option value="">Not on a round</option>
@@ -534,24 +537,7 @@ export function ApproveSignupDrawer({ s, onClose, onDone }: { s: Signup; onClose
             <h3 className="text-[15px] font-semibold">Bins</h3>
             <span className="text-[12px] text-ink-2">A new label is made for each one</span>
           </div>
-          {bins.map((b, i) => (
-            <div key={b.key} className="flex flex-col gap-3 rounded-2xl border border-line p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[14px] font-semibold">Bin {i + 1}</span>
-                <button type="button" onClick={() => setBins((x) => x.filter((y) => y.key !== b.key))} aria-label={`Remove bin ${i + 1}`} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-bad-50 hover:text-bad">
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-              <Choice label="Waste type" options={WASTE_TYPES} value={b.wasteType} onChange={(v) => setBins((x) => x.map((y) => (y.key === b.key ? { ...y, wasteType: v } : y)))} />
-              <Choice label="Size" options={SIZES} value={b.size} onChange={(v) => setBins((x) => x.map((y) => (y.key === b.key ? { ...y, size: v } : y)))} />
-            </div>
-          ))}
-          {!bins.length && <p className="text-[13px] text-ink-2">No bins. You can add them later on the household page.</p>}
-          {bins.length < 6 && (
-            <button type="button" onClick={() => setBins((x) => [...x, { key: Math.max(0, ...x.map((y) => y.key)) + 1, wasteType: 'General', size: '240 L', qrCode: NEW_LABEL }])} className="inline-flex items-center gap-1.5 self-start rounded-full border border-dashed border-line px-4 py-2 text-[13px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
-              <Plus className="size-4" /> Add another bin
-            </button>
-          )}
+          <BinsEditor bins={bins} setBins={setBins} canBeEmpty />
         </section>
         <Err>{err}</Err>
       </div>

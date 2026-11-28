@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck, Mail, Send } from 'lucide-react'
 import { useRole } from '../../auth/auth'
-import { AddBinDialog, AddHouseholdDrawer, AssignDialog, DeliverDialog, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
+import { AddBinDialog, AddHouseholdDrawer, AssignDialog, DeliverDialog, EMAIL_RE, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls, pillSelectCls } from '../../components/form'
@@ -650,7 +650,7 @@ function ResidentAccountCard({ householdId, account, canEdit, onSaved }: { house
   const startEdit = () => (setEmail(account?.email ?? ''), setErr(null), setEditing(true))
   const save = async () => {
     const v = email.trim()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return setErr('That doesn’t look like an email address.')
+    if (!EMAIL_RE.test(v)) return setErr('That doesn’t look like an email address.')
     setBusy('save')
     setErr(null)
     try {

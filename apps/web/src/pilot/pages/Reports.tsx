@@ -307,7 +307,8 @@ function DisputeCard({ r, scan, canAct, onDone }: { r: Report; scan: ReportDetai
       await api(`/reports/${r.id}/dispute`, { body: { decision, note: note.trim() } })
       onDone(decision === 'not_happened' ? 'Dispute upheld. The pickup no longer counts as collected.' : 'Pickup confirmed. The record stays as it is.')
     } catch (e) {
-      setErr((e as ApiError).status === 409 ? 'Someone already decided on this one. Refresh to see the latest.' : (e as ApiError).message)
+      // The server says why (already resolved, or not a disputed pickup); fall back only if it gave no words
+      setErr((e as ApiError).message || 'Someone already decided on this one. Refresh to see the latest.')
       setBusy(false)
     }
   }
@@ -536,7 +537,8 @@ function JobDialog({ r, onClose, onDone }: { r: Report; onClose: () => void; onD
       onDone(`Sent to ${c?.name ?? 'the collector'}. It reaches their app at the next sync.`)
     } catch (e) {
       const a = e as ApiError
-      setErr(a.status === 409 ? 'This report is already resolved, so it can’t be sent.' : a.status === 400 ? 'That collector can’t take jobs: they need to be approved and switched on. Choose another.' : a.message)
+      // 409 is either "already resolved" or "can't be sent to a collector": show the server's own words
+      setErr(a.status === 400 ? 'That collector can’t take jobs: they need to be approved and switched on. Choose another.' : a.message || 'This report can’t be sent right now. Refresh to see the latest.')
       setBusy(false)
     }
   }
