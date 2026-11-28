@@ -185,6 +185,16 @@ const correction: Rule['load'] = async (db, req) => {
   return { label: `${KIND_LABEL[c.kind as keyof typeof KIND_LABEL]} for ${cur?.label ?? 'a removed record'} (asked by ${c.collector})`, state: { status: c.status, value: valueWords(c.kind, cur?.value ?? null), asked_for: valueWords(c.kind, c.to_value) } }
 }
 
+// A resident sign-up: only the household's address (never name, email or phone). For approve, `after` also names the new household.
+const signup: Rule['load'] = async (db, req) => {
+  const a = await db.one(
+    `select a.status, a.reject_reason, a.signup->>'address' as address, p.address as household
+       from resident_accounts a left join properties p on p.id = a.property_id where a.id = $1`,
+    [id(req)],
+  )
+  return a && { label: `the sign-up for ${a.household ?? a.address ?? 'an address'}`, state: { status: a.status, household: a.household ?? 'none yet', reason: a.reject_reason } }
+}
+
 /** Every admin change, keyed by "METHOD /route". Routes not listed (marking notifications read) aren't recorded. */
 /** "new" in a label field: the server made the label */
 const isNew = (v: unknown) => typeof v === 'string' && v.trim().toLowerCase() === 'new'
@@ -225,6 +235,9 @@ const RULES: Record<string, Rule> = {
   'POST /api/review/duplicates/:id/separate': { action: 'duplicate.separate', entity: 'household', load: duplicate, summary: (l) => `Marked ${l} as different places` },
   'POST /api/review/corrections/:id/approve': { action: 'correction.approve', entity: 'correction', load: correction, summary: (l, _r, b, a) => `Approved a correction: ${l}, ${b?.state.value} → ${a?.state.value}` },
   'POST /api/review/corrections/:id/reject': { action: 'correction.reject', entity: 'correction', load: correction, summary: (l, r) => `Rejected a correction: ${l}. Reason: ${String(body(r).note ?? '').slice(0, 200)}` },
+  'POST /api/review/signups/:id/approve': { action: 'resident.approve', entity: 'resident_account', load: signup, summary: (l, _r, _b, a) => `Approved ${l} as a new household at ${a?.state.household ?? 'a new address'}, with labels waiting to print` },
+  'POST /api/review/signups/:id/link': { action: 'resident.link', entity: 'resident_account', load: signup, summary: (l, _r, _b, a) => `Linked ${l} to the existing household ${a?.state.household}` },
+  'POST /api/review/signups/:id/reject': { action: 'resident.reject', entity: 'resident_account', load: signup, summary: (l, r) => `Rejected ${l}. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
   'PUT /api/collectors/:id/contractor': { action: 'collector.contractor', entity: 'collector', load: collector, summary: (l, _r, b, a) => `Moved ${l} from ${b?.state.contractor === 'none' ? 'no contractor' : b?.state.contractor} to ${a?.state.contractor === 'none' ? 'no contractor' : a?.state.contractor}` },
   'POST /api/contractors': { action: 'contractor.add', entity: 'contractor', summary: (_l, r) => `Added contractor ${String(body(r).name ?? '')}` },
   'PATCH /api/contractors/:id': { action: 'contractor.edit', entity: 'contractor', load: contractor, summary: (l) => `Edited contractor ${l}` },

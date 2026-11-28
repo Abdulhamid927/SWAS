@@ -10,7 +10,8 @@ export interface SignedInUser {
 }
 
 const PLACE: Record<SignedInUser['kind'], string> = { admin: 'the dashboard', collector: 'the app', resident: 'the residents’ dashboard' }
-const LINK: Record<SignedInUser['kind'], string> = { admin: '/audit', collector: '/collectors', resident: '/residents' }
+// A resident's sign-in links to their household page (when they have one), not a page of its own
+const LINK: Record<'admin' | 'collector', string> = { admin: '/audit', collector: '/collectors' }
 
 /**
  * Record that someone signed in or out.
@@ -18,7 +19,7 @@ const LINK: Record<SignedInUser['kind'], string> = { admin: '/audit', collector:
  * (sign-ins happen all day), unless `alert` is set, e.g. a collector's first ever sign-in.
  * Never throws: a problem writing the record must not stop anyone signing in or out.
  */
-export async function recordSignIn(db: Db, who: SignedInUser, out: boolean, opts: { detail?: string; alert?: boolean } = {}) {
+export async function recordSignIn(db: Db, who: SignedInUser, out: boolean, opts: { detail?: string; alert?: boolean; propertyId?: string | null } = {}) {
   const place = PLACE[who.kind]
   try {
     await writeAudit(db, {
@@ -31,7 +32,7 @@ export async function recordSignIn(db: Db, who: SignedInUser, out: boolean, opts
       entityId: who.id,
       summary: out ? `Signed out of ${place}` : `Signed in to ${place}`,
     })
-    await addEvent(db, out ? 'signout' : 'signin', `${who.name} ${out ? 'signed out of' : 'signed in to'} ${place}`, { detail: opts.detail, link: LINK[who.kind], read: !opts.alert })
+    await addEvent(db, out ? 'signout' : 'signin', `${who.name} ${out ? 'signed out of' : 'signed in to'} ${place}`, { detail: opts.detail, link: who.kind === 'resident' ? (opts.propertyId ? `/households/${opts.propertyId}` : undefined) : LINK[who.kind], read: !opts.alert })
   } catch (e) {
     console.error('Could not record a sign-in or sign-out', e)
   }

@@ -14,6 +14,7 @@ import { BadRequestException, CanActivate, ConflictException, ExecutionContext, 
 import type { Request } from 'express'
 import { randomInt } from 'node:crypto'
 import { Db } from './db'
+import { writeAudit } from './audit'
 import { addEvent } from './events'
 import { recordSignIn } from './signins'
 import { newToken, sha256, verifyPassword } from './lib'
@@ -212,8 +213,8 @@ export class AuthService {
 
   /** Finds a resident account by email and stops sign-in for unknown or rejected accounts, with a clear reason */
   private async residentByEmail(email: string) {
-    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; propertyId: string | null }>(
-      'select id, name, email, status, reject_reason, property_id as "propertyId" from resident_accounts where lower(email) = $1 and closed_at is null',
+    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; propertyId: string | null; email_verified_at: string | null; self_signup: boolean; signup: { address?: string } | null }>(
+      'select id, name, email, status, reject_reason, property_id as "propertyId", email_verified_at, self_signup, signup from resident_accounts where lower(email) = $1 and closed_at is null',
       [email.trim().toLowerCase()],
     )
     if (!r) throw new NotFoundException({ code: 'not_found', message: RES_UNKNOWN })
@@ -221,6 +222,33 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'rejected', message: `We couldn’t approve your sign-up: ${r.reject_reason ?? 'no reason was given'}. You can sign up again with corrected details.` })
     }
     return r
+  }
+
+  /**
+   * A resident signs themselves up from anywhere. The account waits for the office after they confirm their email.
+   * An email that already has an account (or is waiting) is refused; a rejected or never-confirmed one is replaced by the new details.
+   */
+  async residentSignUp(b: { name: string; email: string; phone: string; address: string; district?: string; lat: number; lng: number; accuracy?: number; bins: { wasteType: string; size: string }[]; accessNote?: string }) {
+    const email = b.email.trim().toLowerCase()
+    const signup = { address: b.address, district: b.district ?? null, lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, bins: b.bins, accessNote: b.accessNote ?? null, consentAt: new Date().toISOString() }
+    const old = await this.db.one<{ id: string; status: string; email_verified_at: string | null }>('select id, status, email_verified_at from resident_accounts where lower(email) = $1 and closed_at is null', [email])
+    if (old?.status === 'approved') throw new ConflictException({ code: 'exists', message: 'This email already has an account. Sign in instead.' })
+    if (old?.status === 'pending' && old.email_verified_at) throw new ConflictException({ code: 'waiting', message: 'This email is waiting for approval.' })
+    const acc = await this.db.tx(async (q) => {
+      if (old?.status === 'pending') {
+        // Signed up before but never confirmed the email: take the new details
+        return (await q.query<{ id: string; name: string; email: string }>(`update resident_accounts set name = $2, phone = $3, signup = $4, self_signup = true where id = $1 returning id, name, email`, [old.id, b.name, b.phone, JSON.stringify(signup)])).rows[0]
+      }
+      // A rejected account is closed (kept for the record) and the new details start a fresh one
+      if (old) await q.query('update resident_accounts set closed_at = now() where id = $1', [old.id])
+      return (
+        await q.query<{ id: string; name: string; email: string }>(
+          `insert into resident_accounts (email, name, phone, status, self_signup, signup) values ($1, $2, $3, 'pending', true, $4) returning id, name, email`,
+          [email, b.name, b.phone, JSON.stringify(signup)],
+        )
+      ).rows[0]
+    })
+    return this.sendCode({ kind: 'resident', ...acc }, 'verify')
   }
 
   /** Email a sign-in code (or, for someone still waiting for approval, a confirm-your-email code) to a resident */
@@ -238,11 +266,20 @@ export class AuthService {
     await this.checkCode('resident_id', r.id, code)
     if (r.status === 'pending') {
       await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [r.id])
+      // The first time a self sign-up confirms its email, the office is told. Never throws: the resident has already confirmed.
+      if (r.self_signup && !r.email_verified_at) {
+        try {
+          await addEvent(this.db, 'resident', 'New resident sign-up', { detail: `${r.name} · ${r.signup?.address ?? ''}`, link: '/review?tab=signups' })
+          await writeAudit(this.db, { actorKind: 'resident', actorId: r.id, actorName: r.name, action: 'resident.sign_up', entity: 'resident_account', entityId: r.id, summary: 'Signed up and confirmed their email (waiting for approval)' })
+        } catch (e) {
+          console.error('Could not record a resident sign-up', e)
+        }
+      }
       return { pending: true as const, name: r.name, message: RES_PENDING }
     }
     await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [r.id])
     const token = await this.createSession('resident', r.id, RESIDENT_SESSION_DAYS)
-    await recordSignIn(this.db, { kind: 'resident', id: r.id, name: r.name }, false, {})
+    await recordSignIn(this.db, { kind: 'resident', id: r.id, name: r.name }, false, { propertyId: r.propertyId })
     const resident: ResidentUser = { id: r.id, name: r.name, email: r.email, propertyId: r.propertyId, status: r.status }
     return { token, resident }
   }

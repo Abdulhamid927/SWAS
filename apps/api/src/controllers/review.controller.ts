@@ -1,17 +1,46 @@
 /* Admin: the review queue. Possible duplicate households (merge them, or say they're
    different places) and corrections collectors asked for (approve or reject). */
-import { Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common'
 import type { Request } from 'express'
 import { z } from 'zod'
 import { AdminGuard, adminOf } from '../auth'
 import { Db, type Queryable } from '../db'
+import { Config } from '../config'
+import { addEvent } from '../events'
+import { NewBin, createHousehold } from '../households'
 import { distanceM, parse } from '../lib'
+import { Mailer, residentApprovedEmail, residentRejectedEmail } from '../mailer'
+import { randomUUID } from 'node:crypto'
 import { KIND_LABEL, applyCorrection, currentTarget, liveHousehold, valueWords, type CorrectionKind } from '../review'
 
 const Id = z.string().uuid()
 const Merge = z.object({ keep: z.enum(['existing', 'new']) })
 const Approve = z.object({ note: z.string().trim().max(300).optional() })
 const Reject = z.object({ note: z.string().trim().min(3, 'say why, so the collector knows').max(300) })
+
+const SignupBin = NewBin.pick({ wasteType: true, size: true })
+const SignupApprove = z.object({
+  address: z.string().trim().min(3).max(200),
+  district: z.string().trim().max(100).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().min(0).max(5000).optional(),
+  days: z.array(z.number().int().min(0).max(6)).max(7),
+  collectorId: z.string().uuid().nullable(),
+  accessNote: z.string().trim().max(200).optional(),
+  bins: z.array(SignupBin).max(6),
+})
+const SignupLink = z.object({ propertyId: z.string().uuid() })
+const SignupReject = z.object({ reason: z.string().trim().min(3, 'say why, so the resident knows').max(300) })
+const GONE = 'Someone already decided on this one. Refresh to see the latest.'
+
+interface SignupRow {
+  id: string
+  name: string
+  email: string
+  phone: string
+  signup: { consentAt?: string } | null
+}
 
 const one = async <T = any>(q: Queryable, sql: string, params: unknown[]) => ((await q.query<T>(sql, params)).rows[0] ?? null) as T | null
 
@@ -40,14 +69,44 @@ async function households(db: Db, ids: string[]) {
 @Controller('api/review')
 @UseGuards(AdminGuard)
 export class ReviewController {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(Config) private readonly cfg: Config,
+    @Inject(Mailer) private readonly mailer: Mailer,
+  ) {}
+
+  /** A sign-up the office can decide on: confirmed email, still pending. Locks the row for the rest of the transaction. */
+  private async openSignup(q: Queryable, id: string) {
+    const a = await one<SignupRow & { status: string; email_verified_at: string | null }>(q, `select id, name, email, phone, signup, status, email_verified_at from resident_accounts where id = $1 and self_signup and closed_at is null for update`, [id])
+    if (!a) throw new NotFoundException('Sign-up not found.')
+    if (a.status !== 'pending' || !a.email_verified_at) throw new ConflictException(GONE)
+    return a
+  }
+
+  /** The resident's own row (name, phone, consent from the sign-up) on their household */
+  private async addResidentRow(q: Queryable, a: SignupRow, propertyId: string, adminId: string) {
+    const rid = randomUUID()
+    await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by_admin) values ($1, $2, $3, $4, true, $5, $6)', [rid, propertyId, a.name, a.phone, a.signup?.consentAt ?? new Date().toISOString(), adminId])
+    return rid
+  }
+
+  /** Emailing is best effort: a decision stands even if the email can't be sent */
+  private async tell(mail: Parameters<Mailer['send']>[0]) {
+    try {
+      await this.mailer.send(mail)
+      return true
+    } catch {
+      return false
+    }
+  }
 
   /** How many things are waiting (for the menu badge) */
   @Get('counts')
   async counts() {
     const d = await this.db.one<{ n: number }>('select count(*)::int as n from properties where possible_duplicate_of is not null and duplicate_decision is null and removed_at is null')
     const c = await this.db.one<{ n: number }>(`select count(*)::int as n from corrections where status = 'pending'`)
-    return { duplicates: d!.n, corrections: c!.n }
+    const s = await this.db.one<{ n: number }>(`select count(*)::int as n from resident_accounts where status = 'pending' and self_signup and email_verified_at is not null and closed_at is null`)
+    return { duplicates: d!.n, corrections: c!.n, signups: s!.n }
   }
 
   @Get()
@@ -106,7 +165,33 @@ export class ReviewController {
         order by p.duplicate_decided_at desc limit 50`,
     )).rows
 
+    // ---- resident sign-ups waiting (email confirmed), with registered households close to the pin
+    const waiting = (await this.db.query<{ id: string; name: string; email: string; phone: string; signup: { lat?: number; lng?: number } | null; created_at: string }>(
+      `select id, name, email, phone, signup, created_at from resident_accounts
+        where status = 'pending' and self_signup and email_verified_at is not null and closed_at is null order by created_at desc`,
+    )).rows
+    const signups = await Promise.all(
+      waiting.map(async (w) => {
+        const { lat, lng } = w.signup ?? {}
+        let nearby: { id: string; address: string; distance_m: number; has_account: boolean }[] = []
+        if (typeof lat === 'number' && typeof lng === 'number') {
+          const rows = (await this.db.query<{ id: string; address: string; lat: number; lng: number; has_account: boolean }>(
+            `select p.id, p.address, p.lat, p.lng,
+                    exists (select 1 from resident_accounts a where a.property_id = p.id and a.closed_at is null and a.status <> 'rejected') as has_account
+               from properties p where p.removed_at is null and abs(p.lat - $1) < 0.01 and abs(p.lng - $2) < 0.01`,
+            [lat, lng],
+          )).rows
+          nearby = rows
+            .map((p) => ({ id: p.id, address: p.address, distance_m: Math.round(distanceM([p.lat, p.lng], [lat, lng])), has_account: p.has_account }))
+            .filter((p) => p.distance_m <= this.cfg.duplicateRadiusM)
+            .sort((x, y) => x.distance_m - y.distance_m)
+        }
+        return { ...w, nearby }
+      }),
+    )
+
     return {
+      signups,
       duplicates,
       corrections: corrections.filter((c) => c.status === 'pending'),
       decided: { corrections: corrections.filter((c) => c.status !== 'pending'), duplicates: decidedDuplicates },
@@ -194,5 +279,63 @@ export class ReviewController {
     )
     if (!r) throw new ConflictException('Someone already decided on this one. Refresh to see the latest.')
     return { ok: true }
+  }
+
+  /** Approve as a new household: the household, its resident, its bins and a new label per bin (waiting to print) */
+  @Post('signups/:id/approve')
+  @HttpCode(200)
+  async approveSignup(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(SignupApprove, body)
+    const admin = adminOf(req)
+    const out = await this.db.tx(async (q) => {
+      const a = await this.openSignup(q, id)
+      const h = await createHousehold(q, admin, { ...b, bins: b.bins.map((x) => ({ ...x, qrCode: 'new' as const })) }, this.cfg.duplicateRadiusM)
+      const rid = await this.addResidentRow(q, a, h.id, admin.id)
+      await q.query(`update resident_accounts set status = 'approved', property_id = $2, resident_row_id = $3, decided_at = now(), decided_by = $4 where id = $1`, [id, h.id, rid, admin.id])
+      return { a, household: h.id, labels: h.labelsMade.length }
+    })
+    await addEvent(this.db, 'resident', 'Resident sign-up approved', { detail: `${b.address} · by ${admin.name}`, link: `/households/${out.household}` })
+    const emailed = await this.tell(residentApprovedEmail(out.a.email, out.a.name))
+    return { ok: true, household: { id: out.household }, labels: out.labels, emailed }
+  }
+
+  /** Link to a household that is already registered: no new labels. Refused when that household already has an account. */
+  @Post('signups/:id/link')
+  @HttpCode(200)
+  async linkSignup(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(SignupLink, body)
+    const admin = adminOf(req)
+    const out = await this.db.tx(async (q) => {
+      const a = await this.openSignup(q, id)
+      const p = await one<{ address: string }>(q, 'select address from properties where id = $1 and removed_at is null for update', [b.propertyId])
+      if (!p) throw new BadRequestException('That household doesn’t exist any more.')
+      if (await one(q, `select 1 from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected'`, [b.propertyId]))
+        throw new ConflictException('That household already has a resident account. Reject this sign-up with a reason instead.')
+      const rid = await this.addResidentRow(q, a, b.propertyId, admin.id)
+      await q.query(`update resident_accounts set status = 'approved', property_id = $2, resident_row_id = $3, decided_at = now(), decided_by = $4 where id = $1`, [id, b.propertyId, rid, admin.id])
+      return { a, address: p.address }
+    })
+    await addEvent(this.db, 'resident', 'Resident sign-up approved', { detail: `Linked to ${out.address} · by ${admin.name}`, link: `/households/${b.propertyId}` })
+    const emailed = await this.tell(residentApprovedEmail(out.a.email, out.a.name))
+    return { ok: true, household: { id: b.propertyId }, emailed }
+  }
+
+  /** Reject with a reason: they are emailed, see it when they try to sign in, and can sign up again */
+  @Post('signups/:id/reject')
+  @HttpCode(200)
+  async rejectSignup(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(SignupReject, body)
+    const admin = adminOf(req)
+    const a = await this.db.tx(async (q) => {
+      const a = await this.openSignup(q, id)
+      await q.query(`update resident_accounts set status = 'rejected', reject_reason = $2, decided_at = now(), decided_by = $3 where id = $1`, [id, b.reason, admin.id])
+      return a
+    })
+    await addEvent(this.db, 'resident', 'Resident sign-up rejected', { detail: `${b.reason} · by ${admin.name}`, link: '/review?tab=signups' })
+    const emailed = await this.tell(residentRejectedEmail(a.email, a.name, b.reason))
+    return { ok: true, emailed }
   }
 }

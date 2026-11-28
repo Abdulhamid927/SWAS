@@ -531,7 +531,7 @@ describe('review queue', () => {
     assert.equal(hs.find((h: any) => h.id === H2).possible_duplicate_of, null)
     assert.ok(hs.some((h: any) => h.id === H1))
     assert.equal((await call(`/api/review/duplicates/${H2}/separate`, { cookie, body: {} })).status, 409)
-    assert.deepEqual((await call('/api/review/counts', { cookie })).data, { duplicates: 0, corrections: 0 })
+    assert.deepEqual((await call('/api/review/counts', { cookie })).data, { duplicates: 0, corrections: 0, signups: 0 })
   })
 
   test('every decision is in the audit log, with no resident names', async () => {
@@ -1071,9 +1071,10 @@ describe('residents: sign-in', () => {
     assert.equal(s!.days, 90)
     const me = await call('/res/me', { token: v.data.token })
     assert.equal(me.data.resident.email, 'chidi.test@example.com')
-    const ev = await db.one<{ title: string; read_at: string | null }>(`select title, read_at from events where kind = 'signin' order by id desc limit 1`)
+    const ev = await db.one<{ title: string; read_at: string | null }>(`select title, read_at, link from events where kind = 'signin' order by id desc limit 1`)
     assert.equal(ev!.title, 'Chidi Okafor signed in to the residents’ dashboard')
     assert.ok(ev!.read_at)
+    assert.equal((ev as any).link, `/households/${H1}`)
     assert.equal((await call('/app/me', { token: v.data.token })).status, 401) // a resident token is not a collector token
     residentToken = v.data.token
   })
@@ -1112,6 +1113,78 @@ describe('residents: sign-in', () => {
   })
   test('/res/me needs a resident session', async () => {
     assert.equal((await call('/res/me')).status, 401)
+  })
+})
+
+describe('residents: self sign-up and approval', () => {
+  const form = { name: 'Bisi Adeyemi', email: 'bisi.test@example.com', phone: '08000000004', address: '12 Test Close, Wuse 2', district: 'Wuse 2', lat: 9.07, lng: 7.47, bins: [{ wasteType: 'General', size: '240 L' }], accessNote: 'Blue gate', consent: true }
+  let signupId = ''
+  test('sign up, confirm email, wait for approval', async () => {
+    assert.equal((await call('/res/auth/sign-up', { body: form })).status, 200)
+    const v = await call('/res/auth/verify', { body: { email: form.email, code: lastCode() } })
+    assert.equal(v.data.pending, true)
+    const r = await call('/api/review', { cookie })
+    signupId = r.data.signups.find((s: any) => s.email === form.email).id
+    assert.equal((await call('/api/review/counts', { cookie })).data.signups, 1)
+    assert.equal((await call('/res/auth/sign-up', { body: form })).status, 409)
+    const ev = await db.one<any>(`select title, detail, link from events where kind = 'resident' order by id desc limit 1`)
+    assert.equal(ev.title, 'New resident sign-up')
+    assert.equal(ev.detail, 'Bisi Adeyemi · 12 Test Close, Wuse 2')
+    assert.equal(ev.link, '/review?tab=signups')
+    const au = await db.one<any>(`select actor_kind, action from audit_log order by id desc limit 1`)
+    assert.deepEqual([au.actor_kind, au.action], ['resident', 'resident.sign_up'])
+  })
+  test('approving makes the household, its resident, bins and labels waiting to print', async () => {
+    const a = await call(`/api/review/signups/${signupId}/approve`, { cookie, body: { ...form, days: [1, 4], collectorId: null } })
+    assert.equal(a.status, 200)
+    const acc = await db.one<any>(`select status, property_id, resident_row_id from resident_accounts where id = $1`, [signupId])
+    assert.equal(acc.status, 'approved')
+    const labels = await db.query<any>(`select q.printed_at from bins b join qr_codes q on q.code = b.qr_code where b.property_id = $1`, [acc.property_id])
+    assert.equal(labels.rows.length, 1)
+    assert.equal(labels.rows[0].printed_at, null)
+    assert.match(mailer.sent.at(-1)!.subject, /You’re approved/)
+    assert.match(mailer.sent.at(-1)!.text, /https:\/\/resident\.swaswaste\.com/)
+    const audit = await db.one<any>(`select action, entity from audit_log order by id desc limit 1`)
+    assert.equal(audit.action, 'resident.approve')
+    assert.equal(audit.entity, 'resident_account')
+    const res = await db.one<any>(`select full_name, consent from residents where id = $1`, [acc.resident_row_id])
+    assert.deepEqual([res.full_name, res.consent], ['Bisi Adeyemi', true])
+    // Approving again is refused
+    assert.equal((await call(`/api/review/signups/${signupId}/approve`, { cookie, body: { ...form, days: [1], collectorId: null } })).status, 409)
+  })
+  test('linking refuses a household that already has an account; reject needs a reason', async () => {
+    await call('/res/auth/sign-up', { body: { ...form, email: 'bisi2.test@example.com' } })
+    await call('/res/auth/verify', { body: { email: 'bisi2.test@example.com', code: lastCode() } })
+    const id = (await call('/api/review', { cookie })).data.signups[0].id
+    const h = (await db.one<any>(`select property_id from resident_accounts where id = $1`, [signupId])).property_id
+    assert.equal((await call(`/api/review/signups/${id}/link`, { cookie, body: { propertyId: h } })).status, 409)
+    assert.equal((await call(`/api/review/signups/${id}/reject`, { cookie, body: { reason: '' } })).status, 400)
+    assert.equal((await call(`/api/review/signups/${id}/reject`, { cookie, body: { reason: 'Address not found' } })).status, 200)
+    const r = await call('/res/auth/request-code', { body: { email: 'bisi2.test@example.com' } })
+    assert.equal(r.data.code, 'rejected')
+    assert.match(r.data.message, /Address not found/)
+    assert.match((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, /resident\.reject/)
+  })
+  test('a rejected person can sign up again; linking onto a free household adds no labels', async () => {
+    const again = { ...form, email: 'bisi2.test@example.com', name: 'Bisi Two', lat: 9.03, lng: 7.49 }
+    await db.query(`update login_codes set created_at = created_at - interval '2 minutes'`)
+    assert.equal((await call('/res/auth/sign-up', { body: again })).status, 200)
+    await call('/res/auth/verify', { body: { email: again.email, code: lastCode() } })
+    const r = (await call('/api/review', { cookie })).data.signups
+    assert.equal(r.length, 1)
+    assert.equal(r[0].name, 'Bisi Two')
+    // H1 is registered at the garki spot (G) and has Chidi's account
+    const near = r[0].nearby.find((n: any) => n.id === H1)
+    assert.ok(near)
+    assert.equal(near.has_account, true)
+    const free = await db.one<any>(`select id from properties where id = $1`, [H2])
+    const before = (await db.one<any>('select count(*)::int as n from qr_codes')).n
+    const l = await call(`/api/review/signups/${r[0].id}/link`, { cookie, body: { propertyId: free.id } })
+    assert.equal(l.status, 200)
+    assert.equal((await db.one<any>('select count(*)::int as n from qr_codes')).n, before)
+    const acc = await db.one<any>(`select status, property_id from resident_accounts where id = $1`, [r[0].id])
+    assert.deepEqual([acc.status, acc.property_id], ['approved', H2])
+    assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'resident.link')
   })
 })
 

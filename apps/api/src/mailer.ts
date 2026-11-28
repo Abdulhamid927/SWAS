@@ -127,3 +127,37 @@ Urbanice Firm Ltd. · AEPB waste collection pilot`,
 <p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
   }
 }
+
+/** Sent when the office approves a resident's sign-up: how to sign in, and that the labels are coming */
+export function residentApprovedEmail(to: string, name: string): Mail {
+  const first = name.split(/\s+/)[0]
+  const link = 'https://resident.swaswaste.com'
+  return {
+    to,
+    subject: 'You’re approved. Your SWAS labels are on the way',
+    text: `Hello ${first},\n\nThe office approved your SWAS sign-up. Your bin labels are on the way.\n\nSign in with this email at ${link}. We will send you a 6-digit code each time.\n\nUrbanice Firm Ltd. · AEPB waste collection pilot`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="margin:0 0 8px">Hello ${esc(first)},</p>
+<p style="margin:0 0 16px">The office approved your SWAS sign-up. Your bin labels are on the way.</p>
+<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#063B19;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Sign in</a></p>
+<p style="margin:0 0 16px;color:#545c57;font-size:13px">Use this email address. We will send you a 6-digit code each time.</p>
+<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+  }
+}
+
+/** Sent when the office can't approve a resident's sign-up: the reason, and that they can try again */
+export function residentRejectedEmail(to: string, name: string, reason: string): Mail {
+  const first = name.split(/\s+/)[0]
+  return {
+    to,
+    subject: 'We couldn’t approve your SWAS sign-up',
+    text: `Hello ${first},\n\nWe couldn’t approve your SWAS sign-up: ${reason}\n\nYou can sign up again with corrected details at https://resident.swaswaste.com, or ask the office.\n\nUrbanice Firm Ltd. · AEPB waste collection pilot`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="margin:0 0 8px">Hello ${esc(first)},</p>
+<p style="margin:0 0 16px">We couldn’t approve your SWAS sign-up: <b>${esc(reason)}</b></p>
+<p style="margin:0 0 16px;color:#545c57;font-size:13px">You can sign up again with corrected details at https://resident.swaswaste.com, or ask the office.</p>
+<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+  }
+}
