@@ -1,0 +1,16 @@
+# Residents' app. Add this block to /etc/caddy/Caddyfile on the server, below the collector block,
+# then run: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# Only after the DNS record "resident" -> 189.105.32.173 is live (HTTPS certificate is fetched automatically).
+resident.swaswaste.com {
+	import security
+	handle /res/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle {
+		root * /srv/swas/resident
+		@nocache path /sw.js /index.html /manifest.webmanifest /
+		header @nocache Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

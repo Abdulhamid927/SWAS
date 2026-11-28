@@ -1,0 +1,15 @@
+#!/bin/bash
+# Get the latest SWAS code from GitHub, build it, publish the three web apps and restart the API.
+# Replaces /usr/local/bin/swas-update on the server when the residents' app is published.
+set -e
+sudo -u swas bash -lc "cd ~/app && git pull --ff-only && CI=true pnpm install --frozen-lockfile && pnpm --filter ./apps/api build && pnpm --filter ./apps/web build && pnpm --filter ./apps/collector build && pnpm --filter ./apps/resident build"
+mkdir -p /srv/swas
+rm -rf /srv/swas/web.new /srv/swas/collector.new /srv/swas/resident.new
+cp -r /home/swas/app/apps/web/dist /srv/swas/web.new
+cp -r /home/swas/app/apps/collector/dist /srv/swas/collector.new
+cp -r /home/swas/app/apps/resident/dist /srv/swas/resident.new
+rm -rf /srv/swas/web /srv/swas/collector /srv/swas/resident
+mv /srv/swas/web.new /srv/swas/web; mv /srv/swas/collector.new /srv/swas/collector; mv /srv/swas/resident.new /srv/swas/resident
+chmod -R a+rX /srv/swas
+if grep -q "^RESEND_API_KEY=re_" /etc/swas/api.env; then systemctl restart swas-api; sleep 3; systemctl is-active swas-api; else echo "API waits for the email key (run swas-set-mail-key)"; fi
+echo "Updated to: $(sudo -u swas git -C /home/swas/app log --oneline -1)"

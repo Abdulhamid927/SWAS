@@ -4,7 +4,7 @@ Everything about the SWAS project in one place: what was built, where it runs, w
 
 **No secrets are written here.** Passwords, API keys and database passwords live only where noted below and never in this file, in chat or in GitHub.
 
-Last updated: 27 November 2026
+Last updated: 28 November 2026
 
 ---
 
@@ -31,6 +31,7 @@ Last updated: 27 November 2026
 |---|---|
 | Admin dashboard | https://admin.swaswaste.com |
 | Collector app (installable on phones) | https://collect.swaswaste.com |
+| Residents' app (not published yet) | https://resident.swaswaste.com, once Innocent says "publish" |
 | Company website and email (separate, on NairaHost) | swaswaste.com |
 
 HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt).
@@ -42,12 +43,12 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 | GitHub repository (private) | https://github.com/urbaniceit-dotcom/Smartwaste-SWAS- |
 | Branch | `main` |
 | Folder on the development PC | `C:\Users\DELL\Desktop\swas` |
-| Layout | pnpm workspace: `apps/api` (NestJS API), `apps/web` (admin dashboard), `apps/collector` (phone app, PWA) |
+| Layout | pnpm workspace: `apps/api` (NestJS API), `apps/web` (admin dashboard), `apps/collector` (phone app, PWA), `apps/resident` (residents' phone app; built, not published yet) |
 | Tools | Node 26, pnpm 12.21.0, TypeScript, React + Vite, NestJS, Leaflet |
 
 **Running it on the development PC (fictional demo data only)**
-- Dashboard: port 5173. API: port 3001. Collector app: port 5174.
-- Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`).
+- Dashboard: port 5173. API: port 3001. Collector app: port 5174. Residents' app: port 5175 (the `site` launch entry also uses 5175, so run one at a time).
+- Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`, `swas-resident`).
 - Demo sign-in codes are written to `apps/api/data/demo/OUTBOX.txt`. Demo emails look like `demo1@swas-demo.example`.
 - `npm run seed:demo` **resets** the demo database.
 - Rule: no real resident data on a personal PC. Real pilot data lives only on the server.
@@ -84,7 +85,7 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 | PostgreSQL 16, database `swas`, user `swas` | system |
 | Caddy (web server and HTTPS) | config in `/etc/caddy/Caddyfile` |
 | SWAS code (from GitHub) | `/home/swas/app` |
-| Published dashboard and collector files | `/srv/swas/web`, `/srv/swas/collector` |
+| Published dashboard and collector files | `/srv/swas/web`, `/srv/swas/collector` (and `/srv/swas/resident` once the residents' app is published) |
 | Uploaded files (photos etc.) | `/home/swas/storage` |
 | API settings and secrets | `/etc/swas/api.env` (readable only by root and the app) |
 | API service | `swas-api` (systemd; restarts by itself) |
@@ -119,6 +120,7 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 |---|---|---|
 | admin | A | 189.105.32.173 |
 | collect | A | 189.105.32.173 |
+| resident | A | 189.105.32.173 (**not added yet**: add it when publishing the residents' app; TTL default) |
 | resend._domainkey | TXT | the DKIM key from Resend |
 | send | CNAME | send.forge.rmta.net |
 | rsend | CNAME | rsend-euw1.forge.rmta.net |
@@ -171,6 +173,9 @@ Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the
 5d. **Sign-ins and sign-outs in Live activity** (**live since 27 Nov 2026**, commit 6122fdd; database copy before it: /root/backups/swas-before-signins-20261127-1209.dump): every sign-in and sign-out on the dashboard and the collector app shows in Live activity and the notifications list (e.g. "Abdulhamid signed in to the app"), and goes in the audit log under "Sign-ins and sign-outs". They don't add to the red unread count, except a collector's first ever sign-in. Failed dashboard sign-ins stay in the audit log only. The residents' app will do the same once it exists. Code: `apps/api/src/signins.ts`.
 5e. **Collector app 0.5.1: Activity keeps today's pickups after signing out** (**live since 27 Nov 2026**, commit 6316e10; database copy before it: /root/backups/swas-before-activity-20261127-1227.dump). Signing out clears the phone (on purpose, for privacy), which used to leave Activity saying "nothing recorded" although the pickups were safe on the server. Activity now also lists today's pickups the server already has, with the server's own result (verified, GPS unverified, label not up yet, couldn't collect). Test with `pnpm test` in `apps/collector`.
 5f. **Dashboard on phones: notifications and menus stay on screen** (live since 27 Nov 2026, commit 6316e10). Drop-down menus slide back inside the screen (16 px from each edge); notification titles wrap to two lines. Code: `apps/web/src/components/Dropdown.tsx`.
+5g. **Residents' dashboard, Stage 1** (built on branch `residents-stage-1`, **not published**). Residents sign up with their email and a 6-digit code; the office approves each sign-up (Review › Sign-ups: approve as a new household, link to an existing one, or reject). Residents see their next pickup, the last 30 days of pickups, and can report a problem (full bin, missed pickup, damaged bin, problem with the collector) or dispute a pickup within 7 days. The office replies, marks "We're on it", resolves, decides disputes (pickup confirmed / didn't happen) and can send a job to a collector; collectors see only the job, never the resident's name, phone or words. Collector app 0.6.0 has an "Office jobs" list. Database migration 11. QR labels are unchanged (no web address inside; for collectors only). Design and plan: `docs/superpowers/specs/2026-11-27-residents-dashboard-design.md` and `docs/superpowers/plans/2026-11-27-residents-dashboard-stage-1.md`.
+   - **To publish (only when Innocent says "publish"):** (1) merge the branch to `main` and push; (2) NairaHost DNS: add `resident` A `189.105.32.173`; (3) on the server take a database copy (`sudo -u postgres pg_dump -Fc swas > /root/backups/swas-before-residents-<date>.dump`) and a Hostinger snapshot; (4) copy `deploy/resident/swas-update` to `/usr/local/bin/swas-update` (it also builds and publishes `apps/resident`) and run `swas-update` (the API applies migration 11 itself when it starts); (5) add the block in `deploy/resident/Caddyfile.snippet` to `/etc/caddy/Caddyfile`, then `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`; (6) open https://resident.swaswaste.com on a phone, sign up with a test email, approve it on the dashboard, sign in.
+   - Later: Stage 2 (photo on "Done" for office jobs in the collector app, and the rest of the spec's Stage 2).
 6. **After the merge:** build the **residents dashboard** and the **collectors dashboard** (the spec's three role-based dashboards: Admin, Collector, User).
 7. Household registration screens (batch 3).
 8. Public SWAS website.
