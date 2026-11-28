@@ -23,11 +23,18 @@ export function parseRoute(pathname: string, search: string): Route {
       const r: Route = { page: 'new-report' }
       for (const k of ['kind', 'scanId', 'missedDate', 'binId'] as const) {
         const v = q.get(k)
-        if (v) r[k] = v
+        // A missed date must look like 2026-11-20; anything else is dropped
+        if (v && (k !== 'missedDate' || /^\d{4}-\d{2}-\d{2}$/.test(v))) r[k] = v
       }
       return r
     }
-    if (parts.length === 2) return { page: 'report', id: decodeURIComponent(second) }
+    if (parts.length === 2) {
+      try {
+        return { page: 'report', id: decodeURIComponent(second) }
+      } catch {
+        return { page: 'home' } // a broken address, such as a cut-off %
+      }
+    }
   }
   return { page: 'home' }
 }

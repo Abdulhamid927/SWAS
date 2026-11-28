@@ -40,6 +40,8 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const id = useRef(newId())
+  // Set the moment Send is tapped, before the screen redraws, so a quick double tap sends once
+  const sending = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   // Bins are only needed for the open form, not for a dispute or a missed day
   const { data: me } = useLoad<Me>('/me')
@@ -53,8 +55,9 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
     setPhotoBusy(true)
     try {
       setPhoto({ blob: await shrinkPhoto(file), name: file.name })
-    } catch (e) {
-      setError((e as Error).message || 'We couldn’t read that photo. Try another one.')
+    } catch {
+      // For example a HEIC photo the browser cannot open
+      setError('That photo can’t be used. Please choose a JPEG or PNG photo.')
     }
     setPhotoBusy(false)
     if (input.current) input.current.value = ''
@@ -79,7 +82,8 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!valid || busy) return
+    if (!valid || busy || sending.current) return
+    sending.current = true
     setBusy(true)
     setError('')
     const form = new FormData()
@@ -100,7 +104,9 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
     } catch (x) {
       const a = x as ApiError
       // Nothing is lost when there is no network: the same report can be sent again
+      // No household: the app shows the "home isn't set up" screen on its own, so there is nothing more to say here
       setError(a.offline ? `${a.message} Your report is still here. Tap Send again when you are back online.` : a.message)
+      sending.current = false
       setBusy(false)
     }
   }

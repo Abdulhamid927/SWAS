@@ -18,7 +18,7 @@ type Step = { s: 'form' } | { s: 'code'; email: string; resendIn: number } | { s
 export function SignUp() {
   const [step, setStep] = useState<Step>({ s: 'form' })
   if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onBack={() => setStep({ s: 'form' })} onChangeEmail={() => setStep({ s: 'form' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
-  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} />
+  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => go({ page: 'sign-in' })} />
   return <Form onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
 
@@ -150,28 +150,34 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
         <Card className="mt-3 flex flex-col gap-4">
           <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Your bins</h2>
           {bins.map((b, i) => (
-            <div key={i} className="flex items-end gap-2">
-              <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <span className="text-[13px] font-semibold text-ink-2">Waste type</span>
-                <select value={b.wasteType} onChange={(e) => setBin(i, { wasteType: e.target.value })} className={cx(fieldCls(), 'px-3')}>
-                  {WASTE.map((w) => (
-                    <option key={w}>{w}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex w-[104px] shrink-0 flex-col gap-1.5">
-                <span className="text-[13px] font-semibold text-ink-2">Size</span>
-                <select value={b.size} onChange={(e) => setBin(i, { size: e.target.value })} className={cx(fieldCls(), 'px-3')}>
-                  {SIZES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              {bins.length > 1 && (
-                <button type="button" onClick={() => setBins(bins.filter((_, j) => j !== i))} aria-label={`Remove bin ${i + 1}`} className="grid size-14 shrink-0 place-items-center rounded-2xl text-ink-2 hover:bg-sunken active:bg-line/60">
-                  <X className="size-5" />
-                </button>
-              )}
+            <div key={i} className="flex flex-col gap-2">
+              <div className="flex h-8 items-center justify-between">
+                <span className="text-[14px] font-semibold">Bin {i + 1}</span>
+                {bins.length > 1 && (
+                  <button type="button" onClick={() => setBins(bins.filter((_, j) => j !== i))} aria-label={`Remove bin ${i + 1}`} className="-mr-2 grid size-11 place-items-center rounded-full text-ink-2 hover:bg-sunken active:bg-line/60">
+                    <X className="size-5" />
+                  </button>
+                )}
+              </div>
+              {/* Two columns that can shrink, so the row fits a 320 px phone */}
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-2">
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-ink-2">Waste type</span>
+                  <select value={b.wasteType} onChange={(e) => setBin(i, { wasteType: e.target.value })} className={cx(fieldCls(), 'min-w-0 px-3')}>
+                    {WASTE.map((w) => (
+                      <option key={w}>{w}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-ink-2">Size</span>
+                  <select value={b.size} onChange={(e) => setBin(i, { size: e.target.value })} className={cx(fieldCls(), 'min-w-0 px-3')}>
+                    {SIZES.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
           ))}
           {bins.length < MAX_BINS && (

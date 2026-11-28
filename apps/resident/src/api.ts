@@ -51,8 +51,9 @@ function read(): Saved | null {
   const token = readKey(TOKEN_KEY)
   if (!token) return null
   try {
-    const resident = JSON.parse(readKey(WHO_KEY) ?? 'null')
-    if (resident?.id) return { token, resident }
+    // Only the name is kept on the phone (to say hello); the email is not
+    const who = JSON.parse(readKey(WHO_KEY) ?? 'null')
+    if (typeof who?.name === 'string') return { token, resident: { id: '', name: who.name, email: '', propertyId: null } }
   } catch {
     /* fall through */
   }
@@ -68,7 +69,8 @@ export const session = {
   set(v: Saved | null) {
     current = v
     writeKey(TOKEN_KEY, v?.token ?? null)
-    writeKey(WHO_KEY, v ? JSON.stringify(v.resident) : null)
+    writeKey(WHO_KEY, v ? JSON.stringify({ name: v.resident.name }) : null)
+    if (!v) noHome.set(false)
     listeners.forEach((l) => l())
   },
   subscribe(l: () => void) {
@@ -78,6 +80,24 @@ export const session = {
 }
 
 export const useSession = () => useSyncExternalStore(session.subscribe, session.get)
+
+/* ---------------- an approved account whose household is not set up ---------------- */
+let missing = false
+const homeListeners = new Set<() => void>()
+export const noHome = {
+  get: () => missing,
+  set(v: boolean) {
+    if (v === missing) return
+    missing = v
+    homeListeners.forEach((l) => l())
+  },
+  subscribe(l: () => void) {
+    homeListeners.add(l)
+    return () => homeListeners.delete(l)
+  },
+}
+export const useNoHome = () => useSyncExternalStore(noHome.subscribe, noHome.get)
+export const NO_HOME = 'Your home isn’t set up yet. Please contact the office.'
 
 /* ---------------- requests ---------------- */
 export async function res<T>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
@@ -101,10 +121,16 @@ export async function res<T>(path: string, opts: { method?: string; body?: unkno
     // A gateway error with no answer from SWAS itself counts as no network
     if (!data && r.status >= 500) throw new ApiError(0, OFFLINE)
     const msg = Array.isArray(data?.message) ? data.message[0] : data?.message
+    // The server says "No household linked to this account": nothing here can work until the office sets it up
+    if (r.status === 404 && !data?.code && typeof msg === 'string' && msg.startsWith('No household linked')) {
+      noHome.set(true)
+      throw new ApiError(404, NO_HOME, 'no_home')
+    }
     // A saved sign-in the server no longer accepts: sign out so the sign-in screen shows
     if (r.status === 401 && token && !data?.code) session.set(null)
     throw new ApiError(r.status, typeof msg === 'string' ? msg : 'Something went wrong. Try again.', data?.code, data?.retryAfter)
   }
+  if (path === '/me') noHome.set(false)
   return data as T
 }
 

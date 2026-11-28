@@ -1,9 +1,8 @@
 /* All a pending account sees: its email is confirmed and the office has not approved it yet. */
 import { Hourglass } from 'lucide-react'
-import { go } from '../route'
 import { Button, Screen, maskEmail } from '../ui'
 
-export function Waiting({ email, name }: { email: string; name?: string }) {
+export function Waiting({ email, name, onSignIn }: { email: string; name?: string; onSignIn: () => void }) {
   const first = name?.trim().split(/\s+/)[0]
   return (
     <Screen>
@@ -18,7 +17,7 @@ export function Waiting({ email, name }: { email: string; name?: string }) {
         <p className="mt-4 max-w-full rounded-full bg-surface px-4 py-1.5 text-[15px] font-semibold break-all">{maskEmail(email)}</p>
         <p className="mt-4 max-w-[330px] text-[14px] leading-relaxed text-ink-2">When you get the email, come back and sign in with this address.</p>
       </div>
-      <Button variant="ghost" onClick={() => go({ page: 'sign-in' })}>
+      <Button variant="ghost" onClick={onSignIn}>
         I’ve been approved, sign in
       </Button>
     </Screen>

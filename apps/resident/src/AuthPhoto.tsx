@@ -11,8 +11,10 @@ export function AuthPhoto({ id, className }: { id: string; className?: string })
     fetch(`/res/photos/${id}`, { headers: { Authorization: `Bearer ${session.get()?.token ?? ''}` } })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no photo'))))
       .then((b) => {
+        // Gone before the photo arrived: nothing to make, nothing to clean up
+        if (!live) return
         made = URL.createObjectURL(b)
-        if (live) setUrl(made)
+        setUrl(made)
       })
       .catch(() => live && setFailed(true))
     return () => {

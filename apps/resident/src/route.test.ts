@@ -23,3 +23,9 @@ test('new report details come from the address', () => {
   assert.deepEqual(parseRoute('/reports/new', '?kind=Missed%20pickup&missedDate=2026-11-20&binId=b1'), { page: 'new-report', kind: 'Missed pickup', missedDate: '2026-11-20', binId: 'b1' })
   assert.deepEqual(parseRoute('/reports/new', ''), { page: 'new-report' })
 })
+
+test('bad addresses fall back safely', () => {
+  assert.deepEqual(parseRoute('/reports/%E0%A4%A', ''), { page: 'home' })
+  assert.deepEqual(parseRoute('/reports/new', '?kind=Missed%20pickup&missedDate=tomorrow'), { page: 'new-report', kind: 'Missed pickup' })
+  assert.deepEqual(parseRoute('/reports/new', '?missedDate=2026-11-20'), { page: 'new-report', missedDate: '2026-11-20' })
+})

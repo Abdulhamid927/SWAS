@@ -12,7 +12,7 @@ type Step = { s: 'email' } | { s: 'code'; email: string; resendIn: number } | { 
 export function SignIn() {
   const [step, setStep] = useState<Step>({ s: 'email' })
   if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onBack={() => setStep({ s: 'email' })} onChangeEmail={() => setStep({ s: 'email' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
-  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} />
+  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => setStep({ s: 'email' })} />
   return <EmailStep onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
 
