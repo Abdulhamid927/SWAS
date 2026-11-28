@@ -1188,6 +1188,50 @@ describe('residents: self sign-up and approval', () => {
   })
 })
 
+describe('residents: registered by the team', () => {
+  test('an email on Add household gives an approved account that can sign in at once', async () => {
+    const h = await call('/api/households', { cookie, body: { address: '4 Test Street, Garki', lat: off(900)[0], lng: off(900)[1], days: [2], resident: { fullName: 'Emeka Test', phone: '08000000005', consent: true }, residentEmail: 'emeka.test@example.com', bins: [] } })
+    assert.equal(h.status, 201)
+    const d = await call(`/api/households/${h.data.household.id}`, { cookie })
+    assert.equal(d.data.residentAccount.status, 'approved')
+    assert.equal(d.data.residentAccount.email, 'emeka.test@example.com')
+    const acc = await db.one<any>(`select name, phone, self_signup, created_by_admin from resident_accounts where lower(email) = 'emeka.test@example.com'`)
+    assert.deepEqual([acc.name, acc.phone, acc.self_signup, !!acc.created_by_admin], ['Emeka Test', '08000000005', false, true])
+    assert.equal((await residentSignIn('emeka.test@example.com')).status, 200)
+  })
+  test('an email used by another household is refused', async () => {
+    const r = await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'EMEKA.test@example.com' } })
+    assert.equal(r.status, 409)
+    assert.equal(r.data.message, 'That email is already used by another household.')
+  })
+  test('send sign-in instructions emails the resident', async () => {
+    assert.equal((await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'funke.test@example.com' } })).status, 200)
+    assert.equal((await call(`/api/households/${H2}/resident-account/instructions`, { method: 'POST', cookie })).status, 200)
+    assert.equal(mailer.sent.at(-1)!.to, 'funke.test@example.com')
+    assert.equal(mailer.sent.at(-1)!.subject, 'How to sign in to your SWAS residents’ dashboard')
+    assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'household.resident_instructions')
+  })
+  test('changing the email keeps the account and ends its sessions; instructions need an account', async () => {
+    const before = await db.one<any>(`select id from resident_accounts where property_id = $1 and closed_at is null`, [H2])
+    await db.query(`update login_codes set created_at = created_at - interval '2 minutes'`)
+    assert.equal((await residentSignIn('funke.test@example.com')).status, 200)
+    assert.equal((await db.one<any>(`select count(*)::int as n from sessions where kind = 'resident' and user_id = $1`, [before.id])).n, 1)
+    assert.equal((await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'funke2.test@example.com' } })).status, 200)
+    const after = await db.one<any>(`select id, email from resident_accounts where property_id = $1 and closed_at is null`, [H2])
+    assert.deepEqual([after.id, after.email], [before.id, 'funke2.test@example.com'])
+    assert.equal((await db.one<any>(`select count(*)::int as n from sessions where kind = 'resident' and user_id = $1`, [before.id])).n, 0)
+    assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'household.resident_account')
+    const bare = await call('/api/households', { cookie, body: { address: '5 Test Street, Garki', lat: off(1500)[0], lng: off(1500)[1], days: [3], bins: [] } })
+    assert.equal((await call(`/api/households/${bare.data.household.id}/resident-account/instructions`, { method: 'POST', cookie })).status, 404)
+    assert.equal((await call(`/api/households/${bare.data.household.id}`, { cookie })).data.residentAccount, null)
+  })
+  test('an email from a rejected account is free to use', async () => {
+    await db.query(`insert into resident_accounts (email, name, phone, status, reject_reason, self_signup) values ('tolu.test@example.com', 'Tolu Test', '08000000006', 'rejected', 'Address not found', true)`)
+    assert.equal((await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'tolu.test@example.com' } })).status, 200)
+    assert.equal((await db.one<any>(`select count(*)::int as n from resident_accounts where lower(email) = 'tolu.test@example.com' and closed_at is null`)).n, 1)
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

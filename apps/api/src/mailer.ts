@@ -161,3 +161,27 @@ export function residentRejectedEmail(to: string, name: string, reason: string):
 <p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
   }
 }
+
+/** Sent when the team asks to send a resident the way in: where to sign in, and that they use this email */
+export function residentInstructionsEmail(to: string, name: string): Mail {
+  const first = name.split(/\s+/)[0]
+  const link = 'https://resident.swaswaste.com'
+  return {
+    to,
+    subject: 'How to sign in to your SWAS residents’ dashboard',
+    text: `Hello ${first},
+
+The SWAS team set up your residents’ dashboard, where you can see your collection days and report problems.
+
+Sign in with this email at ${link}. We will send you a 6-digit code each time, so there is no password to remember.
+
+Urbanice Firm Ltd. · AEPB waste collection pilot`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="margin:0 0 8px">Hello ${esc(first)},</p>
+<p style="margin:0 0 16px">The SWAS team set up your residents’ dashboard, where you can see your collection days and report problems.</p>
+<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#063B19;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Sign in</a></p>
+<p style="margin:0 0 16px;color:#545c57;font-size:13px">Use this email address. We will send you a 6-digit code each time, so there is no password to remember.</p>
+<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+  }
+}

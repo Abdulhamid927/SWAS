@@ -7,16 +7,14 @@ import { AdminGuard, adminOf } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { addEvent } from '../events'
-import { NewHousehold, NewBin, createHousehold, freeLabel, insertBin, workingCollector } from '../households'
-import { QrCode } from '../labels'
+import { NewHousehold, createHousehold, setResidentEmail, workingCollector } from '../households'
 import { parse } from '../lib'
-
-// Still imported from here by other controllers
-export { NewBin, QrCode, freeLabel, insertBin, workingCollector }
+import { Mailer, residentInstructionsEmail } from '../mailer'
 
 const Id = z.string().uuid()
 const Days = z.object({ days: z.array(z.number().int().min(0).max(6)).max(7) })
 const Round = z.object({ collectorId: z.string().uuid().nullable().optional(), accessNote: z.string().trim().max(200).nullable().optional() })
+const ResidentEmail = z.object({ email: z.string().trim().toLowerCase().email().max(200) })
 const Erase = z.object({ reason: z.string().trim().min(3).max(300) })
 const BulkRound = z.object({ ids: z.array(z.string().uuid()).min(1).max(1000), collectorId: z.string().uuid().nullable() })
 
@@ -26,6 +24,7 @@ export class HouseholdsController {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(Config) private readonly cfg: Config,
+    @Inject(Mailer) private readonly mailer: Mailer,
   ) {}
 
   /** Add a household from the dashboard (a phone call, a walk-in, an office list), with its bins and their labels.
@@ -116,7 +115,37 @@ export class HouseholdsController {
         [id],
       )
     ).rows
-    return { household: p, residents, bins, photos, scans }
+    const residentAccount =
+      (await this.db.one(`select id, email, status, first_signed_in_at, last_seen_at from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected'`, [id])) ?? null
+    return { household: p, residents, bins, photos, scans, residentAccount }
+  }
+
+  /** Give the household a resident account, or change the email of the one it has (they are signed out everywhere) */
+  @Put('households/:id/resident-account')
+  async setResidentAccount(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(ResidentEmail, body)
+    await this.db.tx(async (q) => {
+      if (!(await q.query('select 1 from properties where id = $1 and removed_at is null', [id])).rows.length) throw new NotFoundException()
+      await setResidentEmail(q, adminOf(req), id, b.email)
+    })
+    return { residentAccount: (await this.detail(id)).residentAccount }
+  }
+
+  /** Email the resident how to sign in. A failed send is logged and reported as emailed: false, not hidden. */
+  @Post('households/:id/resident-account/instructions')
+  @HttpCode(200)
+  async sendInstructions(@Param('id') id: string) {
+    parse(Id, id)
+    const a = await this.db.one<{ email: string; name: string }>(`select email, name from resident_accounts where property_id = $1 and closed_at is null and status = 'approved'`, [id])
+    if (!a) throw new NotFoundException('This household has no resident account yet.')
+    try {
+      await this.mailer.send(residentInstructionsEmail(a.email, a.name))
+      return { ok: true, emailed: true }
+    } catch (e) {
+      console.error('Could not send resident sign-in instructions', e)
+      return { ok: false, emailed: false, message: 'The email could not be sent. Try again in a moment.' }
+    }
   }
 
   /** Custom collection days for one household (0 = Sunday … 6 = Saturday) */

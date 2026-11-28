@@ -1,6 +1,6 @@
 /* Making a household with its bins and labels. Used by "Add household" on the dashboard
    and by the office approving a resident's self sign-up. */
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, ConflictException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { AdminUser } from './auth'
@@ -22,6 +22,8 @@ export const NewHousehold = z.object({
   collectorId: z.string().uuid().nullable().optional(),
   accessNote: z.string().trim().max(200).optional(),
   // Name and phone only with the resident's agreement, as in the collector app
+  // An email gives the household a resident account at once (the team vouches for them)
+  residentEmail: z.string().trim().toLowerCase().email().max(200).optional(),
   resident: z.object({ fullName: z.string().trim().min(2).max(100), phone: z.string().trim().min(7).max(20), consent: z.literal(true) }).optional(),
   bins: z.array(NewBin).max(6),
 })
@@ -62,8 +64,12 @@ export async function createHousehold(q: Queryable, by: AdminUser, b: NewHouseho
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11)`,
     [id, b.address, b.district || null, b.lat, b.lng, area?.id ?? null, [...new Set(b.days)].sort(), b.collectorId ?? null, b.accessNote || null, near?.id ?? null, by.id],
   )
-  if (b.resident)
-    await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by_admin) values ($1, $2, $3, $4, true, now(), $5)', [randomUUID(), id, b.resident.fullName, b.resident.phone, by.id])
+  let residentRowId: string | null = null
+  if (b.resident) {
+    residentRowId = randomUUID()
+    await q.query('insert into residents (id, property_id, full_name, phone, consent, consent_at, consent_by_admin) values ($1, $2, $3, $4, true, now(), $5)', [residentRowId, id, b.resident.fullName, b.resident.phone, by.id])
+  }
+  if (b.residentEmail) await setResidentEmail(q, by, id, b.residentEmail, residentRowId)
   const bins: Awaited<ReturnType<typeof insertBin>>[] = []
   for (const x of b.bins) bins.push(await insertBin(q, id, x, b.lat, b.lng, by.id, locked))
   if (near) await addEvent(q, 'duplicate', 'Possible duplicate household', { detail: `${b.address} is within ${duplicateRadiusM} m of another registered household`, link: '/review' })
@@ -86,4 +92,35 @@ export async function insertBin(q: Queryable, propertyId: string, x: z.infer<typ
   if (made) await q.query(`update qr_codes set state = 'linked', linked_at = now() where code = $1`, [qrCode])
   else if (qrCode) await q.query(`update qr_codes set state = 'linked', linked_at = now(), delivered_at = now(), placed_on = 'bin', delivered_by = $2 where code = $1`, [qrCode, adminId])
   return { id, code: bin.code, qrCode, made }
+}
+
+/** Give a household a resident account for this email, or change the email of the one it has.
+    Only live accounts that aren't rejected block an email; a rejected one is closed so the email is free again.
+    Changing the email keeps the same account and signs the resident out everywhere. */
+export async function setResidentEmail(q: Queryable, by: AdminUser, propertyId: string, rawEmail: string, residentRowId?: string | null) {
+  const email = rawEmail.trim().toLowerCase()
+  const mine = (await q.query<{ id: string; email: string }>(`select id, email from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected' for update`, [propertyId])).rows[0]
+  const other = (await q.query<{ id: string; status: string }>('select id, status from resident_accounts where lower(email) = $1 and closed_at is null for update', [email])).rows[0]
+  if (other && other.id !== mine?.id) {
+    if (other.status !== 'rejected') throw new ConflictException('That email is already used by another household.')
+    await q.query('update resident_accounts set closed_at = now() where id = $1', [other.id])
+  }
+  if (mine) {
+    if (mine.email.toLowerCase() !== email) {
+      await q.query('update resident_accounts set email = $2 where id = $1', [mine.id, email])
+      await q.query(`delete from sessions where kind = 'resident' and user_id = $1`, [mine.id])
+    }
+    return mine.id
+  }
+  // Name and phone come from the household's resident when there is one
+  const r = residentRowId
+    ? (await q.query<{ id: string; full_name: string | null; phone: string | null }>('select id, full_name, phone from residents where id = $1', [residentRowId])).rows[0]
+    : (await q.query<{ id: string; full_name: string | null; phone: string | null }>('select id, full_name, phone from residents where property_id = $1 and erased_at is null order by consent_at limit 1', [propertyId])).rows[0]
+  const id = randomUUID()
+  await q.query(
+    `insert into resident_accounts (id, email, name, phone, property_id, resident_row_id, status, self_signup, created_by_admin, decided_at, decided_by)
+     values ($1, $2, $3, $4, $5, $6, 'approved', false, $7, now(), $7)`,
+    [id, email, r?.full_name || 'Resident', r?.phone || '', propertyId, r?.id ?? null, by.id],
+  )
+  return id
 }

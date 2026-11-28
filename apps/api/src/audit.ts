@@ -207,6 +207,8 @@ const RULES: Record<string, Rule> = {
     load: household,
     summary: (l, _r, b, a) => (b?.state.collector !== a?.state.collector ? `Moved ${l} from ${b?.state.collector ?? 'no round'} to ${a?.state.collector ?? 'no round'}` : `Changed the access note for ${l}`),
   },
+  'PUT /api/households/:id/resident-account': { action: 'household.resident_account', entity: 'household', load: household, summary: (l) => `Gave ${l} a resident account, or changed its sign-in email` },
+  'POST /api/households/:id/resident-account/instructions': { action: 'household.resident_instructions', entity: 'household', load: household, summary: (l) => `Emailed the resident at ${l} how to sign in` },
   'GET /api/households/:id/export': { action: 'resident.export', entity: 'household', load: household, summary: (l) => `Downloaded the residents’ data for ${l} (data request)` },
   'POST /api/residents/:id/erase': { action: 'resident.erase', entity: 'resident', load: resident, summary: (l, r) => `Erased the details of ${l} on request. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
   'POST /api/collectors': { action: 'collector.add', entity: 'collector', summary: (_l, r) => `Added collector ${String(body(r).name ?? '')}` },

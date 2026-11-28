@@ -10,7 +10,8 @@ import { Db } from '../db'
 import { addEvent } from '../events'
 import { parse } from '../lib'
 import { LabelChoice, makeLabel } from '../labels'
-import { NewBin, QrCode, freeLabel, insertBin } from './households.controller'
+import { NewBin, freeLabel, insertBin } from '../households'
+import { QrCode } from '../labels'
 
 const Id = z.string().uuid()
 const Retire = z.object({ reason: z.string().trim().min(3).max(200) })
