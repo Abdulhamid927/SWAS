@@ -149,6 +149,19 @@ export class AuthService {
     return { sentTo: owner.email as string, resendInSeconds: RESEND_SECONDS, expiresInMinutes: CODE_MINUTES, purpose }
   }
 
+  /** The one place a sign-in code is checked (collectors and residents): newest unused code, expiry, tries, then marks it used. Throws the same errors for both. */
+  private async checkCode(col: 'collector_id' | 'resident_id', ownerId: string, code: string) {
+    const row = await this.db.one(`select id, code_hash, expires_at, attempts from login_codes where ${col} = $1 and used_at is null order by created_at desc limit 1`, [ownerId])
+    if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new BadRequestException({ code: 'expired', message: 'This code has expired. Send a new one.' })
+    if (row.attempts >= CODE_TRIES) throw new HttpException({ code: 'locked', message: 'Too many wrong tries. Send a new code.' }, 429)
+    if (codeHash(ownerId, code) !== row.code_hash) {
+      await this.db.query('update login_codes set attempts = attempts + 1 where id = $1', [row.id])
+      const left = CODE_TRIES - row.attempts - 1
+      throw new BadRequestException({ code: 'wrong', message: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Send a new code.' })
+    }
+    await this.db.query('update login_codes set used_at = now() where id = $1', [row.id])
+  }
+
   /**
    * Check the code. An approved collector is signed in for 30 days so the app keeps working offline.
    * Someone who just signed up only confirms their email here; they get { pending: true } and no sign-in until an admin approves them.
@@ -157,15 +170,7 @@ export class AuthService {
     const c = await this.db.one('select id, code, name, email, active, status, email_verified_at, first_signed_in_at from collectors where lower(email) = $1', [email.trim().toLowerCase()])
     if (!c) throw new UnauthorizedException({ code: 'not_on_team', message: NOT_ON_TEAM })
     this.checkStatus(c)
-    const row = await this.db.one('select id, code_hash, expires_at, attempts from login_codes where collector_id = $1 and used_at is null order by created_at desc limit 1', [c.id])
-    if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new BadRequestException({ code: 'expired', message: 'This code has expired. Send a new one.' })
-    if (row.attempts >= CODE_TRIES) throw new HttpException({ code: 'locked', message: 'Too many wrong tries. Send a new code.' }, 429)
-    if (codeHash(c.id, code) !== row.code_hash) {
-      await this.db.query('update login_codes set attempts = attempts + 1 where id = $1', [row.id])
-      const left = CODE_TRIES - row.attempts - 1
-      throw new BadRequestException({ code: 'wrong', message: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Send a new code.' })
-    }
-    await this.db.query('update login_codes set used_at = now() where id = $1', [row.id])
+    await this.checkCode('collector_id', c.id, code)
     if (c.status === 'pending') {
       await this.db.query('update collectors set email_verified_at = now() where id = $1', [c.id])
       await addEvent(this.db, 'collector', 'New collector waiting for approval', { detail: `${c.name} · ${c.email}`, link: '/collectors' })
@@ -207,8 +212,8 @@ export class AuthService {
 
   /** Finds a resident account by email and stops sign-in for unknown or rejected accounts, with a clear reason */
   private async residentByEmail(email: string) {
-    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null }>(
-      'select id, name, email, status, reject_reason from resident_accounts where lower(email) = $1 and closed_at is null',
+    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; propertyId: string | null }>(
+      'select id, name, email, status, reject_reason, property_id as "propertyId" from resident_accounts where lower(email) = $1 and closed_at is null',
       [email.trim().toLowerCase()],
     )
     if (!r) throw new NotFoundException({ code: 'not_found', message: RES_UNKNOWN })
@@ -230,15 +235,7 @@ export class AuthService {
    */
   async residentVerify(email: string, code: string) {
     const r = await this.residentByEmail(email)
-    const row = await this.db.one('select id, code_hash, expires_at, attempts from login_codes where resident_id = $1 and used_at is null order by created_at desc limit 1', [r.id])
-    if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new BadRequestException({ code: 'expired', message: 'This code has expired. Send a new one.' })
-    if (row.attempts >= CODE_TRIES) throw new HttpException({ code: 'locked', message: 'Too many wrong tries. Send a new code.' }, 429)
-    if (codeHash(r.id, code) !== row.code_hash) {
-      await this.db.query('update login_codes set attempts = attempts + 1 where id = $1', [row.id])
-      const left = CODE_TRIES - row.attempts - 1
-      throw new BadRequestException({ code: 'wrong', message: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Send a new code.' })
-    }
-    await this.db.query('update login_codes set used_at = now() where id = $1', [row.id])
+    await this.checkCode('resident_id', r.id, code)
     if (r.status === 'pending') {
       await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [r.id])
       return { pending: true as const, name: r.name, message: RES_PENDING }
@@ -246,7 +243,7 @@ export class AuthService {
     await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [r.id])
     const token = await this.createSession('resident', r.id, RESIDENT_SESSION_DAYS)
     await recordSignIn(this.db, { kind: 'resident', id: r.id, name: r.name }, false, {})
-    const resident = (await this.db.one<ResidentUser>(`select id, name, email, property_id as "propertyId", status from resident_accounts where id = $1`, [r.id]))!
+    const resident: ResidentUser = { id: r.id, name: r.name, email: r.email, propertyId: r.propertyId, status: r.status }
     return { token, resident }
   }
 }
