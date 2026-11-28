@@ -34,7 +34,9 @@ export class CollectorsController {
               (select count(*)::int from properties p where p.registered_by = c.id and p.removed_at is null) as households,
               (select count(*)::int from scans s where s.collector_id = c.id) as scans_total,
               (select count(*)::int from scans s where s.collector_id = c.id and s.scanned_at >= $1) as scans_today,
-              (select count(*)::int from reports r where r.collector_id = c.id) as reports
+              (select count(*)::int from reports r where r.collector_id = c.id and r.reporter = 'collector') as reports,
+              (select count(*)::int from reports r where r.subject_collector_id = c.id and r.dispute_decision = 'not_happened') as upheld_disputes,
+              (select count(*)::int from reports r where r.subject_collector_id = c.id and r.kind = 'Problem with the collector') as resident_complaints
          from collectors c
          left join contractors k on k.id = c.contractor_id
         -- Sign-ups show once they've confirmed their email; declined ones are hidden
@@ -70,6 +72,21 @@ export class CollectorsController {
     // Keep each trail light: at most 400 points, evenly spread
     const thin = (a: [number, number][]) => (a.length <= 400 ? a : a.filter((_, i) => i % Math.ceil(a.length / 400) === 0 || i === a.length - 1))
     return { collectors: rows.map((r: any) => ({ ...r, trail: thin(byId.get(r.id) ?? []) })), serverTime: new Date().toISOString() }
+  }
+
+  /** One collector with the residents' complaints and disputes about them, newest first (the resident's name is for the office only) */
+  @Get(':id')
+  async one(@Param('id') id: string) {
+    parse(Id, id)
+    const collector = await this.db.one('select id, code, name, active, status from collectors where id = $1', [id])
+    if (!collector) throw new NotFoundException()
+    const { rows: complaints } = await this.db.query(
+      `select r.id, r.kind, r.reported_at, r.status, r.dispute_decision, ra.name as "from", p.id as property_id, p.address
+         from reports r left join resident_accounts ra on ra.id = r.resident_id left join properties p on p.id = r.property_id
+        where r.subject_collector_id = $1 order by r.reported_at desc`,
+      [id],
+    )
+    return { collector, complaints }
   }
 
   /** Adds a collector. They sign in to the app with this email; the app emails them a code. */

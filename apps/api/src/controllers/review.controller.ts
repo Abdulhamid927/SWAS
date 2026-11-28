@@ -106,7 +106,9 @@ export class ReviewController {
     const d = await this.db.one<{ n: number }>('select count(*)::int as n from properties where possible_duplicate_of is not null and duplicate_decision is null and removed_at is null')
     const c = await this.db.one<{ n: number }>(`select count(*)::int as n from corrections where status = 'pending'`)
     const s = await this.db.one<{ n: number }>(`select count(*)::int as n from resident_accounts where status = 'pending' and self_signup and email_verified_at is not null and closed_at is null`)
-    return { duplicates: d!.n, corrections: c!.n, signups: s!.n }
+    const disputes = await this.db.one<{ n: number }>(`select count(*)::int as n from reports where kind = 'Disputed pickup' and status = 'open'`)
+    const rr = await this.db.one<{ n: number }>(`select count(*)::int as n from reports where reporter = 'resident' and kind <> 'Disputed pickup' and status in ('open', 'in_progress')`)
+    return { duplicates: d!.n, corrections: c!.n, signups: s!.n, disputes: disputes!.n, residentReports: rr!.n }
   }
 
   @Get()

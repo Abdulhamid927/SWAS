@@ -1,13 +1,16 @@
 /* Admin: reports, photos, pilot areas, notifications, and a health check */
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
-import type { Response } from 'express'
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
+import type { Request, Response } from 'express'
 import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AdminGuard } from '../auth'
+import { AdminGuard, adminOf } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
+import { addEvent } from '../events'
 import { inPolygon, parse, type LatLng } from '../lib'
+import { NEVER_A_JOB } from '../residents'
+import { applyCorrection } from '../review'
 
 const Id = z.string().uuid()
 const AreaBody = z.object({
@@ -15,6 +18,34 @@ const AreaBody = z.object({
   // At least a triangle, at most 500 corners, each [lat, lng]
   polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3).max(500),
 })
+const Reply = z.object({ body: z.string().trim().min(1).max(1000) })
+const SetStatus = z.object({ status: z.enum(['open', 'in_progress']) })
+const Resolve = z.object({ note: z.string().trim().min(3).max(1000) })
+const Decide = z.object({ decision: z.enum(['confirmed', 'not_happened']), note: z.string().trim().min(3).max(1000) })
+const Job = z.object({ collectorId: z.string().uuid(), instruction: z.string().trim().min(3).max(300) })
+const ALREADY = 'This report is already resolved.'
+
+// What the office sees about a report. Collector reports have no resident; resident reports have no collector_id.
+const REPORT_COLUMNS = `r.*, c.name as collector_name, b.code as bin_code, coalesce(r.property_id, b.property_id) as property_id, p.address,
+  ra.name as reporter_name, sub.name as subject_name, sub.code as subject_code, jc.name as job_collector_name`
+const REPORT_FROM = `from reports r
+  left join collectors c on c.id = r.collector_id
+  left join bins b on b.id = r.bin_id
+  left join properties p on p.id = coalesce(r.property_id, b.property_id)
+  left join resident_accounts ra on ra.id = r.resident_id
+  left join collectors sub on sub.id = r.subject_collector_id
+  left join collectors jc on jc.id = r.job_collector_id`
+
+/** Group the joined columns into the objects the dashboard reads */
+function shape(r: any) {
+  const { reporter_name, subject_name, subject_code, job_collector_name, ...rest } = r
+  return {
+    ...rest,
+    reported_by: r.reporter === 'resident' ? { name: reporter_name ?? null, property_id: r.property_id ?? null, address: r.address ?? null } : null,
+    subject_collector: r.subject_collector_id ? { id: r.subject_collector_id, name: subject_name, code: subject_code } : null,
+    job: r.job_collector_id ? { collector_id: r.job_collector_id, collector_name: job_collector_name, instruction: r.job_instruction, sent_at: r.job_sent_at, done_at: r.job_done_at, note: r.job_note } : null,
+  }
+}
 
 @Controller('api')
 export class MiscController {
@@ -29,35 +60,118 @@ export class MiscController {
     return { ok: true, db: this.db.kind, dataset: this.cfg.dataset, time: new Date().toISOString() }
   }
 
-  /* ---------------- reports (collectors log and resolve them in the app; admins watch) ---------------- */
+  /* ---------------- reports (collectors and residents send them; the office replies and decides) ---------------- */
   @Get('reports')
   @UseGuards(AdminGuard)
-  async reports(@Query('status') status?: string) {
+  async reports(@Query('status') status?: string, @Query('from') from?: string) {
     const params: unknown[] = []
-    const where = status === 'open' || status === 'resolved' ? `where r.status = $${params.push(status)}` : ''
+    const where: string[] = []
+    if (status === 'open' || status === 'in_progress' || status === 'resolved') where.push(`r.status = $${params.push(status)}`)
+    if (from === 'collector' || from === 'resident') where.push(`r.reporter = $${params.push(from)}`)
     const { rows } = await this.db.query(
-      `select r.*, c.name as collector_name, b.code as bin_code, p.address,
+      `select ${REPORT_COLUMNS},
               (select json_agg(json_build_object('id', ph.id, 'type', ph.owner_type) order by ph.taken_at) from photos ph where ph.owner_id = r.id and ph.owner_type in ('report', 'report_after')) as photos
-         from reports r join collectors c on c.id = r.collector_id left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id)
-         ${where} order by r.reported_at desc`,
+         ${REPORT_FROM}
+         ${where.length ? `where ${where.join(' and ')}` : ''} order by r.reported_at desc`,
       params,
     )
-    return { reports: rows }
+    return { reports: rows.map(shape) }
   }
 
   @Get('reports/:id')
   @UseGuards(AdminGuard)
   async report(@Param('id') id: string) {
     parse(Id, id)
-    const r = await this.db.one(
-      `select r.*, c.name as collector_name, b.code as bin_code, p.id as property_id, p.address
-         from reports r join collectors c on c.id = r.collector_id left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id)
-        where r.id = $1`,
-      [id],
-    )
+    const r = await this.db.one(`select ${REPORT_COLUMNS} ${REPORT_FROM} where r.id = $1`, [id])
     if (!r) throw new NotFoundException()
     const photos = (await this.db.query(`select id, owner_type, taken_at from photos where owner_id = $1 and owner_type in ('report', 'report_after') order by taken_at`, [id])).rows
-    return { report: r, photos }
+    const replies = (await this.db.query(`select rp.at, rp.body, a.name as admin_name from report_replies rp left join admins a on a.id = rp.admin_id where rp.report_id = $1 order by rp.at, rp.id`, [id])).rows
+    const scan = r.scan_id
+      ? await this.db.one(
+          `select s.id, s.scanned_at, s.result, s.original_result, c.name as collector_name, c.code as collector_code from scans s left join collectors c on c.id = s.collector_id where s.id = $1`,
+          [r.scan_id],
+        )
+      : null
+    return { report: shape(r), photos, replies, scan: scan ?? null }
+  }
+
+  /** The office writes back; the resident reads it in the app. Recorded in the audit log only (no bell). */
+  @Post('reports/:id/replies')
+  @UseGuards(AdminGuard)
+  @HttpCode(200)
+  async reply(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(Reply, body)
+    if (!(await this.db.one('select 1 from reports where id = $1', [id]))) throw new NotFoundException()
+    await this.db.query('insert into report_replies (report_id, admin_id, body) values ($1, $2, $3)', [id, adminOf(req).id, b.body])
+    return { ok: true }
+  }
+
+  /** Open or in progress (resolving has its own step) */
+  @Post('reports/:id/status')
+  @UseGuards(AdminGuard)
+  @HttpCode(200)
+  async setStatus(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(SetStatus, body)
+    const r = await this.db.one(`update reports set status = $2 where id = $1 and status <> 'resolved' returning id, kind`, [id, b.status])
+    if (!r) throw await this.missingOrResolved(id)
+    await addEvent(this.db, 'report', b.status === 'in_progress' ? `Report in progress: ${r.kind}` : `Report reopened: ${r.kind}`, { link: `/reports/${id}`, read: true })
+    return { ok: true }
+  }
+
+  @Post('reports/:id/resolve')
+  @UseGuards(AdminGuard)
+  @HttpCode(200)
+  async resolve(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(Resolve, body)
+    const r = await this.db.one(`update reports set status = 'resolved', resolution = $2, resolved_at = now() where id = $1 and status <> 'resolved' returning id, kind`, [id, b.note])
+    if (!r) throw await this.missingOrResolved(id)
+    await addEvent(this.db, 'report', `Report resolved: ${r.kind}`, { link: `/reports/${id}`, read: true })
+    return { ok: true }
+  }
+
+  /** Decide a resident's dispute. "Didn’t happen" marks the scan not collected through the same path as an approved correction, and resolves the report, in one go. */
+  @Post('reports/:id/dispute')
+  @UseGuards(AdminGuard)
+  @HttpCode(200)
+  async dispute(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(Decide, body)
+    const admin = adminOf(req)
+    await this.db.tx(async (q) => {
+      const r = (await q.query<{ kind: string; status: string; scan_id: string | null }>('select kind, status, scan_id from reports where id = $1 for update', [id])).rows[0]
+      if (!r) throw new NotFoundException()
+      if (r.kind !== 'Disputed pickup' || !r.scan_id) throw new ConflictException('This report isn’t a disputed pickup.')
+      if (r.status === 'resolved') throw new ConflictException(ALREADY)
+      if (b.decision === 'not_happened') await applyCorrection(q, { kind: 'scan_result', target_id: r.scan_id, to_value: 'not_collected', note: 'Resident dispute upheld: ' + b.note })
+      await q.query(`update reports set status = 'resolved', resolution = $2, resolved_at = now(), dispute_decision = $3, decided_by = $4, decided_at = now() where id = $1`, [id, b.note, b.decision, admin.id])
+      await addEvent(q, 'report', b.decision === 'not_happened' ? 'Dispute upheld: pickup didn’t happen' : 'Dispute decided: pickup confirmed', { link: `/reports/${id}`, read: true })
+    })
+    return { ok: true }
+  }
+
+  /** Send a resident's report to a collector as a job. Disputes and complaints about a collector never go to a collector. */
+  @Post('reports/:id/job')
+  @UseGuards(AdminGuard)
+  @HttpCode(200)
+  async sendJob(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(Job, body)
+    const r = await this.db.one('select kind, reporter, status from reports where id = $1', [id])
+    if (!r) throw new NotFoundException()
+    if (NEVER_A_JOB.includes(r.kind) || r.reporter !== 'resident') throw new ConflictException('This report can’t be sent to a collector.')
+    if (r.status === 'resolved') throw new ConflictException(ALREADY)
+    const c = await this.db.one(`select name, code from collectors where id = $1 and status = 'approved' and active`, [b.collectorId])
+    if (!c) throw new BadRequestException('Choose a collector who is approved and switched on.')
+    await this.db.query(`update reports set job_collector_id = $2, job_instruction = $3, job_sent_at = now(), job_done_at = null, job_note = null, status = 'in_progress' where id = $1`, [id, b.collectorId, b.instruction])
+    await addEvent(this.db, 'report', `Report sent to ${c.name} (${c.code}): ${r.kind}`, { link: `/reports/${id}`, read: true })
+    return { ok: true }
+  }
+
+  private async missingOrResolved(id: string) {
+    return (await this.db.one('select 1 from reports where id = $1', [id])) ? new ConflictException(ALREADY) : new NotFoundException()
   }
 
   /* ---------------- photos ---------------- */

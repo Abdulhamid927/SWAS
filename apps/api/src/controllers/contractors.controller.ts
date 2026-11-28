@@ -51,6 +51,8 @@ interface CollectorStats {
   reports: number
   reports_resolved: number
   resolve_hours: number
+  upheld_disputes: number
+  resident_complaints: number
   due: number
   collected: number
   missed: number
@@ -74,6 +76,10 @@ export interface Scorecard {
   reports: number
   reportsResolved: number
   avgResolveHours: number | null
+  /** Residents' disputes the office upheld against these collectors (counts only) */
+  upheldDisputes: number
+  /** Residents' complaints about these collectors (counts only) */
+  residentComplaints: number
 }
 
 /** Each approved collector's work in the range */
@@ -89,10 +95,12 @@ async function collectorStats(db: Db, from: string, to: string): Promise<Collect
               (select count(*)::int from scans s where s.collector_id = c.id and s.scanned_at >= $1 and s.scanned_at < $2 and s.result = 'collected') as verified,
               (select count(*)::int from scans s where s.collector_id = c.id and s.scanned_at >= $1 and s.scanned_at < $2 and s.result = 'unverified') as unverified,
               (select count(*)::int from scans s where s.collector_id = c.id and s.scanned_at >= $1 and s.scanned_at < $2 and s.result = 'not_collected') as not_collected,
-              (select count(*)::int from reports r where r.collector_id = c.id and r.reported_at >= $1 and r.reported_at < $2) as reports,
-              (select count(*)::int from reports r where r.collector_id = c.id and r.reported_at >= $1 and r.reported_at < $2 and r.status = 'resolved') as reports_resolved,
+              (select count(*)::int from reports r where r.collector_id = c.id and r.reporter = 'collector' and r.reported_at >= $1 and r.reported_at < $2) as reports,
+              (select count(*)::int from reports r where r.collector_id = c.id and r.reporter = 'collector' and r.reported_at >= $1 and r.reported_at < $2 and r.status = 'resolved') as reports_resolved,
               (select coalesce(sum(extract(epoch from (r.resolved_at - r.reported_at)) / 3600), 0)::float from reports r
-                where r.collector_id = c.id and r.reported_at >= $1 and r.reported_at < $2 and r.status = 'resolved') as resolve_hours
+                where r.collector_id = c.id and r.reporter = 'collector' and r.reported_at >= $1 and r.reported_at < $2 and r.status = 'resolved') as resolve_hours,
+              (select count(*)::int from reports r where r.subject_collector_id = c.id and r.dispute_decision = 'not_happened' and r.reported_at >= $1 and r.reported_at < $2) as upheld_disputes,
+              (select count(*)::int from reports r where r.subject_collector_id = c.id and r.kind = 'Problem with the collector' and r.reported_at >= $1 and r.reported_at < $2) as resident_complaints
          from collectors c where c.status = 'approved' order by c.code`,
       [start, end],
     )
@@ -131,13 +139,15 @@ function scorecard(rows: CollectorStats[]): Scorecard {
     verifiedRate: verified + unverified ? verified / (verified + unverified) : null,
     reports: sum('reports'),
     reportsResolved: resolved,
+    upheldDisputes: sum('upheld_disputes'),
+    residentComplaints: sum('resident_complaints'),
     avgResolveHours: resolved ? Math.round((sum('resolve_hours') / resolved) * 10) / 10 : null,
   }
 }
 
 const pct = (v: number | null) => (v == null ? '' : `${Math.round(v * 100)}%`)
-const SCORE_HEAD = ['Collectors working', 'Households on their rounds', 'Bins', 'Households registered', 'Pickups due', 'Collected', 'Missed', 'Collection rate', 'Scans verified by GPS', 'Scans GPS unverified', 'Couldn’t collect', 'Verified rate', 'Reports sent', 'Reports closed', 'Average hours to close a report']
-const scoreCells = (s: Scorecard) => [s.collectors, s.households, s.bins, s.registered, s.due, s.collected, s.missed, pct(s.rate), s.verified, s.unverified, s.notCollected, pct(s.verifiedRate), s.reports, s.reportsResolved, s.avgResolveHours ?? '']
+const SCORE_HEAD = ['Collectors working', 'Households on their rounds', 'Bins', 'Households registered', 'Pickups due', 'Collected', 'Missed', 'Collection rate', 'Scans verified by GPS', 'Scans GPS unverified', 'Couldn’t collect', 'Verified rate', 'Reports sent', 'Reports closed', 'Average hours to close a report', 'Upheld disputes', 'Resident complaints']
+const scoreCells = (s: Scorecard) => [s.collectors, s.households, s.bins, s.registered, s.due, s.collected, s.missed, pct(s.rate), s.verified, s.unverified, s.notCollected, pct(s.verifiedRate), s.reports, s.reportsResolved, s.avgResolveHours ?? '', s.upheldDisputes, s.residentComplaints]
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'contractor'
 
 @Controller('api/contractors')

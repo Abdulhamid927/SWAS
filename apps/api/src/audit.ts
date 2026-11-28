@@ -195,6 +195,16 @@ const signup: Rule['load'] = async (db, req) => {
   return a && { label: `the sign-up for ${a.household ?? a.address ?? 'an address'}`, state: { status: a.status, household: a.household ?? 'none yet', reason: a.reject_reason } }
 }
 
+// A report: its kind, the household, and the status. Never the resident's name or what they wrote.
+const report: Rule['load'] = async (db, req) => {
+  const r = await db.one(
+    `select r.kind, r.status, r.dispute_decision, jc.name as job_name, jc.code as job_code, p.address
+       from reports r left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id) left join collectors jc on jc.id = r.job_collector_id where r.id = $1`,
+    [id(req)],
+  )
+  return r && { label: `${r.kind} report${r.address ? ` at ${r.address}` : ''}`, state: { status: r.status, decision: r.dispute_decision ?? 'none', job: r.job_name ? `${r.job_name} (${r.job_code})` : 'none' } }
+}
+
 /** Every admin change, keyed by "METHOD /route". Routes not listed (marking notifications read) aren't recorded. */
 /** "new" in a label field: the server made the label */
 const isNew = (v: unknown) => typeof v === 'string' && v.trim().toLowerCase() === 'new'
@@ -284,6 +294,16 @@ const RULES: Record<string, Rule> = {
       return `Marked ${n} label${n === 1 ? '' : 's'} delivered at ${l}${gate ? ` (${gate} on the gate or wall)` : ''}`
     },
   },
+  'POST /api/reports/:id/replies': { action: 'report.reply', entity: 'report', load: report, summary: (l) => `Replied to the ${l}` },
+  'POST /api/reports/:id/status': { action: 'report.status', entity: 'report', load: report, summary: (l, _r, _b, a) => `Marked the ${l} as ${a?.state.status === 'in_progress' ? 'in progress' : 'open'}` },
+  'POST /api/reports/:id/resolve': { action: 'report.resolve', entity: 'report', load: report, summary: (l, r) => `Resolved the ${l}. Note: ${String(body(r).note ?? '').slice(0, 200)}` },
+  'POST /api/reports/:id/dispute': {
+    action: 'report.dispute',
+    entity: 'report',
+    load: report,
+    summary: (l, r) => `Decided the ${l}: ${body(r).decision === 'not_happened' ? 'the pickup didn’t happen (scan marked not collected)' : 'the pickup is confirmed'}. Note: ${String(body(r).note ?? '').slice(0, 200)}`,
+  },
+  'POST /api/reports/:id/job': { action: 'report.job', entity: 'report', load: report, summary: (l, _r, _b, a) => `Sent the ${l} to ${a?.state.job} as a job` },
   'POST /api/qr/generate': { action: 'qr.generate', entity: 'qr', summary: (_l, r) => `Made ${Number(body(r).count) || 0} new QR labels` },
   'POST /api/qr/printed': { action: 'qr.printed', entity: 'qr', summary: (_l, r) => `Printed ${Array.isArray(body(r).codes) ? body(r).codes.length : 0} QR labels` },
 }
