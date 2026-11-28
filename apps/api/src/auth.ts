@@ -17,6 +17,7 @@ import { Db } from './db'
 import { addEvent } from './events'
 import { recordSignIn } from './signins'
 import { newToken, sha256, verifyPassword } from './lib'
+import { RESIDENT_SESSION_DAYS } from './residents'
 import { Mailer, codeEmail } from './mailer'
 
 export const COOKIE = 'swas_session'
@@ -38,13 +39,23 @@ export interface CollectorUser {
   email: string
 }
 
+export interface ResidentUser {
+  id: string
+  name: string
+  email: string
+  propertyId: string | null
+  status: 'pending' | 'approved' | 'rejected'
+}
+
 /* Sign-in codes */
 export const CODE_MINUTES = 10
 export const RESEND_SECONDS = 60
 const CODE_TRIES = 5
 const CODES_PER_HOUR = 6
-const codeHash = (collectorId: string, code: string) => sha256(`${collectorId}:${code}`)
+const codeHash = (ownerId: string, code: string) => sha256(`${ownerId}:${code}`)
 const NOT_ON_TEAM = 'No SWAS account uses this email yet. Create an account, or ask your admin to add you.'
+export const RES_UNKNOWN = 'We don’t have that email. Sign up, or ask the office to add you.'
+export const RES_PENDING = 'Thanks, your email is confirmed. The office will check your sign-up and email you when it’s approved.'
 const PENDING = 'Your email is confirmed. An admin needs to approve your account before you can sign in. We’ll email you when it’s ready.'
 
 /* Wrong-password lock, kept in memory (resets if the server restarts) */
@@ -92,7 +103,7 @@ export class AuthService {
     const c = await this.db.one('select id, name, email, active, status, email_verified_at from collectors where lower(email) = $1', [email.trim().toLowerCase()])
     if (!c) throw new NotFoundException({ code: 'not_on_team', message: NOT_ON_TEAM })
     this.checkStatus(c)
-    return this.sendCode(c, c.status === 'pending' ? 'verify' : 'sign-in')
+    return this.sendCode({ kind: 'collector', ...c }, c.status === 'pending' ? 'verify' : 'sign-in')
   }
 
   /** A collector creates their own account. It waits for an admin to approve it, after they confirm their email. */
@@ -104,13 +115,13 @@ export class AuthService {
       this.checkStatus(c)
       // Signed up before but never confirmed the email: take the new details and send a fresh code
       const u = await this.db.one('update collectors set name = $2, phone = $3 where id = $1 returning id, name, email, status', [c.id, b.name, b.phone])
-      return this.sendCode(u, 'verify')
+      return this.sendCode({ kind: 'collector', ...u }, 'verify')
     }
     const n = await this.db.one(
       `insert into collectors (name, phone, email, must_change_password, active, status, self_signup) values ($1, $2, $3, false, false, 'pending', true) returning id, name, email, status`,
       [b.name, b.phone, email],
     )
-    return this.sendCode(n, 'verify')
+    return this.sendCode({ kind: 'collector', ...n }, 'verify')
   }
 
   /** Stops sign-in for accounts that are waiting, declined or switched off, with a clear reason */
@@ -120,20 +131,22 @@ export class AuthService {
     if (c.status === 'approved' && !c.active) throw new UnauthorizedException({ code: 'switched_off', message: 'Your account is switched off. Ask your admin.' })
   }
 
-  private async sendCode(c: { id: string; name: string; email: string }, purpose: 'sign-in' | 'verify') {
+  private async sendCode(owner: { kind: 'collector' | 'resident'; id: string; name: string; email: string }, purpose: 'sign-in' | 'verify') {
+    // Collector codes and resident codes sit in the same table, one column each
+    const col = owner.kind === 'resident' ? 'resident_id' : 'collector_id'
     const last = await this.db.one<{ created_at: string | null; n: number }>(
-      `select max(created_at) as created_at, count(*)::int as n from login_codes where collector_id = $1 and created_at > now() - interval '1 hour'`,
-      [c.id],
+      `select max(created_at) as created_at, count(*)::int as n from login_codes where ${col} = $1 and created_at > now() - interval '1 hour'`,
+      [owner.id],
     )
     const wait = last?.created_at ? Math.ceil(RESEND_SECONDS - (Date.now() - new Date(last.created_at).getTime()) / 1000) : 0
     if (wait > 0) throw new HttpException({ code: 'wait', message: `Wait ${wait} seconds before asking for another code.`, retryAfter: wait }, 429)
-    if ((last?.n ?? 0) >= CODES_PER_HOUR) throw new HttpException({ code: 'too_many', message: 'Too many codes asked for. Try again in an hour, or ask your admin.' }, 429)
+    if ((last?.n ?? 0) >= CODES_PER_HOUR) throw new HttpException({ code: 'too_many', message: owner.kind === 'resident' ? 'Too many codes asked for. Try again in an hour, or ask the office.' : 'Too many codes asked for. Try again in an hour, or ask your admin.' }, 429)
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     // Only the newest code works
-    await this.db.query('update login_codes set used_at = now() where collector_id = $1 and used_at is null', [c.id])
-    await this.db.query('insert into login_codes (collector_id, code_hash, expires_at) values ($1, $2, $3)', [c.id, codeHash(c.id, code), new Date(Date.now() + CODE_MINUTES * 60_000)])
-    await this.mailer.send(codeEmail(c.email, c.name, code, CODE_MINUTES, purpose))
-    return { sentTo: c.email as string, resendInSeconds: RESEND_SECONDS, expiresInMinutes: CODE_MINUTES, purpose }
+    await this.db.query(`update login_codes set used_at = now() where ${col} = $1 and used_at is null`, [owner.id])
+    await this.db.query(`insert into login_codes (${col}, code_hash, expires_at) values ($1, $2, $3)`, [owner.id, codeHash(owner.id, code), new Date(Date.now() + CODE_MINUTES * 60_000)])
+    await this.mailer.send(codeEmail(owner.email, owner.name, code, CODE_MINUTES, purpose, owner.kind))
+    return { sentTo: owner.email as string, resendInSeconds: RESEND_SECONDS, expiresInMinutes: CODE_MINUTES, purpose }
   }
 
   /**
@@ -165,7 +178,7 @@ export class AuthService {
     return { token, collector: { id: c.id, code: c.code, name: c.name, email: c.email } as CollectorUser }
   }
 
-  async createSession(kind: 'admin' | 'collector', userId: string, days: number) {
+  async createSession(kind: 'admin' | 'collector' | 'resident', userId: string, days: number) {
     const token = newToken()
     await this.db.query('insert into sessions (token_hash, kind, user_id, expires_at) values ($1, $2, $3, $4)', [sha256(token), kind, userId, new Date(Date.now() + days * DAY)])
     return token
@@ -176,15 +189,65 @@ export class AuthService {
   }
 
   /** Sign someone out everywhere (password change, deactivation) */
-  async endAllSessions(kind: 'admin' | 'collector', userId: string, exceptToken?: string) {
+  async endAllSessions(kind: 'admin' | 'collector' | 'resident', userId: string, exceptToken?: string) {
     await this.db.query('delete from sessions where kind = $1 and user_id = $2 and token_hash <> $3', [kind, userId, exceptToken ? sha256(exceptToken) : ''])
   }
 
-  async resolve(token: string, kind: 'admin' | 'collector') {
+  async resolve(token: string, kind: 'admin' | 'collector' | 'resident') {
     const s = await this.db.one('select user_id, expires_at from sessions where token_hash = $1 and kind = $2', [sha256(token), kind])
     if (!s || new Date(s.expires_at).getTime() < Date.now()) return null
     if (kind === 'admin') return this.db.one<AdminUser>('select id, username, name, role from admins where id = $1 and active', [s.user_id])
+    if (kind === 'resident') {
+      const r = await this.db.one<ResidentUser>(`select id, name, email, property_id as "propertyId", status from resident_accounts where id = $1 and status = 'approved' and closed_at is null`, [s.user_id])
+      if (r) await this.db.query('update resident_accounts set last_seen_at = now() where id = $1', [r.id])
+      return r
+    }
     return this.db.one<CollectorUser>('select id, code, name, email from collectors where id = $1 and active', [s.user_id])
+  }
+
+  /** Finds a resident account by email and stops sign-in for unknown or rejected accounts, with a clear reason */
+  private async residentByEmail(email: string) {
+    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null }>(
+      'select id, name, email, status, reject_reason from resident_accounts where lower(email) = $1 and closed_at is null',
+      [email.trim().toLowerCase()],
+    )
+    if (!r) throw new NotFoundException({ code: 'not_found', message: RES_UNKNOWN })
+    if (r.status === 'rejected') {
+      throw new UnauthorizedException({ code: 'rejected', message: `We couldn’t approve your sign-up: ${r.reject_reason ?? 'no reason was given'}. You can sign up again with corrected details.` })
+    }
+    return r
+  }
+
+  /** Email a sign-in code (or, for someone still waiting for approval, a confirm-your-email code) to a resident */
+  async residentRequestCode(email: string) {
+    const r = await this.residentByEmail(email)
+    return this.sendCode({ kind: 'resident', id: r.id, name: r.name, email: r.email }, r.status === 'pending' ? 'verify' : 'sign-in')
+  }
+
+  /**
+   * Check the code. An approved resident is signed in for 90 days.
+   * Someone who signed up and is waiting only confirms their email here: { pending: true }, no sign-in.
+   */
+  async residentVerify(email: string, code: string) {
+    const r = await this.residentByEmail(email)
+    const row = await this.db.one('select id, code_hash, expires_at, attempts from login_codes where resident_id = $1 and used_at is null order by created_at desc limit 1', [r.id])
+    if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new BadRequestException({ code: 'expired', message: 'This code has expired. Send a new one.' })
+    if (row.attempts >= CODE_TRIES) throw new HttpException({ code: 'locked', message: 'Too many wrong tries. Send a new code.' }, 429)
+    if (codeHash(r.id, code) !== row.code_hash) {
+      await this.db.query('update login_codes set attempts = attempts + 1 where id = $1', [row.id])
+      const left = CODE_TRIES - row.attempts - 1
+      throw new BadRequestException({ code: 'wrong', message: left > 0 ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Send a new code.' })
+    }
+    await this.db.query('update login_codes set used_at = now() where id = $1', [row.id])
+    if (r.status === 'pending') {
+      await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [r.id])
+      return { pending: true as const, name: r.name, message: RES_PENDING }
+    }
+    await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [r.id])
+    const token = await this.createSession('resident', r.id, RESIDENT_SESSION_DAYS)
+    await recordSignIn(this.db, { kind: 'resident', id: r.id, name: r.name }, false, {})
+    const resident = (await this.db.one<ResidentUser>(`select id, name, email, property_id as "propertyId", status from resident_accounts where id = $1`, [r.id]))!
+    return { token, resident }
   }
 }
 
@@ -227,6 +290,20 @@ export class CollectorGuard implements CanActivate {
   }
 }
 
+/** Only an approved, open resident account passes */
+@Injectable()
+export class ResidentGuard implements CanActivate {
+  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  async canActivate(ctx: ExecutionContext) {
+    const req = ctx.switchToHttp().getRequest<Request>()
+    const token = tokenFrom(req)
+    const r = token ? await this.auth.resolve(token, 'resident') : null
+    if (!r) throw new UnauthorizedException('Please sign in.')
+    ;(req as any).resident = r
+    return true
+  }
+}
+
 export const adminOf = (req: Request) => (req as any).admin as AdminUser
 
 /** Only super admins may do this (the admin team) */
@@ -234,3 +311,4 @@ export function requireSuperAdmin(req: Request) {
   if (adminOf(req).role !== 'super_admin') throw new ForbiddenException({ code: 'super_admin_only', message: 'Only a super admin can manage the admin team.' })
 }
 export const collectorOf = (req: Request) => (req as any).collector as CollectorUser
+export const residentOf = (req: Request) => (req as any).resident as ResidentUser

@@ -19,7 +19,7 @@ import { sha256 } from './lib'
 import { KIND_LABEL, currentTarget, valueWords } from './review'
 
 export interface AuditEntry {
-  actorKind: 'admin' | 'collector' | 'system'
+  actorKind: 'admin' | 'collector' | 'resident' | 'system'
   actorId?: string | null
   actorName: string
   /** Short machine name, e.g. "household.days" */

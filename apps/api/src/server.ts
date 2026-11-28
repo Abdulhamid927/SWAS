@@ -11,7 +11,7 @@ import { ContractorsController } from './controllers/contractors.controller'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import cookieParser from 'cookie-parser'
-import { AdminGuard, AuthService, CollectorGuard } from './auth'
+import { AdminGuard, AuthService, CollectorGuard, ResidentGuard } from './auth'
 import { Config } from './config'
 import { AdminsController } from './controllers/admins.controller'
 import { AppController } from './controllers/app.controller'
@@ -21,6 +21,7 @@ import { CollectionsController } from './controllers/collections.controller'
 import { CollectorsController } from './controllers/collectors.controller'
 import { HouseholdsController } from './controllers/households.controller'
 import { MiscController } from './controllers/misc.controller'
+import { ResidentController } from './controllers/resident.controller'
 import { Db } from './db'
 import { Mailer, MemoryMailer } from './mailer'
 
@@ -29,8 +30,8 @@ class ApiModule {
   static with(db: Db, cfg: Config, mailer: Mailer): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, CollectorsController, HouseholdsController, BinsController, CollectionsController, MiscController],
-      providers: [{ provide: Db, useValue: db }, { provide: Config, useValue: cfg }, { provide: Mailer, useValue: mailer }, AuthService, AdminGuard, CollectorGuard, { provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
+      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, ResidentController, CollectorsController, HouseholdsController, BinsController, CollectionsController, MiscController],
+      providers: [{ provide: Db, useValue: db }, { provide: Config, useValue: cfg }, { provide: Mailer, useValue: mailer }, AuthService, AdminGuard, CollectorGuard, ResidentGuard, { provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
     }
   }
 }

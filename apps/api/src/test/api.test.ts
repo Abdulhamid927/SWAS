@@ -48,6 +48,20 @@ const S_NEAR = randomUUID()
 const S_FAR = randomUUID()
 const REP = randomUUID()
 
+// Resident sign-in helpers, shared by the residents' describes
+let residentToken = ''
+async function residentSignIn(email: string) {
+  assert.equal((await call('/res/auth/request-code', { body: { email } })).status, 200)
+  return call('/res/auth/verify', { body: { email, code: lastCode() } })
+}
+/** Skips the 60-second wait by ageing Chidi's codes, then signs Chidi in again and returns the token */
+async function residentSignIn2() {
+  await db.query(`update login_codes set created_at = created_at - interval '2 minutes' where resident_id = (select id from resident_accounts where lower(email) = 'chidi.test@example.com')`)
+  const v = await residentSignIn('chidi.test@example.com')
+  assert.equal(v.status, 200)
+  return v.data.token as string
+}
+
 before(async () => {
   db = await Db.open({})
   await db.query('insert into admins (username, name, password_hash) values ($1, $2, $3)', ['testadmin', 'Test Admin', await hashPassword(ADMIN_PW)])
@@ -1036,6 +1050,68 @@ describe('residents: database', () => {
     assert.equal(s!.n, 0)
     await db.query(`delete from reports where resident_id = $1`, [acc.id])
     await db.query(`delete from resident_accounts where id = $1`, [acc.id])
+  })
+})
+
+describe('residents: sign-in', () => {
+  test('an unknown email gets no code and the spec’s message', async () => {
+    const before = mailer.sent.length
+    const r = await call('/res/auth/request-code', { body: { email: 'nobody.test@example.com' } })
+    assert.equal(r.status, 404)
+    assert.match(r.data.message, /We don’t have that email/)
+    assert.equal(mailer.sent.length, before)
+  })
+  test('an approved resident signs in for 90 days, and it shows in Live activity', async () => {
+    await db.query(`insert into resident_accounts (email, name, phone, property_id, status, email_verified_at) values ('chidi.test@example.com', 'Chidi Okafor', '08000000003', $1, 'approved', now())`, [H1])
+    const v = await residentSignIn('chidi.test@example.com')
+    assert.equal(v.status, 200)
+    assert.ok(v.data.token)
+    assert.match(mailer.sent.at(-1)!.subject, /^\d{6} /)
+    const s = await db.one<{ days: number }>(`select round(extract(epoch from expires_at - created_at) / 86400)::int as days from sessions where kind = 'resident' order by created_at desc limit 1`)
+    assert.equal(s!.days, 90)
+    const me = await call('/res/me', { token: v.data.token })
+    assert.equal(me.data.resident.email, 'chidi.test@example.com')
+    const ev = await db.one<{ title: string; read_at: string | null }>(`select title, read_at from events where kind = 'signin' order by id desc limit 1`)
+    assert.equal(ev!.title, 'Chidi Okafor signed in to the residents’ dashboard')
+    assert.ok(ev!.read_at)
+    assert.equal((await call('/app/me', { token: v.data.token })).status, 401) // a resident token is not a collector token
+    residentToken = v.data.token
+  })
+  test('codes can’t be asked for twice in a minute', async () => {
+    assert.equal((await call('/res/auth/request-code', { body: { email: 'chidi.test@example.com' } })).status, 429)
+  })
+  test('sign-out ends the session and is recorded', async () => {
+    const t = await residentSignIn2()
+    assert.equal((await call('/res/auth/sign-out', { method: 'POST', token: t })).status, 200)
+    assert.equal((await call('/res/me', { token: t })).status, 401)
+    const ev = await db.one<{ title: string }>(`select title from events where kind = 'signout' order by id desc limit 1`)
+    assert.equal(ev!.title, 'Chidi Okafor signed out of the residents’ dashboard')
+    // The shared session for later tests is still valid
+    assert.equal((await call('/res/me', { token: residentToken })).status, 200)
+  })
+  test('a signed-up resident who is still waiting only confirms their email', async () => {
+    await db.query(`insert into resident_accounts (email, name, phone, status) values ('wait.test@example.com', 'Wale Test', '08000000004', 'pending')`)
+    const r = await residentSignIn('wait.test@example.com')
+    assert.equal(r.status, 200)
+    assert.equal(r.data.pending, true)
+    assert.ok(!r.data.token)
+    assert.match(r.data.message, /The office will check your sign-up/)
+  })
+  test('a rejected resident is told why', async () => {
+    await db.query(`insert into resident_accounts (email, name, phone, status, reject_reason, email_verified_at) values ('no.test@example.com', 'Nora Test', '08000000005', 'rejected', 'address not found', now())`)
+    const r = await call('/res/auth/request-code', { body: { email: 'no.test@example.com' } })
+    assert.equal(r.status, 401)
+    assert.equal(r.data.code, 'rejected')
+    assert.match(r.data.message, /address not found/)
+  })
+  test('a wrong code is refused', async () => {
+    await db.query(`update login_codes set created_at = created_at - interval '2 minutes' where resident_id = (select id from resident_accounts where lower(email) = 'chidi.test@example.com')`)
+    assert.equal((await call('/res/auth/request-code', { body: { email: 'chidi.test@example.com' } })).status, 200)
+    const wrong = lastCode() === '000000' ? '111111' : '000000'
+    assert.equal((await call('/res/auth/verify', { body: { email: 'chidi.test@example.com', code: wrong } })).status, 400)
+  })
+  test('/res/me needs a resident session', async () => {
+    assert.equal((await call('/res/me')).status, 401)
   })
 })
 

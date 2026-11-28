@@ -61,17 +61,19 @@ export class ResendMailer extends Mailer {
 const esc = (s: string) => s.replace(/[<>&"]/g, '')
 
 /** The sign-in code email, plain and branded. purpose 'verify' is for a new sign-up confirming their email. */
-export function codeEmail(to: string, name: string, code: string, minutes: number, purpose: 'sign-in' | 'verify' = 'sign-in'): Mail {
+export function codeEmail(to: string, name: string, code: string, minutes: number, purpose: 'sign-in' | 'verify' = 'sign-in', app: 'collector' | 'resident' = 'collector'): Mail {
   const first = name.split(/\s+/)[0]
   const what = purpose === 'verify' ? 'code to confirm your email' : 'sign-in code'
+  // Collectors and residents get the same kind of code, in their own words
+  const product = app === 'resident' ? 'residents’ dashboard' : 'Collector'
   return {
     to,
     subject: purpose === 'verify' ? `${code} confirms your SWAS email` : `${code} is your SWAS sign-in code`,
-    text: `Hello ${first},\n\nYour SWAS Collector ${what} is ${code}. It expires in ${minutes} minutes.\n\nIf you didn't ask for this code, you can ignore this email.\n\nUrbanice · AEPB waste collection pilot`,
+    text: `Hello ${first},\n\nYour SWAS ${product} ${what} is ${code}. It expires in ${minutes} minutes.\n\nIf you didn't ask for this code, you can ignore this email.\n\nUrbanice · AEPB waste collection pilot`,
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
 <p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
 <p style="margin:0 0 8px">Hello ${esc(first)},</p>
-<p style="margin:0 0 16px">Your SWAS Collector ${what} is:</p>
+<p style="margin:0 0 16px">Your SWAS ${product} ${what} is:</p>
 <p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:0 0 16px;color:#063B19">${code}</p>
 <p style="margin:0 0 16px;color:#545c57">It expires in ${minutes} minutes. If you didn't ask for this code, you can ignore this email.</p>
 <p style="font-size:12px;color:#7c847f;margin:0">Urbanice · AEPB waste collection pilot</p></div>`,

@@ -4,13 +4,13 @@ import { addEvent } from './events'
 import { writeAudit } from './audit'
 
 export interface SignedInUser {
-  kind: 'admin' | 'collector'
+  kind: 'admin' | 'collector' | 'resident'
   id: string
   name: string
 }
 
-const PLACE: Record<SignedInUser['kind'], string> = { admin: 'the dashboard', collector: 'the app' }
-const LINK: Record<SignedInUser['kind'], string> = { admin: '/audit', collector: '/collectors' }
+const PLACE: Record<SignedInUser['kind'], string> = { admin: 'the dashboard', collector: 'the app', resident: 'the residents’ dashboard' }
+const LINK: Record<SignedInUser['kind'], string> = { admin: '/audit', collector: '/collectors', resident: '/residents' }
 
 /**
  * Record that someone signed in or out.
