@@ -11,6 +11,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Config } from './config'
 import { Db } from './db'
+import { addEvent } from './events'
 import { localDate } from './lib'
 import { runSync } from './sync'
 
@@ -121,7 +122,7 @@ async function main() {
 
   await addExtras(db)
   writeFileSync(join(DIR, 'DEMO-LOGINS.txt'), `SWAS demo database: fictional collector emails (for testing the app only).\nSign in with one of these. With no email account set up, the code appears in OUTBOX.txt in this folder.\n\n${logins.join('\n')}\n`)
-  console.log('Demo database ready: 5 collectors, 40 households, 2 weeks of collections, 5 reports. All fictional.')
+  console.log('Demo database ready: 5 collectors, 40 households, 2 weeks of collections, 5 reports, 2 residents with a report and a dispute, 1 resident sign-up. All fictional.')
   await db.close()
 }
 
@@ -150,6 +151,78 @@ async function addExtras(db: Db) {
       ['Demo Signup Fatima', '0800 000 0099', 'signup@swas-demo.example'],
     )
   }
+  await addResidents(db)
+}
+
+/**
+ * Safe to run again: two residents' accounts on demo households, one self sign-up waiting for approval,
+ * a Full bin report from one resident and a disputed pickup from the other. All fictional.
+ */
+async function addResidents(db: Db) {
+  if (await db.one(`select 1 from resident_accounts where email = 'ngozi.demo@example.com'`)) return
+  // Two households with a recent pickup, so one of them can be disputed
+  const homes = (
+    await db.query<{ id: string; address: string; lat: number; lng: number; resident_id: string | null; scan_id: string; collector_id: string; bin_id: string }>(
+      `select p.id, p.address, p.lat, p.lng,
+              (select r.id from residents r where r.property_id = p.id and r.erased_at is null order by r.consent_at limit 1) as resident_id,
+              s.id as scan_id, s.collector_id, s.bin_id
+         from properties p
+         join lateral (select s.id, s.collector_id, s.bin_id from scans s join bins b on b.id = s.bin_id
+                        where b.property_id = p.id and s.result = 'collected' and s.scanned_at >= now() - interval '3 days' order by s.scanned_at desc limit 1) s on true
+        where p.removed_at is null and not exists (select 1 from resident_accounts a where a.property_id = p.id and a.closed_at is null)
+        order by p.address limit 2`,
+    )
+  ).rows
+  if (homes.length < 2) return console.log('No households with a recent pickup, so no demo residents were added.')
+  const [ngozi, tunde] = homes
+  const account = async (h: (typeof homes)[number], name: string, email: string, phone: string) =>
+    (
+      await db.one<{ id: string }>(
+        `insert into resident_accounts (email, name, phone, property_id, resident_row_id, status, self_signup, email_verified_at, first_signed_in_at, last_seen_at, created_at, decided_at)
+         values ($1, $2, $3, $4, $5, 'approved', false, now() - interval '5 days', now() - interval '5 days', now() - interval '3 hours', now() - interval '6 days', now() - interval '6 days') returning id`,
+        [email, name, phone, h.id, h.resident_id],
+      )
+    )!.id
+  const ngoziId = await account(ngozi, 'Ngozi Demo', 'ngozi.demo@example.com', '0800 000 0201')
+  const tundeId = await account(tunde, 'Tunde Demo', 'tunde.demo@example.com', '0800 000 0202')
+
+  // Ngozi: her bin is full before pickup day
+  const fullId = randomUUID()
+  await db.query(
+    `insert into reports (id, kind, bin_id, property_id, lat, lng, note, reported_at, reporter, resident_id)
+     values ($1, 'Full bin', $2, $3, $4, $5, $6, now() - interval '2 hours', 'resident', $7)`,
+    [fullId, ngozi.bin_id, ngozi.id, ngozi.lat, ngozi.lng, 'Demo: the bin is full and pickup is not until Friday.', ngoziId],
+  )
+  await addEvent(db, 'resident_report', 'Full bin reported by a resident', { detail: `Ngozi Demo · ${ngozi.address}`, link: `/reports/${fullId}` })
+
+  // Tunde: says the latest pickup didn't happen
+  const disputeId = randomUUID()
+  await db.query(
+    `insert into reports (id, kind, bin_id, property_id, lat, lng, note, reported_at, reporter, resident_id, subject_collector_id, scan_id)
+     values ($1, 'Disputed pickup', $2, $3, $4, $5, $6, now() - interval '1 hour', 'resident', $7, $8, $9)`,
+    [disputeId, tunde.bin_id, tunde.id, tunde.lat, tunde.lng, 'Demo: nobody came, the bin is still full.', tundeId, tunde.collector_id, tunde.scan_id],
+  )
+  await addEvent(db, 'dispute', 'Pickup disputed by a resident', { detail: `Tunde Demo · ${tunde.address}`, link: `/reports/${disputeId}` })
+
+  // Kemi: signed up herself and confirmed her email, a few metres from Ngozi's household
+  const signup = {
+    address: `Flat 2, beside ${ngozi.address}`,
+    district: 'Garki (demo)',
+    lat: ngozi.lat + 0.00008,
+    lng: ngozi.lng + 0.00005,
+    accuracy: 12,
+    bins: [
+      { wasteType: 'General', size: '240 L' },
+      { wasteType: 'Recyclable', size: '120 L' },
+    ],
+    accessNote: 'Blue gate, ring the bell',
+    consentAt: new Date(Date.now() - 90 * 60_000).toISOString(),
+  }
+  await db.query(
+    `insert into resident_accounts (email, name, phone, status, self_signup, signup, email_verified_at, created_at) values ($1, $2, $3, 'pending', true, $4, now() - interval '80 minutes', now() - interval '90 minutes')`,
+    ['kemi.demo@example.com', 'Kemi Demo', '0800 000 0203', JSON.stringify(signup)],
+  )
+  await addEvent(db, 'resident', 'New resident sign-up', { detail: `Kemi Demo · ${signup.address}`, link: '/review?tab=signups' })
 }
 
 main().catch((e) => {
