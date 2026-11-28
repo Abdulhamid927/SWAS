@@ -1225,6 +1225,42 @@ describe('residents: registered by the team', () => {
     assert.equal((await call(`/api/households/${bare.data.household.id}/resident-account/instructions`, { method: 'POST', cookie })).status, 404)
     assert.equal((await call(`/api/households/${bare.data.household.id}`, { cookie })).data.residentAccount, null)
   })
+  test('a failed instructions email is a 502, is logged, and leaves no audit row', async () => {
+    const audits = async () => (await db.one<any>(`select count(*)::int as n from audit_log where action = 'household.resident_instructions'`)).n
+    const before = await audits()
+    const send = mailer.send
+    const err = console.error
+    const logged: unknown[][] = []
+    mailer.send = async () => {
+      throw new Error('mail down')
+    }
+    console.error = (...a: unknown[]) => void logged.push(a)
+    try {
+      const r = await call(`/api/households/${H2}/resident-account/instructions`, { method: 'POST', cookie })
+      assert.equal(r.status, 502)
+      assert.equal(r.data.code, 'email_failed')
+      assert.equal(r.data.emailed, false)
+    } finally {
+      mailer.send = send
+      console.error = err
+    }
+    assert.equal(await audits(), before)
+    assert.ok(logged.some((a) => String(a[0]).includes('sign-in instructions')))
+  })
+  test('Add household with an email owned by another household is refused and adds nothing', async () => {
+    const n = async () => (await db.one<any>('select count(*)::int as n from properties')).n
+    const before = await n()
+    const r = await call('/api/households', { cookie, body: { address: '6 Test Street, Garki', lat: off(2100)[0], lng: off(2100)[1], days: [1], residentEmail: 'emeka.test@example.com', bins: [] } })
+    assert.equal(r.status, 409)
+    assert.equal(r.data.message, 'That email is already used by another household.')
+    assert.equal(await n(), before)
+  })
+  test('an email waiting on a self sign-up still blocks', async () => {
+    await db.query(`insert into resident_accounts (email, name, phone, status, self_signup) values ('wait2.test@example.com', 'Wait Two', '08000000007', 'pending', true)`)
+    const r = await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'WAIT2.test@example.com' } })
+    assert.equal(r.status, 409)
+    assert.equal(r.data.message, 'That email is already used by another household.')
+  })
   test('an email from a rejected account is free to use', async () => {
     await db.query(`insert into resident_accounts (email, name, phone, status, reject_reason, self_signup) values ('tolu.test@example.com', 'Tolu Test', '08000000006', 'rejected', 'Address not found', true)`)
     assert.equal((await call(`/api/households/${H2}/resident-account`, { method: 'PUT', cookie, body: { email: 'tolu.test@example.com' } })).status, 200)

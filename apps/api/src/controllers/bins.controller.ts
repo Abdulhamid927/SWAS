@@ -9,9 +9,8 @@ import { AdminGuard, adminOf } from '../auth'
 import { Db } from '../db'
 import { addEvent } from '../events'
 import { parse } from '../lib'
-import { LabelChoice, makeLabel } from '../labels'
+import { LabelChoice, QrCode, makeLabel } from '../labels'
 import { NewBin, freeLabel, insertBin } from '../households'
-import { QrCode } from '../labels'
 
 const Id = z.string().uuid()
 const Retire = z.object({ reason: z.string().trim().min(3).max(200) })

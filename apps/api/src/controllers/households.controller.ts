@@ -1,6 +1,6 @@
 /* Admin: households (properties) registered in the field, their residents,
    consent records, collection days, and data-protection requests. */
-import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { AdminGuard, adminOf } from '../auth'
@@ -132,7 +132,7 @@ export class HouseholdsController {
     return { residentAccount: (await this.detail(id)).residentAccount }
   }
 
-  /** Email the resident how to sign in. A failed send is logged and reported as emailed: false, not hidden. */
+  /** Email the resident how to sign in. A failed send is logged and answered with 502, so nothing is written to the audit log. */
   @Post('households/:id/resident-account/instructions')
   @HttpCode(200)
   async sendInstructions(@Param('id') id: string) {
@@ -144,7 +144,7 @@ export class HouseholdsController {
       return { ok: true, emailed: true }
     } catch (e) {
       console.error('Could not send resident sign-in instructions', e)
-      return { ok: false, emailed: false, message: 'The email could not be sent. Try again in a moment.' }
+      throw new HttpException({ code: 'email_failed', message: 'The email couldn’t be sent. Try again in a few minutes.', emailed: false }, 502)
     }
   }
 
