@@ -88,11 +88,22 @@ export class AppController {
            from bins b left join qr_codes q on q.code = b.qr_code where b.retired_at is null`,
       )
     ).rows
-    const openReports = (await this.db.query(`select id, kind, bin_id, property_id, lat, lng, note, reported_at from reports where status = 'open'`)).rows
+    const openReports = (await this.db.query(`select id, kind, bin_id, property_id, lat, lng, note, reported_at from reports where status = 'open' and reporter = 'collector'`)).rows
+    // Office jobs sent to me: the address and what to do, never the resident's name, phone or note
+    const jobs = (
+      await this.db.query(
+        `select r.id, r.kind, r.bin_id, b.code as bin_code, p.address, r.job_instruction as instruction, r.job_sent_at as sent_at
+           from reports r left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id)
+          where r.job_collector_id = $1 and r.job_done_at is null and r.status <> 'resolved' order by r.job_sent_at`,
+        [me.id],
+      )
+    ).rows
     // Today's pickups by anyone, so a stop another collector covered shows as done
     const todayScans = (
       await this.db.query(
-        `select s.id, s.bin_id, s.result, s.reason, s.scanned_at, s.distance_m, s.collector_id = $2 as mine
+        `select s.id, s.bin_id, s.result,
+               -- an upheld dispute writes the office's note here; the collector only sees that the office corrected it
+               case when s.reason like 'Resident dispute upheld%' then 'Corrected by the office' else s.reason end as reason, s.scanned_at, s.distance_m, s.collector_id = $2 as mine
            from scans s where s.scanned_at >= $1 order by s.scanned_at`,
         [startOfLocal(localDate(Date.now())), me.id],
       )
@@ -104,7 +115,7 @@ export class AppController {
         [me.id],
       )
     ).rows
-    return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, todayScans, myCorrections, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
+    return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, jobs, todayScans, myCorrections, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
   }
 
   @Post('sync')
@@ -114,9 +125,9 @@ export class AppController {
     const me = collectorOf(req)
     const r = await runSync(this.db, this.cfg, me, parse(SyncBody, body))
     const a = r.accepted
-    const parts = [[a.properties.length, 'household'], [a.bins.length, 'bin'], [a.scans.length, 'scan'], [a.reports.length, 'report'], [a.resolutions.length, 'report closed'], [a.corrections.length, 'correction']]
+    const parts = [[a.properties.length, 'household'], [a.bins.length, 'bin'], [a.scans.length, 'scan'], [a.reports.length, 'report'], [a.resolutions.length, 'report closed'], [a.jobsDone.length, 'office job done'], [a.corrections.length, 'correction']]
       .filter(([n]) => (n as number) > 0)
-      .map(([n, w]) => `${n} ${w}${n === 1 || String(w).endsWith('closed') ? '' : 's'}`)
+      .map(([n, w]) => `${n} ${w}${n === 1 || String(w).endsWith('closed') || String(w).endsWith('done') ? '' : 's'}`)
     if (parts.length) {
       await writeAudit(this.db, {
         actorKind: 'collector',
@@ -125,7 +136,7 @@ export class AppController {
         action: 'collector.sync',
         entity: 'sync',
         summary: `Phone sent ${parts.join(', ')}${r.rejected.length ? `; ${r.rejected.length} refused` : ''}`,
-        after: { households: a.properties.length, residents: a.residents.length, bins: a.bins.length, scans: a.scans.length, reports: a.reports.length, closed: a.resolutions.length, corrections: a.corrections.length, refused: r.rejected.length },
+        after: { households: a.properties.length, residents: a.residents.length, bins: a.bins.length, scans: a.scans.length, reports: a.reports.length, closed: a.resolutions.length, jobsDone: a.jobsDone.length, corrections: a.corrections.length, refused: r.rejected.length },
       }).catch((e) => console.error('AUDIT LOG WRITE FAILED', 'collector.sync', e))
     }
     return r

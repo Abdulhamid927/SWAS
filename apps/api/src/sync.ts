@@ -59,6 +59,8 @@ export const SyncBody = z.object({
     .max(500)
     .default([]),
   resolutions: z.array(z.object({ reportId: z.string().uuid(), resolution: z.string().trim().min(3).max(1000), resolvedAt: When })).max(500).default([]),
+  /** An office job (a resident's report the office sent to me) marked done on the phone */
+  jobsDone: z.array(z.object({ reportId: z.string().uuid(), note: z.string().trim().max(500).optional(), doneAt: When })).max(500).default([]),
   /** A collector asking an admin to fix a record that already reached the server */
   corrections: z
     .array(z.object({ id: z.string().uuid(), kind: z.enum(CORRECTION_KINDS), targetId: z.string().uuid(), to: z.string().trim().min(1).max(200), note: z.string().trim().max(500).optional(), createdAt: When }))
@@ -67,7 +69,7 @@ export const SyncBody = z.object({
 })
 export type SyncBatch = z.infer<typeof SyncBody>
 
-type Kind = 'properties' | 'residents' | 'bins' | 'scans' | 'reports' | 'resolutions' | 'corrections'
+type Kind = 'properties' | 'residents' | 'bins' | 'scans' | 'reports' | 'resolutions' | 'jobsDone' | 'corrections'
 export interface SyncResult {
   accepted: Record<Kind, string[]>
   rejected: { type: Kind; id: string; reason: string }[]
@@ -91,7 +93,7 @@ async function exists(q: Queryable, sql: string, params: unknown[]) {
 }
 
 export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBatch): Promise<SyncResult> {
-  const out: SyncResult = { accepted: { properties: [], residents: [], bins: [], scans: [], reports: [], resolutions: [], corrections: [] }, rejected: [], serverTime: new Date().toISOString() }
+  const out: SyncResult = { accepted: { properties: [], residents: [], bins: [], scans: [], reports: [], resolutions: [], jobsDone: [], corrections: [] }, rejected: [], serverTime: new Date().toISOString() }
   const counts = { households: 0, duplicates: 0, scans: 0, unverified: 0, reports: 0 }
   const areas = (await db.query<{ id: string; polygon: LatLng[] }>('select id, polygon from areas')).rows
 
@@ -188,11 +190,25 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
   })
 
   await each('resolutions', b.resolutions, async (q, r) => {
-    const rep = (await q.query<{ status: string; kind: string }>('select status, kind from reports where id = $1', [r.reportId])).rows[0]
+    const rep = (await q.query<{ status: string; kind: string; reporter: string }>('select status, kind, reporter from reports where id = $1', [r.reportId])).rows[0]
     if (!rep) throw new Reject('unknown_report')
+    // Resident reports are closed by the office only; an older app version can still send this
+    if (rep.reporter !== 'collector') throw new Reject('office_only')
     if (rep.status === 'resolved') return
     await q.query(`update reports set status = 'resolved', resolved_at = $2, resolution = $3 where id = $1`, [r.reportId, deviceTime(r.resolvedAt), r.resolution])
     await addEvent(q, 'report_resolved', `${rep.kind} resolved`, { detail: `By ${me.name}`, link: `/reports/${r.reportId}` })
+  })
+
+  // An office job: only the collector it was sent to can mark it done. The report stays open; the office closes it.
+  await each('jobsDone', b.jobsDone, async (q, j) => {
+    const rep = (await q.query<{ job_collector_id: string | null; job_done_at: string | null; address: string | null }>(
+      `select r.job_collector_id, r.job_done_at, p.address from reports r left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id) where r.id = $1`,
+      [j.reportId],
+    )).rows[0]
+    if (!rep || rep.job_collector_id !== me.id) throw new Reject('not_your_job')
+    if (rep.job_done_at) return // already marked done, a retry
+    await q.query('update reports set job_done_at = $2, job_note = $3 where id = $1', [j.reportId, deviceTime(j.doneAt), j.note || null])
+    await addEvent(q, 'report', 'Office job done', { detail: `${me.name}${rep.address ? ` · ${rep.address}` : ''}`, link: `/reports/${j.reportId}` })
   })
 
   await each('corrections', b.corrections, async (q, c) => {

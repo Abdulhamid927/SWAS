@@ -1605,6 +1605,46 @@ describe('residents: office handles reports', () => {
   })
 })
 
+describe('residents: collector jobs', () => {
+  const JOB_REPORT = randomUUID()
+  before(async () => {
+    // A fresh resident report (the earlier one was resolved), with the resident's own wording in the note
+    const res = await db.one<{ id: string }>(`select id from resident_accounts where lower(email) = 'chidi.test@example.com'`)
+    await db.query(`insert into reports (id, kind, reporter, resident_id, property_id, bin_id, note, reported_at) values ($1, 'Full bin', 'resident', $2, $3, $4, 'Overflowing since Monday', now())`, [JOB_REPORT, res!.id, H1, B1])
+  })
+  test('the collector download has jobs but no resident reports or names', async () => {
+    assert.equal((await call(`/api/reports/${JOB_REPORT}/job`, { cookie, body: { collectorId, instruction: 'Extra stop today: bin is full' } })).status, 200)
+    const b = await call('/app/bootstrap', { token: collectorToken })
+    assert.equal(b.data.openReports.some((r: any) => r.id === JOB_REPORT), false)
+    assert.equal(b.data.jobs[0].instruction, 'Extra stop today: bin is full')
+    assert.equal(b.data.jobs[0].id, JOB_REPORT)
+    assert.equal(JSON.stringify(b.data.jobs).includes('Chidi'), false)
+    assert.equal(JSON.stringify(b.data.jobs).includes('Overflowing since Monday'), false)
+  })
+  test('the office’s dispute note never reaches the collector’s scan list', async () => {
+    const id = randomUUID()
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result, reason) values ($1, $2, $3, now(), 'not_collected', 'Resident dispute upheld: Chidi says the bin was left full')`, [id, B1, collectorId])
+    const b = await call('/app/bootstrap', { token: collectorToken })
+    const mine = b.data.todayScans.find((x: any) => x.id === id)
+    assert.equal(mine.reason, 'Corrected by the office')
+    assert.equal(JSON.stringify(b.data).includes('Resident dispute'), false)
+    await db.query('delete from scans where id = $1', [id])
+  })
+  test('an old app can’t resolve a resident report; a job can only be marked done', async () => {
+    const s = await call('/app/sync', { token: collectorToken, body: { resolutions: [{ reportId: JOB_REPORT, resolution: 'Emptied it', resolvedAt: new Date().toISOString() }], jobsDone: [{ reportId: JOB_REPORT, doneAt: new Date().toISOString() }] } })
+    assert.equal(s.data.rejected[0].reason, 'office_only')
+    assert.deepEqual(s.data.accepted.jobsDone, [JOB_REPORT])
+    const r = await db.one<any>(`select status, job_done_at from reports where id = $1`, [JOB_REPORT])
+    assert.notEqual(r.status, 'resolved')
+    assert.ok(r.job_done_at)
+    assert.equal((await call('/app/bootstrap', { token: collectorToken })).data.jobs.some((j: any) => j.id === JOB_REPORT), false)
+  })
+  test('a job can’t be marked done by a collector it wasn’t sent to', async () => {
+    const s = await call('/app/sync', { token: collectorToken, body: { jobsDone: [{ reportId: randomUUID(), doneAt: new Date().toISOString() }] } })
+    assert.equal(s.data.rejected[0].reason, 'not_your_job')
+  })
+})
+
 describe('admin team and roles', () => {
   const linkToken = () => /token=([\w-]+)/.exec(mailer.sent.at(-1)!.text)![1]
   const login = async (username: string, password: string) => {

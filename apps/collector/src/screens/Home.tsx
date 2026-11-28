@@ -1,7 +1,7 @@
 /* Home: today's round. Sync status, the map (when there's network: stops, my path today, my area, bins reported full), the next stop, the rest in visiting order, and what's done. */
 import { useMemo, useState } from 'react'
-import { CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
-import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, type Stop } from '../store'
+import { Briefcase, CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
+import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, openJobs, addJobDone, type Stop, type OfficeJob } from '../store'
 import { useLocation, useTrail } from '../geo'
 import { useOnline } from '../online'
 import { RoundMap } from '../RoundMap'
@@ -27,6 +27,7 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
   const trail = useTrail()
   const alerts = useMemo(() => fullBinsNearMe(st), [st.day]) // eslint-disable-line react-hooks/exhaustive-deps
   const areas = useMemo(() => myAreas(st), [st.day]) // eslint-disable-line react-hooks/exhaustive-deps
+  const jobs = useMemo(() => openJobs(st), [st.day, st.jobsDone]) // eslint-disable-line react-hooks/exhaustive-deps
   const mapExtras = { trail, alerts, areas }
 
   if (!st.day) {
@@ -108,6 +109,20 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
             ))}
           </ul>
           {alerts.length > 5 && <p className="px-4 pb-3 text-[12px] text-ink-2">And {alerts.length - 5} more on the map.</p>}
+        </section>
+      )}
+
+      {/* Jobs the office sent me. "Done" goes with the next sync; the office closes the report itself. */}
+      {jobs.length > 0 && (
+        <section className="overflow-hidden rounded-card bg-surface shadow-card">
+          <div className="flex items-center gap-2 bg-accent-50 px-4 py-2.5 text-[14px] font-semibold text-accent-dark">
+            <Briefcase className="size-4" /> Office job{jobs.length === 1 ? '' : 's'} ({jobs.length})
+          </div>
+          <ul>
+            {jobs.map((j) => (
+              <JobCard key={j.id} job={j} />
+            ))}
+          </ul>
         </section>
       )}
 
@@ -249,6 +264,38 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
         </div>
       )}
     </div>
+  )
+}
+
+function JobCard({ job }: { job: OfficeJob }) {
+  const [asking, setAsking] = useState(false)
+  const [note, setNote] = useState('')
+  return (
+    <li className="border-b border-line/70 px-4 py-3 last:border-0">
+      <p className="text-[15px] font-semibold">{job.address ?? 'Address not given'}</p>
+      <p className="text-[12px] text-ink-2">
+        {job.kind}
+        {job.bin_code && ` · ${job.bin_code}`} · sent {ago(job.sent_at).toLowerCase()}
+      </p>
+      {job.instruction && <p className="mt-2 rounded-2xl bg-sunken px-3 py-2 text-[14px]">{job.instruction}</p>}
+      {asking ? (
+        <div className="mt-3 flex flex-col gap-2">
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="Add a note for the office (optional)" className="w-full rounded-2xl border border-line bg-white px-3 py-2 text-[14px]" />
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Button onClick={() => addJobDone({ id: job.id, note: note.trim() || undefined, doneAt: new Date().toISOString() })}>
+              <Check className="size-5" /> Mark done
+            </Button>
+            <Button variant="ghost" className="!w-auto px-5" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button className="mt-3" onClick={() => setAsking(true)}>
+          <Check className="size-5" /> Done
+        </Button>
+      )}
+    </li>
   )
 }
 
