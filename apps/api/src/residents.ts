@@ -76,3 +76,15 @@ export function labelWords(
   // A delivered label with no place recorded counts as on the bin
   return q.placed_on === 'property' ? 'On the gate or wall' : 'On the bin'
 }
+
+/** First day of the month that `today` (YYYY-MM-DD) is in */
+export function monthStart(today: string): string {
+  return `${today.slice(0, 8)}01`
+}
+
+/** Earliest day the home screen needs: the last 30 days and the whole of this month, but never before registration */
+export function homeFrom(today: string, registered: string): string {
+  const back30 = addDays(today, -29)
+  const from = back30 < monthStart(today) ? back30 : monthStart(today)
+  return from < registered ? registered : from
+}

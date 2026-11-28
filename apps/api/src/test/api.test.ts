@@ -1274,7 +1274,8 @@ describe('residents: home and pickups', () => {
   const S_OLD = randomUUID()
   const S_H2 = randomUUID()
   before(async () => {
-    // Fictional history: H1 is collected every day and registered long ago; H2 gets one scan yesterday
+    // Fictional history. This changes shared H1/B1 state (days, registration, bin age) for the describes after this one.
+    // H1 is collected every day and registered long ago; H2 gets one scan yesterday
     await db.query(`update properties set collection_days = '{0,1,2,3,4,5,6}', registered_at = $2 where id = $1`, [H1, daysAgo(40)])
     await db.query(`update bins set created_at = $2 where id = $1`, [B1, daysAgo(40)])
     await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, $4, 'collected'), ($5, $2, $3, $6, 'collected')`, [S_RECENT, B1, collectorId, lagosMidday(2), S_OLD, lagosMidday(9)])
@@ -1296,7 +1297,13 @@ describe('residents: home and pickups', () => {
     assert.equal(me.data.resident.firstName, 'Chidi')
     assert.ok(me.data.nextPickup.date)
     assert.equal(me.data.recent.length, 5)
-    assert.ok(me.data.month.due >= me.data.month.done)
+    // Every day is due since registration, so the month holds one due day per day so far and one collected day per seeded scan inside it
+    const today = localDate(Date.now())
+    const mStart = `${today.slice(0, 8)}01`
+    assert.equal(me.data.month.due, Number(today.slice(8)))
+    const scanned = (await db.query<{ scanned_at: string }>(`select scanned_at from scans where bin_id = $1 and result <> 'not_collected'`, [B1])).rows
+    assert.equal(me.data.month.done, new Set(scanned.map((x) => localDate(x.scanned_at)).filter((d) => d >= mStart)).size)
+    assert.deepEqual(Object.keys(me.data.resident).sort(), ['email', 'firstName', 'name'])
   })
   test('pickups list due days with a dispute button only within 7 days', async () => {
     const p = await call('/res/pickups', { token: residentToken })
@@ -1330,6 +1337,21 @@ describe('residents: home and pickups', () => {
     assert.equal(next.more, false)
     assert.ok(next.days.every((d: any) => d.date >= localDate(daysAgo(40))))
     assert.equal((await call('/res/pickups?before=nonsense', { token: residentToken })).status, 400)
+  })
+  test('paging can always continue, even over a stretch with no due days', async () => {
+    try {
+      await db.query(`update properties set collection_days = '{}' where id = $1`, [H1])
+      const first = (await call('/res/pickups', { token: residentToken })).data
+      assert.deepEqual(first.days, [])
+      assert.equal(first.more, true)
+      assert.match(first.next, /^\d{4}-\d{2}-\d{2}$/)
+      let page = first
+      for (let i = 0; i < 5 && page.more; i++) page = (await call(`/res/pickups?before=${page.next}`, { token: residentToken })).data
+      assert.equal(page.more, false)
+      assert.equal(page.next, null)
+    } finally {
+      await db.query(`update properties set collection_days = '{0,1,2,3,4,5,6}' where id = $1`, [H1])
+    }
   })
   test('a resident never sees another household', async () => {
     const plain = await call('/res/pickups', { token: residentToken })

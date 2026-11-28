@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canDispute, collectorShown, labelWords, nextPickup } from '../residents'
+import { canDispute, collectorShown, homeFrom, labelWords, monthStart, nextPickup } from '../residents'
 
 // 2026-11-25 is a Wednesday (weekday 3)
 test('next pickup is today, a later day this week, or none', () => {
@@ -23,4 +23,11 @@ test('label state in resident words', () => {
   assert.equal(labelWords({ state: 'linked', printed_at: null, delivered_at: null, placed_on: null }), 'Waiting to print')
   assert.equal(labelWords({ state: 'linked', printed_at: '2026-11-20', delivered_at: null, placed_on: null }), 'On the way')
   assert.equal(labelWords({ state: 'linked', printed_at: '2026-11-20', delivered_at: '2026-11-21', placed_on: 'property' }), 'On the gate or wall')
+})
+
+test('the home screen window covers the whole month, even on the 31st', () => {
+  assert.equal(monthStart('2026-10-31'), '2026-10-01')
+  assert.equal(homeFrom('2026-10-31', '2020-01-01'), '2026-10-01') // 30 days back would be Oct 2
+  assert.equal(homeFrom('2026-10-05', '2020-01-01'), '2026-09-06') // early in the month: last 30 days win
+  assert.equal(homeFrom('2026-10-31', '2026-10-10'), '2026-10-10') // never before registration
 })

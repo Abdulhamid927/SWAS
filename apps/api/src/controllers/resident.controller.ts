@@ -9,7 +9,7 @@ import { AuthService, ResidentGuard, residentOf, tokenFrom } from '../auth'
 import { Db } from '../db'
 import { NewBin } from '../households'
 import { localDate, parse, startOfLocal } from '../lib'
-import { canDispute, collectorShown, labelWords, nextPickup } from '../residents'
+import { canDispute, collectorShown, homeFrom, labelWords, monthStart, nextPickup } from '../residents'
 import { dueBetween } from '../schedule'
 import { recordSignIn } from '../signins'
 
@@ -165,14 +165,12 @@ export class ResidentController {
     ).rows
     const today = localDate(Date.now())
     const registered = localDate(home.registered_at)
-    const monthStart = `${today.slice(0, 8)}01`
-    const from = addDays(today, -(PAGE_DAYS - 1))
-    const days = await this.pickupDays(who.propertyId, from < registered ? registered : from, today)
+    const days = await this.pickupDays(who.propertyId, homeFrom(today, registered), today)
     const next = nextPickup(home.days ?? [], today)
     const todayRow = days.find((d) => d.date === today)
-    const month = days.filter((d) => d.date >= monthStart)
+    const month = days.filter((d) => d.date >= monthStart(today))
     return {
-      resident: { ...who, firstName: who.name.trim().split(/\s+/)[0] },
+      resident: { name: who.name, email: who.email, firstName: who.name.trim().split(/\s+/)[0] },
       household: { address: home.address, district: home.district, accessNote: home.access_note },
       collector: collectorShown(home.c_name && home.c_code ? { name: home.c_name, code: home.c_code } : null),
       bins: bins.map((b) => ({
@@ -203,7 +201,9 @@ export class ResidentController {
     if (end > today) end = today
     const start = addDays(end, -(PAGE_DAYS - 1))
     const from = start < registered ? registered : start
-    if (from > end) return { days: [], more: false }
-    return { days: await this.pickupDays(who.propertyId, from, end), more: from > registered }
+    const more = from > registered
+    // `next` is always a date the app can send back as `before`, even when this page had no due days
+    if (from > end) return { days: [], more: false, next: null }
+    return { days: await this.pickupDays(who.propertyId, from, end), more, next: more ? from : null }
   }
 }
