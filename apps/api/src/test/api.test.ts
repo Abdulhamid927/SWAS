@@ -1488,6 +1488,11 @@ describe('residents: reports and disputes', () => {
 })
 
 describe('residents: office handles reports', () => {
+  let c0: { disputes: number; residentReports: number }
+  const counts = async () => (await call('/api/review/counts', { cookie })).data
+  before(async () => {
+    c0 = await counts()
+  })
   test('the office sees who complained, replies, and the resident reads the reply', async () => {
     const list = await call('/api/reports?from=resident', { cookie })
     const full = list.data.reports.find((r: any) => r.kind === 'Full bin' && r.reporter === 'resident')
@@ -1501,22 +1506,56 @@ describe('residents: office handles reports', () => {
     const one = await call(`/api/reports/${full.id}`, { cookie })
     assert.equal(one.data.replies[0].body, 'A collector is on the way today.')
     assert.ok(one.data.replies[0].admin_name)
+    // Open and in progress both count as waiting
+    assert.equal((await counts()).residentReports, c0.residentReports)
   })
-  test('a resident report can be sent to a collector, and resolved once', async () => {
+  test('a resident report goes only to an approved, switched-on collector, and not once resolved', async () => {
     const full = (await call('/api/reports?from=resident', { cookie })).data.reports.find((r: any) => r.kind === 'Full bin')
-    assert.equal((await call(`/api/reports/${full.id}/job`, { cookie, body: { collectorId: randomUUID(), instruction: 'Empty the bin' } })).status, 400)
-    assert.equal((await call(`/api/reports/${full.id}/job`, { cookie, body: { collectorId, instruction: 'Empty the bin today' } })).status, 200)
+    const job = (collectorId: string) => call(`/api/reports/${full.id}/job`, { cookie, body: { collectorId, instruction: 'Empty the bin today' } })
+    assert.equal((await job(randomUUID())).status, 400)
+    await db.query('update collectors set active = false where id = $1', [collectorId])
+    assert.equal((await job(collectorId)).status, 400)
+    await db.query('update collectors set active = true, status = $2 where id = $1', [collectorId, 'pending'])
+    assert.equal((await job(collectorId)).status, 400)
+    await db.query('update collectors set status = $2 where id = $1', [collectorId, 'approved'])
+    assert.equal((await job(collectorId)).status, 200)
     const sent = (await call(`/api/reports/${full.id}`, { cookie })).data.report
     assert.equal(sent.job.collector_id, collectorId)
     assert.equal(sent.job.instruction, 'Empty the bin today')
     assert.equal((await call(`/api/reports/${full.id}/resolve`, { cookie, body: { note: 'Emptied' } })).status, 200)
+    assert.equal((await counts()).residentReports, c0.residentReports - 1)
     const again = await call(`/api/reports/${full.id}/resolve`, { cookie, body: { note: 'Emptied' } })
     assert.equal(again.status, 409)
     assert.equal(again.data.message, 'This report is already resolved.')
+    assert.equal((await job(collectorId)).status, 409)
+    assert.equal((await call(`/api/reports/${full.id}/status`, { cookie, body: { status: 'open' } })).status, 409)
     assert.ok(await db.one(`select 1 from audit_log where action = 'report.resolve' and entity_id = $1`, [full.id]))
+    // A decision about a dispute can't be made on a report that isn't one
+    assert.equal((await call(`/api/reports/${full.id}/dispute`, { cookie, body: { decision: 'confirmed', note: 'Not a dispute' } })).status, 409)
+  })
+  test('confirming a dispute leaves the scan alone, and a dispute “in progress” still counts as waiting', async () => {
+    const real = await db.one<any>(`select resident_id, property_id, subject_collector_id, scan_id, bin_id from reports where kind = 'Disputed pickup' limit 1`)
+    const scan = await db.one<any>(`select s.id from scans s where s.bin_id = $1 and s.id <> $2 and not exists (select 1 from reports r where r.scan_id = s.id) limit 1`, [B1, real.scan_id])
+    const id = randomUUID()
+    await db.query(
+      `insert into reports (id, kind, property_id, note, reporter, resident_id, subject_collector_id, scan_id, reported_at) values ($1, 'Disputed pickup', $2, 'Seeded dispute', 'resident', $3, $4, $5, now())`,
+      [id, real.property_id, real.resident_id, real.subject_collector_id, scan.id],
+    )
+    assert.equal((await counts()).disputes, c0.disputes + 1)
+    assert.equal((await call(`/api/reports/${id}/status`, { cookie, body: { status: 'in_progress' } })).status, 200)
+    assert.equal((await counts()).disputes, c0.disputes + 1)
+    const before = await db.one<any>('select result, original_result from scans where id = $1', [scan.id])
+    assert.equal((await call(`/api/reports/${id}/dispute`, { cookie, body: { decision: 'confirmed', note: 'The scan and GPS agree' } })).status, 200)
+    assert.deepEqual(await db.one<any>('select result, original_result from scans where id = $1', [scan.id]), before)
+    const r = await db.one<any>('select status, dispute_decision, resolution, decided_by from reports where id = $1', [id])
+    assert.equal(r.status, 'resolved')
+    assert.equal(r.dispute_decision, 'confirmed')
+    assert.equal(r.resolution, 'The scan and GPS agree')
+    assert.ok(r.decided_by)
+    assert.equal((await counts()).disputes, c0.disputes)
   })
   test('upholding a dispute marks the scan not collected and keeps the original', async () => {
-    const d = (await call('/api/reports?from=resident', { cookie })).data.reports.find((r: any) => r.kind === 'Disputed pickup')
+    const d = (await call('/api/reports?from=resident', { cookie })).data.reports.find((r: any) => r.kind === 'Disputed pickup' && r.status !== 'resolved')
     assert.equal(d.subject_collector.id, collectorId)
     const before = await db.one<any>(`select s.result, s.original_result from scans s join reports r on r.scan_id = s.id where r.id = $1`, [d.id])
     const was = before.original_result ?? before.result
@@ -1533,9 +1572,7 @@ describe('residents: office handles reports', () => {
     assert.equal(c.upheld_disputes, 1)
     const page = await call(`/api/collectors/${collectorId}`, { cookie })
     assert.equal(page.data.complaints[0].from, 'Chidi Okafor')
-    const counts = (await call('/api/review/counts', { cookie })).data
-    assert.equal(typeof counts.disputes, 'number')
-    assert.equal(typeof counts.residentReports, 'number')
+    assert.equal((await counts()).disputes, c0.disputes - 1)
   })
   test('disputes and complaints about a collector can’t become collector jobs', async () => {
     const all = (await call('/api/reports?from=resident', { cookie })).data.reports
@@ -1544,11 +1581,27 @@ describe('residents: office handles reports', () => {
     const c = all.find((r: any) => r.kind === 'Problem with the collector')
     assert.equal((await call(`/api/reports/${c.id}/job`, { cookie, body: { collectorId, instruction: 'Check it' } })).status, 409)
   })
-  test('the contractor CSV has the two counts and no resident names', async () => {
+  test('the audit entries for report actions hold no resident name', async () => {
+    const { rows } = await db.query<any>(`select action, summary, before, after from audit_log where action like 'report.%'`)
+    const actions = new Set(rows.map((r: any) => r.action))
+    for (const a of ['report.reply', 'report.status', 'report.resolve', 'report.dispute', 'report.job']) assert.ok(actions.has(a), a)
+    for (const r of rows) assert.equal(/Chidi|Okafor/.test(`${r.summary} ${r.before} ${r.after}`), false, r.action)
+  })
+  test('the contractor CSV has the two counts, with the right numbers and no resident names', async () => {
     const r = await call('/api/contractors?format=csv', { cookie })
-    assert.match(r.data, /Upheld disputes/)
-    assert.match(r.data, /Resident complaints/)
     assert.equal(r.data.includes('Chidi'), false)
+    const lines = String(r.data).split('\r\n')
+    const head = lines[0].split(',')
+    const up = head.indexOf('Upheld disputes')
+    const comp = head.indexOf('Resident complaints')
+    assert.ok(up > 0 && comp > up)
+    const rows = lines.slice(1, lines.findIndex((l, i) => i > 0 && l === '')).map((l) => l.split(','))
+    const sum = (i: number) => rows.reduce((s, c) => s + Number(c[i] || 0), 0)
+    const upheld = (await db.one<any>(`select count(*)::int as n from reports where dispute_decision = 'not_happened' and reported_at >= now() - interval '29 days'`)).n
+    const complaints = (await db.one<any>(`select count(*)::int as n from reports where kind = 'Problem with the collector' and subject_collector_id is not null and reported_at >= now() - interval '29 days'`)).n
+    assert.ok(upheld >= 1 && complaints >= 1)
+    assert.equal(sum(up), upheld)
+    assert.equal(sum(comp), complaints)
   })
 })
 

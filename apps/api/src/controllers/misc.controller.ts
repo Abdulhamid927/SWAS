@@ -165,7 +165,8 @@ export class MiscController {
     if (r.status === 'resolved') throw new ConflictException(ALREADY)
     const c = await this.db.one(`select name, code from collectors where id = $1 and status = 'approved' and active`, [b.collectorId])
     if (!c) throw new BadRequestException('Choose a collector who is approved and switched on.')
-    await this.db.query(`update reports set job_collector_id = $2, job_instruction = $3, job_sent_at = now(), job_done_at = null, job_note = null, status = 'in_progress' where id = $1`, [id, b.collectorId, b.instruction])
+    const sent = await this.db.one(`update reports set job_collector_id = $2, job_instruction = $3, job_sent_at = now(), job_done_at = null, job_note = null, status = 'in_progress' where id = $1 and status <> 'resolved' returning id`, [id, b.collectorId, b.instruction])
+    if (!sent) throw new ConflictException(ALREADY)
     await addEvent(this.db, 'report', `Report sent to ${c.name} (${c.code}): ${r.kind}`, { link: `/reports/${id}`, read: true })
     return { ok: true }
   }
