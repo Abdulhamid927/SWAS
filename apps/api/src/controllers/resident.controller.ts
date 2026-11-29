@@ -267,7 +267,8 @@ export class ResidentController {
         [b.scanId, propertyId],
       )
       if (!scan) throw new NotFoundException('We could not find that pickup.')
-      if (scan.result !== 'collected') throw new BadRequestException('Only a pickup marked as collected can be disputed.')
+      // Any pickup the resident sees as collected (GPS unverified or no label yet included) can be disputed
+      if (scan.result === 'not_collected') throw new BadRequestException('Only a pickup marked as collected can be disputed.')
       if (!canDispute(localDate(scan.scanned_at), today)) throw new BadRequestException(TOO_OLD)
       if (await this.db.one(`select 1 from reports where scan_id = $1 and kind = 'Disputed pickup'`, [scan.id])) throw new ConflictException(ALREADY_DISPUTED)
       binId = scan.bin_id

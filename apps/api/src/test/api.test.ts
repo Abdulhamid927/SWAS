@@ -1186,6 +1186,20 @@ describe('residents: self sign-up and approval', () => {
     assert.deepEqual([acc.status, acc.property_id], ['approved', H2])
     assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'resident.link')
   })
+  test('too many new sign-ups in an hour are refused, whatever the address', async () => {
+    // 30 fictional sign-ups that never confirmed their email, all in the last hour
+    for (let i = 0; i < 30; i++) await db.query(`insert into resident_accounts (email, name, phone, status, self_signup) values ($1, 'Flood Test', '08000000010', 'pending', true)`, [`flood${i}.test@example.com`])
+    try {
+      const sent = mailer.sent.length
+      const r = await call('/res/auth/sign-up', { body: { ...form, email: 'late.test@example.com' } })
+      assert.equal(r.status, 429)
+      assert.equal(r.data.message, 'Too many sign-ups right now. Please try again in an hour.')
+      assert.equal(mailer.sent.length, sent)
+      assert.equal((await db.one<any>(`select count(*)::int as n from resident_accounts where email = 'late.test@example.com'`)).n, 0)
+    } finally {
+      await db.query(`delete from resident_accounts where email like 'flood%.test@example.com'`)
+    }
+  })
 })
 
 describe('residents: registered by the team', () => {
@@ -1210,6 +1224,14 @@ describe('residents: registered by the team', () => {
     assert.equal(mailer.sent.at(-1)!.to, 'funke.test@example.com')
     assert.equal(mailer.sent.at(-1)!.subject, 'How to sign in to your SWAS residents’ dashboard')
     assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'household.resident_instructions')
+    // Both show in Live activity without ringing the bell, with the address only
+    const address = (await db.one<any>('select address from properties where id = $1', [H2])).address
+    const evs = (await db.query<any>(`select title, detail, read_at from events where link = $1 order by id desc limit 2`, [`/households/${H2}`])).rows
+    assert.deepEqual(evs.map((e: any) => e.title), ['Sign-in instructions emailed to a resident', 'Resident sign-in email changed'])
+    for (const e of evs) {
+      assert.equal(e.detail, address)
+      assert.ok(e.read_at)
+    }
   })
   test('changing the email keeps the account and ends its sessions; instructions need an account', async () => {
     const before = await db.one<any>(`select id from resident_accounts where property_id = $1 and closed_at is null`, [H2])
@@ -1221,6 +1243,7 @@ describe('residents: registered by the team', () => {
     assert.deepEqual([after.id, after.email], [before.id, 'funke2.test@example.com'])
     assert.equal((await db.one<any>(`select count(*)::int as n from sessions where kind = 'resident' and user_id = $1`, [before.id])).n, 0)
     assert.equal((await db.one<any>(`select action from audit_log order by id desc limit 1`)).action, 'household.resident_account')
+    assert.equal((await db.one<any>(`select title from events where link = $1 order by id desc limit 1`, [`/households/${H2}`])).title, 'Resident sign-in email changed')
     const bare = await call('/api/households', { cookie, body: { address: '5 Test Street, Garki', lat: off(1500)[0], lng: off(1500)[1], days: [3], bins: [] } })
     assert.equal((await call(`/api/households/${bare.data.household.id}/resident-account/instructions`, { method: 'POST', cookie })).status, 404)
     assert.equal((await call(`/api/households/${bare.data.household.id}`, { cookie })).data.residentAccount, null)
@@ -1477,6 +1500,15 @@ describe('residents: reports and disputes', () => {
     assert.equal(r.data.reports.find((x: any) => x.kind === 'Full bin').kindWords, 'Full bin (before pickup day)')
     assert.equal((await call('/res/reports', { token: otherResidentToken })).data.reports.length, 0)
   })
+  test('a pickup saved without GPS proof or a label can still be disputed', async () => {
+    // The resident sees any pickup that isn't "not collected" as collected, so they can dispute it
+    const sid = randomUUID()
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result, reason) values ($1, $2, $3, $4, 'unverified', 'Label not up yet')`, [sid, B1, collectorId, daysAgo(3)])
+    const id = randomUUID()
+    const r = await call('/res/reports', { token: residentToken, form: form({ id, kind: 'Disputed pickup', note: 'Nobody came that day', scanId: sid }) })
+    assert.equal(r.status, 200)
+    assert.equal((await db.one<any>('select scan_id from reports where id = $1', [id])).scan_id, sid)
+  })
   test('too many reports in a day are refused', async () => {
     const have = (await db.one<any>(`select count(*)::int as n from reports where property_id = $1 and reporter = 'resident' and reported_at >= now() - interval '1 day'`, [H1])).n
     for (let i = have; i < 20; i++) await db.query(`insert into reports (id, kind, property_id, note, reporter, reported_at) values ($1, 'Illegal dumping', $2, 'filler', 'resident', now())`, [randomUUID(), H1])
@@ -1506,6 +1538,11 @@ describe('residents: office handles reports', () => {
     const one = await call(`/api/reports/${full.id}`, { cookie })
     assert.equal(one.data.replies[0].body, 'A collector is on the way today.')
     assert.ok(one.data.replies[0].admin_name)
+    // The reply shows in Live activity, without ringing the bell, with only the address
+    const ev = await db.one<any>(`select title, detail, read_at from events where link = $1 and title like 'Office replied%' order by id desc limit 1`, [`/reports/${full.id}`])
+    assert.ok(ev)
+    assert.ok(ev.read_at)
+    assert.equal(ev.detail, full.address)
     // Open and in progress both count as waiting
     assert.equal((await counts()).residentReports, c0.residentReports)
   })
@@ -1532,6 +1569,19 @@ describe('residents: office handles reports', () => {
     assert.ok(await db.one(`select 1 from audit_log where action = 'report.resolve' and entity_id = $1`, [full.id]))
     // A decision about a dispute can't be made on a report that isn't one
     assert.equal((await call(`/api/reports/${full.id}/dispute`, { cookie, body: { decision: 'confirmed', note: 'Not a dispute' } })).status, 409)
+  })
+  test('a collector’s report takes no status or reply for a resident; a dispute is decided, not resolved', async () => {
+    const s = await call(`/api/reports/${REP}/status`, { cookie, body: { status: 'in_progress' } })
+    assert.equal(s.status, 409)
+    assert.equal(s.data.message, 'Only a resident’s report has a status and replies for the resident.')
+    const rep = await call(`/api/reports/${REP}/replies`, { cookie, body: { body: 'Hello' } })
+    assert.equal(rep.status, 409)
+    assert.equal(rep.data.message, 'Only a resident’s report has a status and replies for the resident.')
+    const d = (await call('/api/reports?from=resident', { cookie })).data.reports.find((r: any) => r.kind === 'Disputed pickup' && r.status !== 'resolved')
+    const r = await call(`/api/reports/${d.id}/resolve`, { cookie, body: { note: 'Sorted it' } })
+    assert.equal(r.status, 409)
+    assert.equal(r.data.message, 'Decide a disputed pickup with “Pickup confirmed” or “Pickup didn’t happen”.')
+    assert.notEqual((await db.one<any>('select status from reports where id = $1', [d.id])).status, 'resolved')
   })
   test('confirming a dispute leaves the scan alone, and a dispute “in progress” still counts as waiting', async () => {
     const real = await db.one<any>(`select resident_id, property_id, subject_collector_id, scan_id, bin_id from reports where kind = 'Disputed pickup' limit 1`)
@@ -1581,11 +1631,16 @@ describe('residents: office handles reports', () => {
     const c = all.find((r: any) => r.kind === 'Problem with the collector')
     assert.equal((await call(`/api/reports/${c.id}/job`, { cookie, body: { collectorId, instruction: 'Check it' } })).status, 409)
   })
-  test('the audit entries for report actions hold no resident name', async () => {
-    const { rows } = await db.query<any>(`select action, summary, before, after from audit_log where action like 'report.%'`)
+  test('no audit entry holds a resident’s name, and residents are logged only as “Resident”', async () => {
+    const { rows } = await db.query<any>(`select action, actor_kind, actor_name, summary, before, after from audit_log`)
     const actions = new Set(rows.map((r: any) => r.action))
-    for (const a of ['report.reply', 'report.status', 'report.resolve', 'report.dispute', 'report.job']) assert.ok(actions.has(a), a)
-    for (const r of rows) assert.equal(/Chidi|Okafor/.test(`${r.summary} ${r.before} ${r.after}`), false, r.action)
+    for (const a of ['report.reply', 'report.status', 'report.resolve', 'report.dispute', 'report.job', 'resident.sign_in', 'resident.sign_out', 'resident.sign_up', 'resident.report']) assert.ok(actions.has(a), a)
+    // Every resident name used in these tests (capitalised, so the emails don't count)
+    const names = /Chidi|Okafor|Bisi|Adeyemi|Emeka|Wale|Nora|Tolu|Funke|Ada Test|Wait Two/
+    for (const r of rows) {
+      if (r.actor_kind === 'resident') assert.equal(r.actor_name, 'Resident', r.action)
+      assert.equal(names.test(`${r.actor_kind === 'resident' ? r.actor_name : ''} ${r.summary} ${r.before} ${r.after}`), false, r.action)
+    }
   })
   test('the contractor CSV has the two counts, with the right numbers and no resident names', async () => {
     const r = await call('/api/contractors?format=csv', { cookie })
@@ -1622,13 +1677,44 @@ describe('residents: collector jobs', () => {
     assert.equal(JSON.stringify(b.data.jobs).includes('Overflowing since Monday'), false)
   })
   test('the office’s dispute note never reaches the collector’s scan list', async () => {
+    // Today's pickup, disputed by the resident and upheld by the office through the real route
     const id = randomUUID()
-    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result, reason) values ($1, $2, $3, now(), 'not_collected', 'Resident dispute upheld: Chidi says the bin was left full')`, [id, B1, collectorId])
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, now(), 'collected')`, [id, B1, collectorId])
+    const res = await db.one<{ id: string }>(`select id from resident_accounts where lower(email) = 'chidi.test@example.com'`)
+    const rep = randomUUID()
+    await db.query(
+      `insert into reports (id, kind, reporter, resident_id, property_id, bin_id, scan_id, subject_collector_id, note, reported_at) values ($1, 'Disputed pickup', 'resident', $2, $3, $4, $5, $6, 'Bin still full', now())`,
+      [rep, res!.id, H1, B1, id, collectorId],
+    )
+    assert.equal((await call(`/api/reports/${rep}/dispute`, { cookie, body: { decision: 'not_happened', note: 'Resident says the bin was left full' } })).status, 200)
+    assert.match((await db.one<any>('select reason from scans where id = $1', [id])).reason, /^Resident dispute upheld: /)
     const b = await call('/app/bootstrap', { token: collectorToken })
     const mine = b.data.todayScans.find((x: any) => x.id === id)
+    assert.equal(mine.result, 'not_collected')
     assert.equal(mine.reason, 'Corrected by the office')
     assert.equal(JSON.stringify(b.data).includes('Resident dispute'), false)
-    await db.query('delete from scans where id = $1', [id])
+    assert.equal(JSON.stringify(b.data).includes('left full'), false)
+  })
+  test('a collector adds photos only to their own reports and to jobs sent to them', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9])
+    const photo = (ownerType: string, ownerId: string) => {
+      const f = new FormData()
+      f.set('id', randomUUID())
+      f.set('ownerType', ownerType)
+      f.set('ownerId', ownerId)
+      f.set('file', new Blob([jpeg], { type: 'image/jpeg' }), 'p.jpg')
+      return f
+    }
+    const res = await db.one<{ id: string }>(`select id from resident_accounts where lower(email) = 'chidi.test@example.com'`)
+    const other = randomUUID()
+    await db.query(`insert into reports (id, kind, reporter, resident_id, property_id, note, reported_at) values ($1, 'Full bin', 'resident', $2, $3, 'Not sent to anyone', now())`, [other, res!.id, H1])
+    for (const t of ['report', 'report_after']) {
+      const r = await call('/app/photos', { token: collectorToken, form: photo(t, other) })
+      assert.equal(r.status, 403, t)
+    }
+    assert.equal((await db.one<any>(`select count(*)::int as n from photos where owner_id = $1`, [other])).n, 0)
+    assert.equal((await call('/app/photos', { token: collectorToken, form: photo('report_after', JOB_REPORT) })).status, 200)
+    await db.query('delete from reports where id = $1', [other])
   })
   test('an old app can’t resolve a resident report; a job can only be marked done', async () => {
     const s = await call('/app/sync', { token: collectorToken, body: { resolutions: [{ reportId: JOB_REPORT, resolution: 'Emptied it', resolvedAt: new Date().toISOString() }], jobsDone: [{ reportId: JOB_REPORT, doneAt: new Date().toISOString() }] } })
@@ -1642,6 +1728,75 @@ describe('residents: collector jobs', () => {
   test('a job can’t be marked done by a collector it wasn’t sent to', async () => {
     const s = await call('/app/sync', { token: collectorToken, body: { jobsDone: [{ reportId: randomUUID(), doneAt: new Date().toISOString() }] } })
     assert.equal(s.data.rejected[0].reason, 'not_your_job')
+  })
+})
+
+describe('residents: merging households that have accounts', () => {
+  const add = async (address: string, metres: number, email?: string) => {
+    const r = await call('/api/households', { cookie, body: { address, lat: off(metres)[0], lng: off(metres)[1], days: [1], bins: [], ...(email ? { residentEmail: email } : {}) } })
+    assert.equal(r.status, 201)
+    return r.data.household.id as string
+  }
+  test('the resident account moves to the household kept', async () => {
+    const kept = await add('7 Merge Close, Garki', 9000)
+    const dup = await add('7 Merge Cl, Garki', 9002, 'merge1.test@example.com')
+    assert.equal((await db.one<any>('select possible_duplicate_of from properties where id = $1', [dup])).possible_duplicate_of, kept)
+    assert.equal((await call(`/api/review/duplicates/${dup}/merge`, { cookie, body: { keep: 'existing' } })).status, 200)
+    const acc = await db.one<any>(`select property_id from resident_accounts where lower(email) = 'merge1.test@example.com' and closed_at is null`)
+    assert.equal(acc.property_id, kept)
+    assert.equal((await call(`/api/households/${kept}`, { cookie })).data.residentAccount.email, 'merge1.test@example.com')
+  })
+  test('two households that both have an account can’t be merged', async () => {
+    const a = await add('8 Merge Close, Garki', 10000, 'merge2.test@example.com')
+    const b = await add('8 Merge Cl, Garki', 10002, 'merge3.test@example.com')
+    const m = await call(`/api/review/duplicates/${b}/merge`, { cookie, body: { keep: 'new' } })
+    assert.equal(m.status, 409)
+    assert.equal(m.data.message, 'Both households have a resident account. Close one first.')
+    for (const id of [a, b]) assert.equal((await db.one<any>('select removed_at from properties where id = $1', [id])).removed_at, null)
+    assert.equal((await db.one<any>(`select property_id from resident_accounts where lower(email) = 'merge3.test@example.com'`)).property_id, b)
+    // Leave the queue clear for the tests after this one
+    assert.equal((await call(`/api/review/duplicates/${b}/separate`, { cookie, body: {} })).status, 200)
+  })
+})
+
+describe('residents: data requests cover the resident account', () => {
+  let hid = ''
+  let rid = ''
+  let token = ''
+  before(async () => {
+    const h = await call('/api/households', { cookie, body: { address: '9 Privacy Road, Garki', lat: off(12000)[0], lng: off(12000)[1], days: [1], resident: { fullName: 'Kemi Test', phone: '08000000009', consent: true }, residentEmail: 'kemi.test@example.com', bins: [] } })
+    assert.equal(h.status, 201)
+    hid = h.data.household.id
+    rid = (await call(`/api/households/${hid}`, { cookie })).data.residents[0].id
+    const v = await residentSignIn('kemi.test@example.com')
+    assert.equal(v.status, 200)
+    token = v.data.token
+    const f = new FormData()
+    for (const [k, v] of Object.entries({ id: randomUUID(), kind: 'Illegal dumping', note: 'Rubbish dumped by the gate' })) f.append(k, v)
+    assert.equal((await call('/res/reports', { token, form: f })).status, 200)
+  })
+  test('the export has the resident account and its reports', async () => {
+    const ex = (await call(`/api/households/${hid}/export`, { cookie })).data
+    assert.equal(ex.resident_accounts.length, 1)
+    const a = ex.resident_accounts[0]
+    assert.equal(a.email, 'kemi.test@example.com')
+    assert.equal(a.status, 'approved')
+    assert.ok(a.created_at)
+    assert.ok(a.approved_at)
+    assert.ok('signup' in a)
+    assert.equal(a.reports.length, 1)
+    assert.equal(a.reports[0].kind, 'Illegal dumping')
+    assert.equal(a.reports[0].note, 'Rubbish dumped by the gate')
+  })
+  test('removing the resident’s details closes their account and signs them out', async () => {
+    assert.equal((await call(`/api/residents/${rid}/erase`, { cookie, body: { reason: 'Asked in the app' } })).status, 200)
+    const a = await db.one<any>(`select id, name, phone, signup, closed_at from resident_accounts where lower(email) = 'kemi.test@example.com'`)
+    assert.deepEqual([a.name, a.phone, a.signup], ['', '', null])
+    assert.ok(a.closed_at)
+    assert.equal((await db.one<any>(`select count(*)::int as n from sessions where kind = 'resident' and user_id = $1`, [a.id])).n, 0)
+    assert.equal((await call('/res/me', { token })).status, 401)
+    assert.equal((await call(`/api/households/${hid}`, { cookie })).data.residentAccount, null)
+    assert.equal(JSON.stringify((await call(`/api/households/${hid}/export`, { cookie })).data).includes('Kemi'), false)
   })
 })
 

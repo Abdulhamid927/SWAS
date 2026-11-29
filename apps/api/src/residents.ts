@@ -28,10 +28,15 @@ export const KIND_WORDS: Record<string, string> = {
 /** Kinds a resident can never raise as a job for a collector */
 export const NEVER_A_JOB = ['Disputed pickup', 'Problem with the collector']
 
+/** How an upheld dispute's note starts on the scan. The collector app sees 'Corrected by the office' instead. */
+export const DISPUTE_UPHELD = 'Resident dispute upheld: '
+
 /** Days back a resident can dispute or report a missed pickup (today counts as day 0) */
 export const DISPUTE_DAYS = 7
 /** How long a resident sign-in lasts */
 export const RESIDENT_SESSION_DAYS = 90
+/** Most new self sign-ups still waiting to confirm their email, across all addresses, in an hour (protects the email quota) */
+export const SIGNUPS_PER_HOUR = 30
 /** Most reports one resident household can file in a day */
 export const RESIDENT_REPORTS_PER_DAY = 20
 
@@ -68,10 +73,9 @@ export function collectorShown(c: { name: string; code: string } | null): string
 export function labelWords(
   q: { state: string; printed_at: string | null; delivered_at: string | null; placed_on: 'bin' | 'property' | null } | null,
 ): 'Waiting to print' | 'On the way' | 'On the bin' | 'On the gate or wall' | 'No label yet' {
-  if (!q) return 'No label yet'
-  // Linked labels, and any label that is not retired, wait until they are printed
-  if (!q.printed_at && (q.state === 'linked' || q.state !== 'retired')) return 'Waiting to print'
-  if (!q.printed_at) return 'No label yet'
+  // A retired label is gone for good, printed or not
+  if (!q || q.state === 'retired') return 'No label yet'
+  if (!q.printed_at) return 'Waiting to print'
   if (!q.delivered_at) return 'On the way'
   // A delivered label with no place recorded counts as on the bin
   return q.placed_on === 'property' ? 'On the gate or wall' : 'On the bin'

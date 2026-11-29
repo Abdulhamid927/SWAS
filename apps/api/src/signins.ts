@@ -25,7 +25,8 @@ export async function recordSignIn(db: Db, who: SignedInUser, out: boolean, opts
     await writeAudit(db, {
       actorKind: who.kind,
       actorId: who.id,
-      actorName: who.name,
+      // Residents' names never go in the audit log; Live activity (office only) keeps the name
+      actorName: who.kind === 'resident' ? 'Resident' : who.name,
       action: `${who.kind}.${out ? 'sign_out' : 'sign_in'}`,
       // Their own heading, so the audit log can list every sign-in and sign-out together
       entity: 'sign_in',

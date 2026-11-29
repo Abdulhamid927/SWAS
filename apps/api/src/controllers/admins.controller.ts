@@ -156,7 +156,8 @@ export class AdminsController {
     try {
       await this.mailer.send(adminLinkEmail(a.email, a.name, a.username, link, purpose, by.name, LINK_DAYS))
       return { emailed: true as const, sentTo: a.email }
-    } catch {
+    } catch (e) {
+      console.error('Could not send an admin password link email:', (e as Error)?.message ?? e)
       // The email didn't go: give the link to the super admin to pass on themselves
       return { emailed: false as const, sentTo: a.email, link }
     }

@@ -9,7 +9,7 @@ import { Config } from '../config'
 import { Db } from '../db'
 import { addEvent } from '../events'
 import { inPolygon, parse, type LatLng } from '../lib'
-import { NEVER_A_JOB } from '../residents'
+import { DISPUTE_UPHELD, NEVER_A_JOB } from '../residents'
 import { applyCorrection } from '../review'
 
 const Id = z.string().uuid()
@@ -24,6 +24,8 @@ const Resolve = z.object({ note: z.string().trim().min(3).max(1000) })
 const Decide = z.object({ decision: z.enum(['confirmed', 'not_happened']), note: z.string().trim().min(3).max(1000) })
 const Job = z.object({ collectorId: z.string().uuid(), instruction: z.string().trim().min(3).max(300) })
 const ALREADY = 'This report is already resolved.'
+const RESIDENT_ONLY = 'Only a resident’s report has a status and replies for the resident.'
+const DECIDE_DISPUTE = 'Decide a disputed pickup with “Pickup confirmed” or “Pickup didn’t happen”.'
 
 // What the office sees about a report. Collector reports have no resident; resident reports have no collector_id.
 const REPORT_COLUMNS = `r.*, c.name as collector_name, b.code as bin_code, coalesce(r.property_id, b.property_id) as property_id, p.address,
@@ -102,8 +104,15 @@ export class MiscController {
   async reply(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
     parse(Id, id)
     const b = parse(Reply, body)
-    if (!(await this.db.one('select 1 from reports where id = $1', [id]))) throw new NotFoundException()
+    const r = await this.db.one<{ kind: string; reporter: string; address: string | null }>(
+      'select r.kind, r.reporter, p.address from reports r left join bins b on b.id = r.bin_id left join properties p on p.id = coalesce(r.property_id, b.property_id) where r.id = $1',
+      [id],
+    )
+    if (!r) throw new NotFoundException()
+    if (r.reporter !== 'resident') throw new ConflictException(RESIDENT_ONLY)
     await this.db.query('insert into report_replies (report_id, admin_id, body) values ($1, $2, $3)', [id, adminOf(req).id, b.body])
+    // In Live activity without ringing the bell; only the address, never what the resident or the office wrote
+    await addEvent(this.db, 'report', `Office replied to a resident: ${r.kind}`, { detail: r.address ?? undefined, link: `/reports/${id}`, read: true })
     return { ok: true }
   }
 
@@ -114,6 +123,9 @@ export class MiscController {
   async setStatus(@Param('id') id: string, @Body() body: unknown) {
     parse(Id, id)
     const b = parse(SetStatus, body)
+    const who = await this.db.one<{ reporter: string }>('select reporter from reports where id = $1', [id])
+    if (!who) throw new NotFoundException()
+    if (who.reporter !== 'resident') throw new ConflictException(RESIDENT_ONLY)
     const r = await this.db.one(`update reports set status = $2 where id = $1 and status <> 'resolved' returning id, kind`, [id, b.status])
     if (!r) throw await this.missingOrResolved(id)
     await addEvent(this.db, 'report', b.status === 'in_progress' ? `Report in progress: ${r.kind}` : `Report reopened: ${r.kind}`, { link: `/reports/${id}`, read: true })
@@ -126,6 +138,8 @@ export class MiscController {
   async resolve(@Param('id') id: string, @Body() body: unknown) {
     parse(Id, id)
     const b = parse(Resolve, body)
+    // A dispute changes a scan only through its own decision, so it can't just be resolved
+    if ((await this.db.one<{ kind: string }>('select kind from reports where id = $1', [id]))?.kind === 'Disputed pickup') throw new ConflictException(DECIDE_DISPUTE)
     const r = await this.db.one(`update reports set status = 'resolved', resolution = $2, resolved_at = now() where id = $1 and status <> 'resolved' returning id, kind`, [id, b.note])
     if (!r) throw await this.missingOrResolved(id)
     await addEvent(this.db, 'report', `Report resolved: ${r.kind}`, { link: `/reports/${id}`, read: true })
@@ -145,7 +159,7 @@ export class MiscController {
       if (!r) throw new NotFoundException()
       if (r.kind !== 'Disputed pickup' || !r.scan_id) throw new ConflictException('This report isn’t a disputed pickup.')
       if (r.status === 'resolved') throw new ConflictException(ALREADY)
-      if (b.decision === 'not_happened') await applyCorrection(q, { kind: 'scan_result', target_id: r.scan_id, to_value: 'not_collected', note: 'Resident dispute upheld: ' + b.note })
+      if (b.decision === 'not_happened') await applyCorrection(q, { kind: 'scan_result', target_id: r.scan_id, to_value: 'not_collected', note: DISPUTE_UPHELD + b.note })
       await q.query(`update reports set status = 'resolved', resolution = $2, resolved_at = now(), dispute_decision = $3, decided_by = $4, decided_at = now() where id = $1`, [id, b.note, b.decision, admin.id])
       await addEvent(q, 'report', b.decision === 'not_happened' ? 'Dispute upheld: pickup didn’t happen' : 'Dispute decided: pickup confirmed', { link: `/reports/${id}`, read: true })
     })

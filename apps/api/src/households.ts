@@ -96,8 +96,9 @@ export async function insertBin(q: Queryable, propertyId: string, x: z.infer<typ
 
 /** Give a household a resident account for this email, or change the email of the one it has.
     Only live accounts that aren't rejected block an email; a rejected one is closed so the email is free again.
-    Changing the email keeps the same account and signs the resident out everywhere. */
-export async function setResidentEmail(q: Queryable, by: AdminUser, propertyId: string, rawEmail: string, residentRowId?: string | null) {
+    Changing the email keeps the same account and signs the resident out everywhere.
+    Says what happened: a new account, a changed email, or nothing to change. */
+export async function setResidentEmail(q: Queryable, by: AdminUser, propertyId: string, rawEmail: string, residentRowId?: string | null): Promise<{ id: string; change: 'added' | 'changed' | 'same' }> {
   const email = rawEmail.trim().toLowerCase()
   const mine = (await q.query<{ id: string; email: string }>(`select id, email from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected' for update`, [propertyId])).rows[0]
   const other = (await q.query<{ id: string; status: string }>('select id, status from resident_accounts where lower(email) = $1 and closed_at is null for update', [email])).rows[0]
@@ -109,8 +110,9 @@ export async function setResidentEmail(q: Queryable, by: AdminUser, propertyId: 
     if (mine.email.toLowerCase() !== email) {
       await q.query('update resident_accounts set email = $2 where id = $1', [mine.id, email])
       await q.query(`delete from sessions where kind = 'resident' and user_id = $1`, [mine.id])
+      return { id: mine.id, change: 'changed' }
     }
-    return mine.id
+    return { id: mine.id, change: 'same' }
   }
   // Name and phone come from the household's resident when there is one
   const r = residentRowId
@@ -122,5 +124,5 @@ export async function setResidentEmail(q: Queryable, by: AdminUser, propertyId: 
      values ($1, $2, $3, $4, $5, $6, 'approved', false, $7, now(), $7)`,
     [id, email, r?.full_name || 'Resident', r?.phone || '', propertyId, r?.id ?? null, by.id],
   )
-  return id
+  return { id, change: 'added' }
 }

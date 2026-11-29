@@ -169,7 +169,8 @@ export class CollectorsController {
     let emailed = true
     try {
       await this.mailer.send(approvedEmail(c.email, c.name, c.code))
-    } catch {
+    } catch (e) {
+      console.error('Could not send a collector approval email:', (e as Error)?.message ?? e)
       emailed = false
     }
     return { ok: true, emailed }

@@ -125,10 +125,13 @@ export class HouseholdsController {
   async setResidentAccount(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
     parse(Id, id)
     const b = parse(ResidentEmail, body)
-    await this.db.tx(async (q) => {
-      if (!(await q.query('select 1 from properties where id = $1 and removed_at is null', [id])).rows.length) throw new NotFoundException()
-      await setResidentEmail(q, adminOf(req), id, b.email)
+    const out = await this.db.tx(async (q) => {
+      const p = (await q.query<{ address: string }>('select address from properties where id = $1 and removed_at is null', [id])).rows[0]
+      if (!p) throw new NotFoundException()
+      return { address: p.address, ...(await setResidentEmail(q, adminOf(req), id, b.email)) }
     })
+    // Live activity, without the bell; the address only, never the resident's name or email
+    if (out.change !== 'same') await addEvent(this.db, 'resident', out.change === 'added' ? 'Resident account added' : 'Resident sign-in email changed', { detail: out.address, link: `/households/${id}`, read: true })
     return { residentAccount: (await this.detail(id)).residentAccount }
   }
 
@@ -141,6 +144,8 @@ export class HouseholdsController {
     if (!a) throw new NotFoundException('This household has no resident account yet.')
     try {
       await this.mailer.send(residentInstructionsEmail(a.email, a.name))
+      const p = await this.db.one<{ address: string }>('select address from properties where id = $1', [id])
+      await addEvent(this.db, 'resident', 'Sign-in instructions emailed to a resident', { detail: p?.address, link: `/households/${id}`, read: true })
       return { ok: true, emailed: true }
     } catch (e) {
       console.error('Could not send resident sign-in instructions', e)
@@ -192,9 +197,31 @@ export class HouseholdsController {
       residents: d.residents.map((r: any) => ({ full_name: r.full_name, phone: r.phone, consent: r.consent, consent_at: r.consent_at, consent_recorded_by: r.consent_by_name, erased_at: r.erased_at })),
       bins: d.bins.map((b: any) => ({ code: b.code, waste_type: b.waste_type, size: b.size })),
       collections: d.scans.map((s: any) => ({ at: s.scanned_at, result: s.result })),
+      resident_accounts: await this.accountsForExport(id),
     }
     res.setHeader('Content-Disposition', `attachment; filename="swas-household-${id.slice(0, 8)}.json"`)
     res.json(out)
+  }
+
+  /** The household's resident accounts (open and closed), with their sign-up details and the reports they sent */
+  private async accountsForExport(propertyId: string) {
+    const accounts = (
+      await this.db.query(
+        `select id, email, name, phone, status, self_signup, signup, created_at, email_verified_at,
+                case when status = 'approved' then decided_at end as approved_at, reject_reason, first_signed_in_at, last_seen_at, closed_at
+           from resident_accounts where property_id = $1 order by created_at`,
+        [propertyId],
+      )
+    ).rows
+    const reports = (
+      await this.db.query(
+        `select r.resident_id, r.kind, r.note, r.status, r.reported_at, r.missed_date::text as missed_date, r.resolution, r.resolved_at,
+                (select coalesce(json_agg(json_build_object('at', x.at, 'body', x.body) order by x.at), '[]'::json) from report_replies x where x.report_id = r.id) as replies
+           from reports r where r.resident_id = any($1::uuid[]) order by r.reported_at`,
+        [accounts.map((a: any) => a.id)],
+      )
+    ).rows
+    return accounts.map(({ id, ...a }: any) => ({ ...a, reports: reports.filter((r: any) => r.resident_id === id).map(({ resident_id: _r, ...r }: any) => r) }))
   }
 
   /** Erase a resident's name and phone (they asked to be removed). The household and bin history stay, without the person. */
@@ -209,6 +236,16 @@ export class HouseholdsController {
       [id, adminOf(req).id, b.reason],
     )
     if (!r) throw new NotFoundException('Resident not found, or already erased.')
+    // Their residents' dashboard account goes too: details blanked, closed and signed out everywhere.
+    // That is the account made for this resident, or one with no resident of its own once nobody named is left.
+    const { rows: closed } = await this.db.query<{ id: string }>(
+      `update resident_accounts a set name = '', phone = '', signup = null, closed_at = coalesce(a.closed_at, now())
+        where a.property_id = $1
+          and (a.resident_row_id = $2 or (a.resident_row_id is null and not exists (select 1 from residents x where x.property_id = $1 and x.erased_at is null)))
+        returning a.id`,
+      [r.property_id, id],
+    )
+    if (closed.length) await this.db.query(`delete from sessions where kind = 'resident' and user_id = any($1::uuid[])`, [closed.map((c) => c.id)])
     await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/households/${r.property_id}` })
     return { ok: true }
   }

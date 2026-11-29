@@ -3,7 +3,7 @@
    Sign in → download what's needed for the day → work offline →
    send everything back with /app/sync → upload photos last.
 ------------------------------------------------------------------- */
-import { Body, ConflictException, Controller, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request } from 'express'
 import { z } from 'zod'
@@ -15,6 +15,7 @@ import { checkPhoto, savePhoto } from '../photos'
 import { recordSignIn } from '../signins'
 import { localDate, parse, startOfLocal } from '../lib'
 import { NO_LABEL_REASON, SyncBody, runSync } from '../sync'
+import { DISPUTE_UPHELD } from '../residents'
 
 const Email = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200) })
 const SignUp = Email.extend({ name: z.string().trim().min(2, 'Enter your full name').max(100), phone: z.string().trim().min(7, 'Enter your phone number').max(20) })
@@ -103,9 +104,9 @@ export class AppController {
       await this.db.query(
         `select s.id, s.bin_id, s.result,
                -- an upheld dispute writes the office's note here; the collector only sees that the office corrected it
-               case when s.reason like 'Resident dispute upheld%' then 'Corrected by the office' else s.reason end as reason, s.scanned_at, s.distance_m, s.collector_id = $2 as mine
+               case when starts_with(coalesce(s.reason, ''), $3) then 'Corrected by the office' else s.reason end as reason, s.scanned_at, s.distance_m, s.collector_id = $2 as mine
            from scans s where s.scanned_at >= $1 order by s.scanned_at`,
-        [startOfLocal(localDate(Date.now())), me.id],
+        [startOfLocal(localDate(Date.now())), me.id, DISPUTE_UPHELD],
       )
     ).rows
     // My correction requests from the last 30 days, so the phone can show what the admin decided
@@ -147,11 +148,15 @@ export class AppController {
   @HttpCode(200)
   @UseGuards(CollectorGuard)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2_500_000 } }))
-  async photo(@Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
+  async photo(@Req() req: Request, @Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
+    const me = collectorOf(req)
     const m = parse(PhotoMeta, body)
     if (await this.db.one('select 1 from photos where id = $1', [m.id])) return { ok: true, already: true }
     checkPhoto(file)
     if (!(await this.db.one(`select 1 from ${OWNER_TABLE[m.ownerType]} where id = $1`, [m.ownerId]))) throw new ConflictException('owner_not_synced: send the record first, then the photo')
+    // A report photo only from the collector who made the report, or the one the office sent it to as a job
+    if ((m.ownerType === 'report' || m.ownerType === 'report_after') && !(await this.db.one('select 1 from reports where id = $1 and (collector_id = $2 or job_collector_id = $2)', [m.ownerId, me.id])))
+      throw new ForbiddenException({ code: 'not_yours', message: 'This report isn’t yours, so you can’t add a photo to it.' })
     await savePhoto(this.cfg, this.db, { ...m, file })
     return { ok: true }
   }

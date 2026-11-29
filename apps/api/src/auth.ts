@@ -18,7 +18,7 @@ import { writeAudit } from './audit'
 import { addEvent } from './events'
 import { recordSignIn } from './signins'
 import { newToken, sha256, verifyPassword } from './lib'
-import { RESIDENT_SESSION_DAYS } from './residents'
+import { RESIDENT_SESSION_DAYS, SIGNUPS_PER_HOUR } from './residents'
 import { Mailer, codeEmail } from './mailer'
 
 export const COOKIE = 'swas_session'
@@ -234,6 +234,11 @@ export class AuthService {
     const old = await this.db.one<{ id: string; status: string; email_verified_at: string | null }>('select id, status, email_verified_at from resident_accounts where lower(email) = $1 and closed_at is null', [email])
     if (old?.status === 'approved') throw new ConflictException({ code: 'exists', message: 'This email already has an account. Sign in instead.' })
     if (old?.status === 'pending' && old.email_verified_at) throw new ConflictException({ code: 'waiting', message: 'This email is waiting for approval.' })
+    // A new account means a new email: cap them across all addresses, so nobody can burn the email quota
+    if (old?.status !== 'pending') {
+      const recent = await this.db.one<{ n: number }>(`select count(*)::int as n from resident_accounts where self_signup and email_verified_at is null and created_at > now() - interval '1 hour'`)
+      if ((recent?.n ?? 0) >= SIGNUPS_PER_HOUR) throw new HttpException({ code: 'too_many_signups', message: 'Too many sign-ups right now. Please try again in an hour.' }, 429)
+    }
     const acc = await this.db.tx(async (q) => {
       if (old?.status === 'pending') {
         // Signed up before but never confirmed the email: take the new details
@@ -270,7 +275,7 @@ export class AuthService {
       if (r.self_signup && !r.email_verified_at) {
         try {
           await addEvent(this.db, 'resident', 'New resident sign-up', { detail: `${r.name} · ${r.signup?.address ?? ''}`, link: '/review?tab=signups' })
-          await writeAudit(this.db, { actorKind: 'resident', actorId: r.id, actorName: r.name, action: 'resident.sign_up', entity: 'resident_account', entityId: r.id, summary: 'Signed up and confirmed their email (waiting for approval)' })
+          await writeAudit(this.db, { actorKind: 'resident', actorId: r.id, actorName: 'Resident', action: 'resident.sign_up', entity: 'resident_account', entityId: r.id, summary: 'Signed up and confirmed their email (waiting for approval)' })
         } catch (e) {
           console.error('Could not record a resident sign-up', e)
         }

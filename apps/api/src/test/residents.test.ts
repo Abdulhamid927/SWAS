@@ -31,3 +31,8 @@ test('the home screen window covers the whole month, even on the 31st', () => {
   assert.equal(homeFrom('2026-10-05', '2020-01-01'), '2026-09-06') // early in the month: last 30 days win
   assert.equal(homeFrom('2026-10-31', '2026-10-10'), '2026-10-10') // never before registration
 })
+
+test('a retired label shows as no label yet, printed or not', () => {
+  assert.equal(labelWords({ state: 'retired', printed_at: null, delivered_at: null, placed_on: null }), 'No label yet')
+  assert.equal(labelWords({ state: 'retired', printed_at: '2026-11-20', delivered_at: '2026-11-21', placed_on: 'bin' }), 'No label yet')
+})

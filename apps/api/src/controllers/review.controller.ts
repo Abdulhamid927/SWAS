@@ -95,7 +95,9 @@ export class ReviewController {
     try {
       await this.mailer.send(mail)
       return true
-    } catch {
+    } catch (e) {
+      // Logged without the address, so the office's mail problems can be found
+      console.error('Could not send a resident sign-up email:', (e as Error)?.message ?? e)
       return false
     }
   }
@@ -217,12 +219,16 @@ export class ReviewController {
       const keep = b.keep === 'new' ? id : otherId
       const drop = b.keep === 'new' ? otherId : id
       const d = await one(q, 'select collection_days, collector_id, access_note, area_id from properties where id = $1', [drop])
+      // One household has one resident account: it moves with the merge, unless both households have one
+      const live = `select 1 from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected'`
+      if ((await one(q, live, [keep])) && (await one(q, live, [drop]))) throw new ConflictException('Both households have a resident account. Close one first.')
       for (const sql of [
         'update residents set property_id = $1 where property_id = $2',
         'update bins set property_id = $1 where property_id = $2',
         'update reports set property_id = $1 where property_id = $2',
         `update photos set owner_id = $1 where owner_type = 'property' and owner_id = $2`,
         'update corrections set property_id = $1 where property_id = $2',
+        'update resident_accounts set property_id = $1 where property_id = $2',
         'update properties set possible_duplicate_of = $1 where possible_duplicate_of = $2 and id <> $1',
       ])
         await q.query(sql, [keep, drop])
