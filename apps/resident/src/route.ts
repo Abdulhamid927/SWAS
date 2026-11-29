@@ -15,8 +15,10 @@ export function parseRoute(pathname: string, search: string): Route {
   const q = new URLSearchParams(search)
   const [first, second] = parts
   if (parts.length === 1 && first === 'pickups') return { page: 'pickups' }
-  if (parts.length === 1 && first === 'sign-in') return { page: 'sign-in' }
-  if (parts.length === 1 && first === 'sign-up') return { page: 'sign-up' }
+  if (parts.length === 1 && first === 'home') return { page: 'home' }
+  // swaswaste.com/login and /register; the old /sign-in and /sign-up still work (bookmarks, in-app history)
+  if (parts.length === 1 && (first === 'login' || first === 'sign-in')) return { page: 'sign-in' }
+  if (parts.length === 1 && (first === 'register' || first === 'sign-up')) return { page: 'sign-up' }
   if (first === 'reports') {
     if (parts.length === 1) return { page: 'reports' }
     if (parts.length === 2 && second === 'new') {
@@ -43,11 +45,13 @@ export function parseRoute(pathname: string, search: string): Route {
 export function pathFor(r: Route): string {
   switch (r.page) {
     case 'home':
-      return '/'
+      return '/home'
+    case 'sign-in':
+      return '/login'
+    case 'sign-up':
+      return '/register'
     case 'pickups':
     case 'reports':
-    case 'sign-in':
-    case 'sign-up':
       return `/${r.page}`
     case 'report':
       return `/reports/${encodeURIComponent(r.id)}`
@@ -95,8 +99,16 @@ function subscribe(l: () => void) {
 }
 export const useRoute = () => useSyncExternalStore(subscribe, current)
 
-/** A small hand-over between screens: the email someone already typed */
-export const carry = { email: '' }
+/** A small hand-over between screens: the email someone already typed, and the screen a signed-out visitor asked for */
+export const carry = { email: '', next: '' }
+
+/** Where to go once signed in: the screen that was asked for (from carry.next), or home. Never back to a sign-in screen. */
+export function afterSignIn(next: string): Route {
+  if (!next) return { page: 'home' }
+  const u = new URL(next, 'https://swaswaste.com')
+  const r = parseRoute(u.pathname, u.search)
+  return r.page === 'sign-in' || r.page === 'sign-up' ? { page: 'home' } : r
+}
 
 /** Which menu item a screen belongs to (the tabs on a phone, the side menu on a computer). A new report has none. */
 export function navFor(r: Route): 'home' | 'pickups' | 'reports' | null {

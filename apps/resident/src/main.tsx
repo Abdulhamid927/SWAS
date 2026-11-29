@@ -2,7 +2,7 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { res, session, useSession, type Resident } from './api'
-import { replace, useRoute, type Route } from './route'
+import { afterSignIn, carry, replace, useRoute, type Route } from './route'
 import { HomeScreen } from './screens/Home'
 import { NewReport } from './screens/NewReport'
 import { PickupsScreen } from './screens/Pickups'
@@ -49,8 +49,15 @@ function App() {
   }, [])
   // Sign-in screens are only for people who are signed out; everything else needs a sign-in
   useEffect(() => {
-    if (s && (route.page === 'sign-in' || route.page === 'sign-up')) replace({ page: 'home' })
-    if (!s && route.page !== 'sign-in' && route.page !== 'sign-up') replace({ page: 'sign-in' })
+    if (s && (route.page === 'sign-in' || route.page === 'sign-up')) {
+      // Back to the screen they asked for before signing in (Review Focus 5), else home
+      replace(afterSignIn(carry.next))
+      carry.next = ''
+    }
+    if (!s && route.page !== 'sign-in' && route.page !== 'sign-up') {
+      carry.next = location.pathname + location.search
+      replace({ page: 'sign-in' })
+    }
   }, [s, route.page])
   if (!s) return route.page === 'sign-up' ? <SignUp /> : <SignIn />
   if (route.page === 'sign-in' || route.page === 'sign-up') return null

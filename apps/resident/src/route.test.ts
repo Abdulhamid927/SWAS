@@ -37,3 +37,20 @@ test('the menu marks the right page', () => {
   assert.equal(navFor({ page: 'report', id: 'abc' }), 'reports')
   assert.equal(navFor({ page: 'new-report' }), null)
 })
+
+test('swaswaste.com addresses', async () => {
+  const { pathFor, afterSignIn } = await import('./route.ts')
+  assert.deepEqual(parseRoute('/login', ''), { page: 'sign-in' })
+  assert.deepEqual(parseRoute('/register', ''), { page: 'sign-up' })
+  assert.deepEqual(parseRoute('/home', ''), { page: 'home' })
+  assert.deepEqual(parseRoute('/sign-in', ''), { page: 'sign-in' }) // old bookmark
+  assert.equal(pathFor({ page: 'home' }), '/home')
+  assert.equal(pathFor({ page: 'sign-in' }), '/login')
+  assert.equal(pathFor({ page: 'sign-up' }), '/register')
+  assert.equal(pathFor({ page: 'pickups' }), '/pickups')
+  // After signing in, back to the screen that was asked for; never to a sign-in screen
+  assert.deepEqual(afterSignIn('/reports/abc'), { page: 'report', id: 'abc' })
+  assert.deepEqual(afterSignIn('/home'), { page: 'home' })
+  assert.deepEqual(afterSignIn(''), { page: 'home' })
+  assert.deepEqual(afterSignIn('/login'), { page: 'home' })
+})
