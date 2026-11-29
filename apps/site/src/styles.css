@@ -821,3 +821,4 @@ footer .muted{display:block;margin-top:10px;color:#9fb3a5;line-height:1.45;font-
 footer .base a{display:inline;padding:0;font-size:13px}
 @media (max-width:600px){footer .top{grid-template-columns:1fr}footer .base{flex-direction:column;gap:8px}}
 .ctas-row{display:flex;gap:12px;flex-wrap:wrap}
+[data-line]{border-color:var(--line)}

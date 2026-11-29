@@ -87,3 +87,12 @@ test('home shows five live counters, each with its fallback line', () => {
   }
   assert.match(home, /<button[^>]*>[^<]*Replay/, 'Replay is not a button')
 })
+
+test('about page tells the story and names the company', () => {
+  const about = pages.find((p) => p.name === 'about/index.html')
+  assert.ok(about, 'about/index.html is missing')
+  assert.match(about.text, /data-page="about"/)
+  assert.match(about.text, /Urbanice Firm Ltd\./)
+  assert.ok(about.text.includes('Live numbers appear here once 500 households have joined.'))
+  assert.match(about.text, /<!-- include:header-light -->/)
+})
