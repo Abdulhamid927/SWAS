@@ -201,6 +201,7 @@ Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the
    - **Home:** a calm dark-green top with one big "stops left" number, the distance, one progress line, and a dot on the initials for sending (green sent, orange waiting, yellow offline). A short "Send now" line appears only when pickups wait or the phone is offline. Code: `src/homeTop.ts`.
    - **Tab bar:** white bar with a notch; Home, Activity, Scan (orange, in the notch), Map (the full-screen map, now its own tab), Profile.
    - **Activity and Profile** got the same dark top. **Sync now** is on both (no longer on Home, by Innocent's choice).
+   - **0.7.1** (live 29 Nov 2026, commit 888548e; database copy `/root/backups/swas-before-collector071-20261129-2138.dump`): on older phone browsers (before Chrome 108) the welcome pages filled only the top half of the screen, white below, because they used the `dvh` height unit. Full-screen pages now use the `swas-h-screen` / `swas-min-h-screen` classes in `src/index.css` (100vh first, dvh only where supported). Don't use `h-dvh` / `min-h-dvh` in the collector app.
    - Still in the earlier look: Create account and Log in forms, the cards lower on Home, Stop details, and the scanning screens. All screens: `docs/mockups/collector-onboarding/screens.html`.
 6. **After the merge:** build the **residents dashboard** and the **collectors dashboard** (the spec's three role-based dashboards: Admin, Collector, User).
 7. Household registration screens (batch 3).
