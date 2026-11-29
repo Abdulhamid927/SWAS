@@ -18,7 +18,7 @@ const set = (s: State) => {
 async function fetchPicture(t: string) {
   let url = ''
   try {
-    const r = await fetch('/res/me/picture', { headers: { Authorization: `Bearer ${t}` } })
+    const r = await fetch('/res/me/picture', { headers: { Authorization: `Bearer ${t}` }, cache: 'no-store' })
     if (r.ok) url = URL.createObjectURL(await r.blob())
   } catch {
     /* no network or no picture: the initials circle shows */

@@ -14,7 +14,11 @@ export async function squarePicture(file: File, px = 512): Promise<Blob> {
     const canvas = document.createElement('canvas')
     canvas.width = px
     canvas.height = px
-    canvas.getContext('2d')!.drawImage(bitmap, sx, sy, size, size, 0, 0, px, px)
+    const ctx = canvas.getContext('2d')!
+    // White behind see-through PNGs, so they don't turn black as JPEG
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, px, px)
+    ctx.drawImage(bitmap, sx, sy, size, size, 0, 0, px, px)
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85))
     if (!blob) throw new Error('We couldn’t read that photo. Try another one.')
     return blob

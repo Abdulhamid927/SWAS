@@ -120,7 +120,7 @@ const auth = (): Record<string, string> => {
 /** The collector's own picture as a blob, or null when there is none (or no network) */
 export async function fetchMyPicture(): Promise<Blob | null> {
   try {
-    const res = await fetch('/app/picture', { headers: auth() })
+    const res = await fetch('/app/picture', { headers: auth(), cache: 'no-store' })
     return res.ok ? await res.blob() : null
   } catch {
     return null

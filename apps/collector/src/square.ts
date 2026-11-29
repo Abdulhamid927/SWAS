@@ -16,6 +16,9 @@ export async function squarePicture(file: File, px = 512): Promise<Blob> {
     canvas.width = canvas.height = out
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('no canvas')
+    // White behind see-through PNGs, so they don't turn black as JPEG
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, out, out)
     ctx.drawImage(bmp, sx, sy, size, size, 0, 0, out, out)
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85))
     if (!blob) throw new Error('no picture')

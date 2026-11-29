@@ -382,7 +382,7 @@ export class ResidentController {
     const p = await this.db.one<{ path: string; mime: string }>(`select path, mime from photos where owner_type = 'resident_face' and owner_id = $1`, [residentOf(req).id])
     if (!p) throw new NotFoundException()
     res.setHeader('Content-Type', p.mime)
-    res.setHeader('Cache-Control', 'private, max-age=86400')
+    res.setHeader('Cache-Control', 'private, no-store')
     createReadStream(join(this.cfg.storageDir, p.path))
       .on('error', () => res.status(404).end())
       .pipe(res)
