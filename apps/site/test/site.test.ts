@@ -96,3 +96,11 @@ test('about page tells the story and names the company', () => {
   assert.ok(about.text.includes('Live numbers appear here once 500 households have joined.'))
   assert.match(about.text, /<!-- include:header-light -->/)
 })
+
+test('how it works answers the two office questions with the real values', () => {
+  const how = pages.find((p) => p.name === 'how-it-works/index.html')
+  assert.ok(how, 'how-it-works/index.html is missing')
+  assert.ok(how.text.includes('Yes. Registering is free for now.'))
+  assert.ok(how.text.includes('Anyone living anywhere in Abuja can register.'))
+  assert.match(how.text, /<!-- include:register-banner -->/)
+})
