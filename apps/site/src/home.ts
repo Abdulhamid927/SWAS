@@ -321,26 +321,44 @@ if (map) {
   q('[data-replay]', grid)!.addEventListener('click', run)
 }
 
-/* 10. Impact: a live counter's ring fills when the cards come into view */
+/* 10. Impact: each card's picture plays once when the section comes into view.
+   The arc and the day line show the real numbers; the bars and the field of homes are pictures. */
+const impact = q('[data-impact]')
+const field = impact && q('[data-field]', impact)
+if (field) {
+  const n = 70
+  // Light the homes in a loose wave from the left, so it reads as homes joining, not a progress bar
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('i')
+    const col = i % 14
+    d.style.setProperty('--d', `${(col * 0.07 + Math.random() * 0.5).toFixed(2)}s`)
+    if (i === 23 || i === 51) d.className = 'alt'
+    field.append(d)
+  }
+}
+if (impact) qa<HTMLElement>('.h-bars i', impact).forEach((b, i) => b.style.setProperty('--i', String(i)))
 document.addEventListener('swas:stats', (e) => {
   const s = (e as CustomEvent<Stats>).detail
-  if (!Object.values(s).some((v) => typeof v === 'number')) return
-  const rings = q('.h-rings')
-  if (!rings) return
-  const fill = () =>
-    qa<SVGCircleElement>('.is-live [data-ring]', rings).forEach((c) => {
-      c.style.strokeDashoffset = String(314 * (1 - Number(c.dataset.ring)))
-    })
+  if (!impact || !Object.values(s).some((v) => typeof v === 'number')) return
+  const play = () => {
+    if (typeof s.verifiedPct === 'number') q<SVGPathElement>('[data-arc]', impact)!.style.strokeDashoffset = String(100 - clamp(s.verifiedPct, 0, 100))
+    if (typeof s.replyHours === 'number') {
+      const at = `${(clamp(s.replyHours / 24) * 100).toFixed(1)}%`
+      q('[data-day-fill]', impact)!.style.width = at
+      q('[data-day-pin]', impact)!.style.left = at
+    }
+    impact.classList.add('go')
+  }
   const io = new IntersectionObserver(
     (es) => {
       if (es[0].isIntersecting) {
-        fill()
+        play()
         io.disconnect()
       }
     },
-    { threshold: 0.4 },
+    { threshold: 0.25 },
   )
-  io.observe(rings)
+  io.observe(q('.h-bento', impact)!)
 })
 
 /* Buttons lean towards the mouse a little */

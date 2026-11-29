@@ -166,15 +166,47 @@
   </div>
 </div></section>
 
-<!-- 10. IMPACT: counted, not estimated -->
-<section class="h-impact"><div class="wrap">
+<!-- 10. IMPACT: counted, not estimated. Each number has its own small picture of what it counts.
+     Pictures animate once when the section comes into view (home.ts), and only on cards with a number. -->
+<section class="h-impact" data-impact><div class="wrap">
   <div class="head"><h2>Counted, not estimated.</h2><p>Each number comes straight from SWAS, counted as it happens.</p></div>
-  <div class="h-rings">
-    <div class="h-rg" data-stat-card><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.62"/></svg><b data-stat="households" data-suf="" hidden>0</b><p class="lbl">households registered</p><p class="fb" data-fallback>Every registered home is on the map.</p></div>
-    <div class="h-rg" data-stat-card><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.78"/></svg><b data-stat="pickups" data-suf="" hidden>0</b><p class="lbl">pickups recorded</p><p class="fb" data-fallback>Every pickup is scanned at the gate.</p></div>
-    <div class="h-rg" data-stat-card><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.7"/></svg><b data-stat="answered" data-suf="" hidden>0</b><p class="lbl">reports answered by the office</p><p class="fb" data-fallback>Every report gets a reply from the office.</p></div>
-    <div class="h-rg" data-stat-card><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.9"/></svg><b data-stat="verifiedPct" data-suf="%" hidden>0</b><p class="lbl">verified at the gate by scan and place</p><p class="fb" data-fallback>Checked by scan and location, not by word.</p></div>
-    <div class="h-rg" data-stat-card><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.66"/></svg><b data-stat="replyHours" data-dec="1" data-suf=" h" hidden>0</b><p class="lbl">average time to an office reply</p><p class="fb" data-fallback>Replies come from real people at the office.</p></div>
+  <div class="h-bento">
+    <!-- Pickups: the big dark card, weekly bars growing -->
+    <div class="h-bx h-bx-pick" data-stat-card>
+      <span class="h-tag"><i class="h-dot"></i>Live from the collectors’ phones</span>
+      <div class="h-num"><b data-stat="pickups" data-suf="" hidden>0</b><p class="lbl">pickups recorded</p></div>
+      <div class="h-bars" aria-hidden="true"><i style="--h:.30"></i><i style="--h:.38"></i><i style="--h:.34"></i><i style="--h:.46"></i><i style="--h:.52"></i><i style="--h:.49"></i><i style="--h:.61"></i><i style="--h:.66"></i><i style="--h:.72"></i><i style="--h:.70"></i><i style="--h:.84"></i><i style="--h:1"></i></div>
+      <p class="h-axis" aria-hidden="true"><span>12 weeks ago</span><span>this week</span></p>
+      <p class="fb" data-fallback>Every pickup is scanned at the gate.</p>
+    </div>
+    <!-- Households: a field of homes lighting up -->
+    <div class="h-bx h-bx-home" data-stat-card>
+      <div class="h-field" aria-hidden="true" data-field></div>
+      <div class="h-num"><b data-stat="households" data-suf="" hidden>0</b><p class="lbl">households registered</p></div>
+      <p class="fb" data-fallback>Every registered home is on the map.</p>
+    </div>
+    <!-- Verified: an arc that fills to the real percentage -->
+    <div class="h-bx h-bx-ver" data-stat-card>
+      <svg class="h-arc" viewBox="0 0 200 110" aria-hidden="true"><path class="bg" d="M14 100a86 86 0 0 1 172 0"/><path class="fg" d="M14 100a86 86 0 0 1 172 0" pathLength="100" data-arc/></svg>
+      <div class="h-num"><b data-stat="verifiedPct" data-suf="%" hidden>0</b><p class="lbl">verified at the gate by scan and place</p></div>
+      <p class="fb" data-fallback>Checked by scan and location, not by word.</p>
+    </div>
+    <!-- Answered: reports getting their reply -->
+    <div class="h-bx h-bx-ans" data-stat-card>
+      <ul class="h-feed" aria-hidden="true">
+        <li><span>Bin not emptied, Palm Close</span><em><svg><use href="#tick"/></svg>Answered</em></li>
+        <li><span>Overflowing bin, Kubwa road</span><em><svg><use href="#tick"/></svg>Answered</em></li>
+        <li><span>Missed street, Phase 4</span><em><svg><use href="#tick"/></svg>Answered</em></li>
+      </ul>
+      <div class="h-num"><b data-stat="answered" data-suf="" hidden>0</b><p class="lbl">reports answered by the office</p></div>
+      <p class="fb" data-fallback>Every report gets a reply from the office.</p>
+    </div>
+    <!-- Reply time: a marker sliding along one day -->
+    <div class="h-bx h-bx-time" data-stat-card>
+      <div class="h-day" aria-hidden="true"><div class="track"><i class="fill" data-day-fill></i><i class="pin" data-day-pin></i></div><p><span>Report sent</span><span>12 h</span><span>24 h</span></p></div>
+      <div class="h-num"><b data-stat="replyHours" data-dec="1" data-suf=" h" hidden>0</b><p class="lbl">average time to an office reply</p></div>
+      <p class="fb" data-fallback>Replies come from real people at the office.</p>
+    </div>
   </div>
   <p class="h-sample" data-sample-note hidden>Sample figures for now. Live counts from SWAS replace them as the service grows.</p>
 </div></section>
