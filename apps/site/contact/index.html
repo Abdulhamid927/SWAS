@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact SWAS: call, WhatsApp or write to us</title>
+<meta name="description" content="Call or WhatsApp +234 702 551 5771, visit us at Garima Plaza, Kubwa, Abuja, or send a message. Open 24 hours, 7 days a week.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SWAS">
+<meta property="og:title" content="Contact SWAS: call, WhatsApp or write to us">
+<meta property="og:description" content="Call or WhatsApp +234 702 551 5771, visit us at Garima Plaza, Kubwa, Abuja, or send a message. Open 24 hours, 7 days a week.">
+<meta property="og:image" content="https://swaswaste.com/images/hero-1600.jpg">
+<meta property="og:url" content="https://swaswaste.com/contact/">
+<link rel="canonical" href="https://swaswaste.com/contact/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#063b19">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script type="module" src="/src/contact.ts"></script>
+</head>
+<body data-page="contact">
+<!-- include:icons -->
+<!-- include:header-light -->
+
+<!-- 1. HERO: big words, an "office open" light, and a sample reply -->
+<header class="chero">
+  <div class="tx">
+    <span class="status"><i></i><span>We’re here 24/7</span></span>
+    <h1>Talk<br>to us.</h1>
+    <p class="sub">A missed pickup, a broken bin, a question about registering. A real person at the office reads every message, day or night.</p>
+  </div>
+  <div class="ph">
+    <img class="cover" src="/images/office-1600.jpg" srcset="/images/office-800.jpg 800w, /images/office-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 60vw" fetchpriority="high" alt="A quiet office desk by a window, a laptop showing a map">
+    <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="reply"><span class="av">SW</span><div><b>SWAS office</b> <small>Today, 9:02 am</small><p>Thanks for telling us. We’ve sent a collector back to your street today.</p></div></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- 2. WAYS TO REACH US: big rows -->
+  <div class="lines">
+    <a class="line" href="tel:+2347025515771"><span>Call the office</span><b>+234 702 551 5771</b><span class="arr"><svg aria-hidden="true"><use href="#arrow"/></svg></span></a>
+    <a class="line" href="https://wa.me/2347025515771" target="_blank" rel="noopener"><span>WhatsApp</span><b>+234 702 551 5771</b><span class="arr"><svg aria-hidden="true"><use href="#arrow"/></svg></span></a>
+    <a class="line" href="#visit"><span>Visit</span><b>Garima Plaza, Arab Road, Kubwa, Abuja</b><span class="arr"><svg aria-hidden="true"><use href="#arrow"/></svg></span></a>
+  </div>
+</div>
+
+<!-- 3. SEND A MESSAGE: pick what it's about first -->
+<section class="sec"><div class="wrap">
+  <p class="statement"><span>Or write to us.</span> First, what’s it about?</p>
+  <div class="pick" role="group" aria-label="What your message is about">
+    <button class="opt" type="button" data-topic="missed" aria-pressed="true"><img class="cover" src="/images/truck-1600.jpg" srcset="/images/truck-800.jpg 800w, /images/truck-1600.jpg 1600w" sizes="(max-width: 960px) 50vw, 300px" loading="lazy" alt=""><span class="chk">✓</span><span class="t"><b>A missed pickup</b><small>The truck didn’t come</small></span></button>
+    <button class="opt" type="button" data-topic="bin" aria-pressed="false"><img class="cover" src="/images/bin-1600.jpg" srcset="/images/bin-800.jpg 800w, /images/bin-1600.jpg 1600w" sizes="(max-width: 960px) 50vw, 300px" loading="lazy" alt=""><span class="chk">✓</span><span class="t"><b>My bin or label</b><small>Broken, lost or torn</small></span></button>
+    <button class="opt" type="button" data-topic="register" aria-pressed="false"><img class="cover" src="/images/gate-1600.jpg" srcset="/images/gate-800.jpg 800w, /images/gate-1600.jpg 1600w" sizes="(max-width: 960px) 50vw, 300px" loading="lazy" alt=""><span class="chk">✓</span><span class="t"><b>Registering</b><small>Before or after you sign up</small></span></button>
+    <button class="opt" type="button" data-topic="other" aria-pressed="false"><img class="cover" src="/images/estate-1600.jpg" srcset="/images/estate-800.jpg 800w, /images/estate-1600.jpg 1600w" sizes="(max-width: 960px) 50vw, 300px" loading="lazy" alt=""><span class="chk">✓</span><span class="t"><b>Something else</b><small>Ideas, partners, press</small></span></button>
+  </div>
+  <div class="compose">
+    <form data-form novalidate>
+      <h3 data-hint-title>A missed pickup</h3>
+      <p class="hint" data-hint>Already registered? <a href="/login">Log in and report it</a> instead. It goes to the same office, and you can follow the reply on your dashboard.</p>
+      <div class="f2">
+        <div class="field"><label for="n">Your name</label><input id="n" name="name" autocomplete="name" required minlength="2" maxlength="80" aria-describedby="err-name"><p class="err" id="err-name" hidden></p></div>
+        <div class="field"><label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" required maxlength="200" aria-describedby="err-email"><p class="err" id="err-email" hidden></p></div>
+      </div>
+      <div class="f2">
+        <div class="field"><label for="ph">Phone <span>(optional)</span></label><input id="ph" name="phone" type="tel" autocomplete="tel" maxlength="30" aria-describedby="err-phone"><p class="err" id="err-phone" hidden></p></div>
+        <div class="field"><label for="topic">About</label><select id="topic" name="topic" data-topic-select><option value="missed">A missed pickup</option><option value="bin">My bin or label</option><option value="register">Registering</option><option value="other">Something else</option></select></div>
+      </div>
+      <div class="field"><label for="m">Message</label><textarea id="m" name="message" required minlength="10" maxlength="2000" aria-describedby="err-message" placeholder="Your street and what happened helps us act faster."></textarea><p class="err" id="err-message" hidden></p></div>
+      <div class="trap" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="formerr" data-error role="alert" hidden></p>
+      <button class="btn btn-accent sendbtn" type="submit"><span data-label>Send message</span> <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    </form>
+    <div class="flow">
+      <h4>What happens next</h4>
+      <ol>
+        <li><i>1</i><div><b>It reaches the office</b><span>Straight to the team, not a robot.</span></div></li>
+        <li><i>2</i><div><b>Someone reads it</b><span>Any time, day or night.</span></div></li>
+        <li><i>3</i><div><b>You get a reply</b><span>By email, or a call if you left your number.</span></div></li>
+      </ol>
+      <div class="sentbox" data-sent role="status" tabindex="-1" hidden>✓ Message sent. We’ll reply to your email.</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 4. VISIT: map and opening hours -->
+<section class="sec" id="visit" style="padding-top:0"><div class="wrap">
+  <div class="cmap">
+    <div class="info">
+      <h3>Come and see us.</h3>
+      <p style="color:#cfe0d4;font-size:16px;line-height:1.6">Garima Plaza, Arab Road, Kubwa, Abuja, Nigeria</p>
+      <div class="hours"><div class="today"><span>Open 24 hours, 7 days a week</span></div></div>
+      <p style="font-size:15px;color:#cfe0d4;margin-top:14px">Call, WhatsApp or write to us any time, 7 days a week.</p>
+      <a class="btn btn-ghost" style="margin-top:22px;align-self:flex-start" href="https://www.openstreetmap.org/search?query=Garima%20Plaza%20Arab%20Road%20Kubwa%20Abuja" target="_blank" rel="noopener">Get directions <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="mp">
+      <iframe title="Map of the office area" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=7.31%2C9.135%2C7.35%2C9.175&amp;layer=mapnik&amp;marker=9.155%2C7.336"></iframe>
+      <span class="pinx" aria-hidden="true"></span>
+    </div>
+  </div>
+</div></section>
+<!-- include:footer -->
+</body>
+</html>

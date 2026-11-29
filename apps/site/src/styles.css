@@ -822,3 +822,13 @@ footer .base a{display:inline;padding:0;font-size:13px}
 @media (max-width:600px){footer .top{grid-template-columns:1fr}footer .base{flex-direction:column;gap:8px}}
 .ctas-row{display:flex;gap:12px;flex-wrap:wrap}
 [data-line]{border-color:var(--line)}
+
+/* contact form states */
+.compose .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.compose .err{color:var(--bad);font-size:14px;margin-top:6px}
+.compose .formerr{color:var(--bad);font-size:15px;margin-top:16px;line-height:1.5}
+.compose .sendbtn{margin-top:22px}
+.compose .sendbtn[disabled]{opacity:.6;cursor:progress}
+.compose [aria-invalid="true"]{border-color:var(--bad)!important}
+.sentbox{margin-top:26px;background:var(--good);color:#fff;border-radius:18px;padding:16px;font-weight:600}
+.doc a.ul{text-decoration:underline}

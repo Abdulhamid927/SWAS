@@ -104,3 +104,39 @@ test('how it works answers the two office questions with the real values', () =>
   assert.ok(how.text.includes('Anyone living anywhere in Abuja can register.'))
   assert.match(how.text, /<!-- include:register-banner -->/)
 })
+
+const PUBLIC = ['index.html', 'about/index.html', 'how-it-works/index.html', 'contact/index.html', 'privacy/index.html']
+
+test('every page has a title, description and sharing tags', () => {
+  for (const name of [...PUBLIC, '404.html']) {
+    const page = pages.find((p) => p.name === name)
+    assert.ok(page, `${name} is missing`)
+    assert.match(page.text, /<title>[^<]{10,}<\/title>/, `${name}: no title`)
+    assert.match(page.text, /<meta name="description" content="[^"]{30,}">/, `${name}: no description`)
+    assert.match(page.text, /<meta property="og:title" content="[^"]+">/, `${name}: no og:title`)
+    assert.match(page.text, /<meta property="og:description" content="[^"]+">/, `${name}: no og:description`)
+    assert.match(page.text, /<meta property="og:image" content="https:\/\/swaswaste\.com\/images\/hero-1600\.jpg">/, `${name}: no og:image`)
+  }
+})
+
+test('the sitemap lists the five public pages', () => {
+  const xml = readFileSync(join(ROOT, 'public', 'sitemap.xml'), 'utf8')
+  for (const loc of ['https://swaswaste.com/', 'https://swaswaste.com/about/', 'https://swaswaste.com/how-it-works/', 'https://swaswaste.com/contact/', 'https://swaswaste.com/privacy/']) {
+    assert.ok(xml.includes(`<loc>${loc}</loc>`), `sitemap is missing ${loc}`)
+  }
+})
+
+test('contact form posts the fields the API expects, with a hidden trap', () => {
+  const c = pages.find((p) => p.name === 'contact/index.html')!.text
+  for (const n of ['name', 'email', 'phone', 'topic', 'message']) assert.match(c, new RegExp(`name="${n}"`), `no ${n} field`)
+  assert.match(c, /<input name="website" tabindex="-1" autocomplete="off">/)
+  assert.ok(c.includes('Open 24 hours, 7 days a week'))
+  assert.doesNotMatch(c, /Sample hours|Africa\/Lagos/)
+})
+
+test('privacy points to the contact page, not an email address', () => {
+  const p = pages.find((x) => x.name === 'privacy/index.html')!.text
+  assert.ok(p.includes('For as long as you’re registered on SWAS.'))
+  assert.match(p, /use the form on our <a href="\/contact\/"/)
+  assert.doesNotMatch(p, /mailto:/)
+})
