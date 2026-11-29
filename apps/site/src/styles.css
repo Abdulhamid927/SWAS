@@ -794,8 +794,8 @@ form.card .send small{color:var(--ink-3);font-size:13px;max-width:300px}
 .topnav .right a:hover,.topnav ul a:hover{opacity:1}
 .topnav a[aria-current="page"]{opacity:1;border-bottom:2px solid currentColor;padding-bottom:4px}
 .topnav a:focus-visible,.menu a:focus-visible,.menubtn:focus-visible,.menu .close:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
-.menubtn{display:none;width:46px;height:46px;border-radius:50%;border:1px solid currentColor;background:none;color:inherit;cursor:pointer;place-items:center;flex:none}
-.menubtn span{display:block;width:18px;height:2px;background:currentColor;border-radius:2px;margin:3px auto}
+.menubtn{display:none;width:46px;height:46px;border-radius:50%;border:1px solid currentColor;background:none;color:inherit;cursor:pointer;place-items:center;align-content:center;gap:4px;flex:none}
+.menubtn span{display:block;width:18px;height:2px;background:currentColor;border-radius:2px}
 @media (min-width:961px) and (max-width:1200px){
   .topnav,.hero nav,.v2 .topnav{padding-left:28px;padding-right:28px}
   .topnav ul,.hero nav ul{gap:22px}

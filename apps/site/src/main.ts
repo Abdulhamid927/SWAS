@@ -2,6 +2,7 @@
 // and "My dashboard" for a signed-in resident.
 import '@fontsource-variable/urbanist'
 import './styles.css'
+import { withSample } from './sample'
 
 /* ---------- phone menu ---------- */
 const menu = document.getElementById('site-menu')
@@ -108,7 +109,11 @@ async function loadStats(): Promise<Stats> {
   }
 }
 if (document.querySelector('[data-stat-card]')) {
-  loadStats().then((s) => {
+  loadStats().then((live) => {
+    // Sample figures fill any counter without a real number yet (see sample.ts), and say so
+    const { stats: s, sample } = withSample(live)
+    const note = document.querySelector<HTMLElement>('[data-sample-note]')
+    if (note) note.hidden = !sample
     applyStats(s)
     document.dispatchEvent(new CustomEvent<Stats>('swas:stats', { detail: s }))
   })
