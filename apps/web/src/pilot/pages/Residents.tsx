@@ -11,6 +11,7 @@ import { Card, StatusChip, cx } from '../../components/ui'
 import { inputCls } from '../../components/form'
 import { useApi, type HouseholdRow } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, Tile, RowLink, fmtDate } from '../ui'
+import { Face } from '../pictures'
 
 export function Residents() {
   return (
@@ -99,7 +100,10 @@ function Inner() {
                       <ShieldCheck className="size-4" /> Erased on request
                     </span>
                   ) : (
-                    <span className="font-semibold">{p.full_name || <span className="font-normal text-ink-3">No name given</span>}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <Face kind="household" id={p.household.id} name={p.full_name} size={26} />
+                      <span className="font-semibold">{p.full_name || <span className="font-normal text-ink-3">No name given</span>}</span>
+                    </span>
                   )}
                 </td>
                 <td className="whitespace-nowrap">{p.erased ? '-' : p.phone ? <a href={`tel:${p.phone}`} className="hover:text-brand">{p.phone}</a> : <StatusChip tone="warn">None</StatusChip>}</td>

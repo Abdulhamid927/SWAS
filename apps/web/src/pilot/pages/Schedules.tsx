@@ -13,6 +13,7 @@ import { Button, Modal, Toast } from '../../components/overlay'
 import { inputCls, pillSelectCls } from '../../components/form'
 import { api, useApi, type Area, type Collector, type HouseholdRow } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, RowLink, DAY_SHORT, daysLabel } from '../ui'
+import { Face } from '../pictures'
 
 export function Schedules() {
   return (
@@ -177,7 +178,16 @@ function Inner() {
                   <RowLink to={`/households/${h.id}`}>{h.address}</RowLink>
                   {h.area_name && <div className="text-[12px] text-ink-2">{h.area_name}</div>}
                 </td>
-                <td>{h.collector_name ?? <span className="text-ink-3">Not on a round</span>}</td>
+                <td>
+                  {h.collector_name ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Face kind="collector" id={h.collector_id} name={h.collector_name} size={24} />
+                      {h.collector_name}
+                    </span>
+                  ) : (
+                    <span className="text-ink-3">Not on a round</span>
+                  )}
+                </td>
                 <td>
                   <div className={cx('flex flex-wrap gap-1', saving.has(h.id) && 'opacity-60')} role="group" aria-label={`Collection days for ${h.address}`}>
                     {ORDER.map((d) => {

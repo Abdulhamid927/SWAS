@@ -20,6 +20,7 @@ import { api, useApi, ApiError, NEVER_A_JOB, type Collector, type HouseholdDetai
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, RowLink, Loading, fmtDate, fmtDateTime, ago, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap } from '../PilotMap'
 import { PhotoImg, PhotoViewer } from './Households'
+import { Face } from '../pictures'
 
 export function PilotReports() {
   return (
@@ -132,7 +133,12 @@ function List() {
                   <ReportStatus r={r} />
                 </td>
                 <td className="whitespace-nowrap">{fmtDateTime(r.reported_at)}</td>
-                <td className="whitespace-nowrap">{r.reporter === 'resident' ? (r.reported_by?.name ?? 'A resident') : r.collector_name}</td>
+                <td className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    {r.reporter === 'resident' ? <Face kind="household" id={r.reported_by?.property_id} name={r.reported_by?.name} size={24} /> : <Face kind="collector" id={r.collector_id} name={r.collector_name} size={24} />}
+                    {r.reporter === 'resident' ? (r.reported_by?.name ?? 'A resident') : r.collector_name}
+                  </span>
+                </td>
                 <td className="tabular-nums">{r.photos?.length ?? 0}</td>
               </tr>
             ))}
@@ -191,8 +197,9 @@ function Detail() {
               {resident && (
                 <div>
                   <dt className="text-ink-2">Made by</dt>
-                  <dd className="font-semibold">
-                    {r.reported_by?.name ?? 'A resident'}
+                  <dd className="flex flex-wrap items-center gap-x-1 font-semibold">
+                    <Face kind="household" id={r.reported_by?.property_id} name={r.reported_by?.name} size={28} />
+                    <span className="ml-1">{r.reported_by?.name ?? 'A resident'}</span>
                     {r.reported_by?.property_id && (
                       <>
                         {', '}
@@ -216,9 +223,12 @@ function Detail() {
                 <div>
                   <dt className="text-ink-2">About the collector</dt>
                   <dd className="font-semibold">
-                    <RowLink to={`/collectors/${r.subject_collector.id}`}>
-                      {r.subject_collector.name} ({r.subject_collector.code})
-                    </RowLink>
+                    <span className="inline-flex items-center gap-2">
+                      <Face kind="collector" id={r.subject_collector.id} name={r.subject_collector.name} size={28} />
+                      <RowLink to={`/collectors/${r.subject_collector.id}`}>
+                        {r.subject_collector.name} ({r.subject_collector.code})
+                      </RowLink>
+                    </span>
                   </dd>
                 </div>
               )}

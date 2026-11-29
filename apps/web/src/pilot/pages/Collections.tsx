@@ -5,6 +5,7 @@ import { Card, PillToggle, StatusChip } from '../../components/ui'
 import { pillSelectCls } from '../../components/form'
 import { apiUrl, useApi, type Collector, type DueRow, type ScanRow } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, RowLink, Loading, fmtDate, fmtDateTime, RESULT_LABEL, RESULT_TONE, todayLocal, addDays } from '../ui'
+import { Face } from '../pictures'
 
 const PAGE = 100
 
@@ -122,7 +123,12 @@ function Log({ params, from, to, set }: { params: URLSearchParams; from: string;
                   <RowLink to={`/households/${s.property_id}`}>{s.address}</RowLink>
                   {s.area_name && <div className="text-[12px] text-ink-2">{s.area_name}</div>}
                 </td>
-                <td className="whitespace-nowrap">{s.collector_name}</td>
+                <td className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    <Face kind="collector" id={s.collector_id} name={s.collector_name} size={24} />
+                    {s.collector_name}
+                  </span>
+                </td>
                 <td className="whitespace-nowrap text-ink-2">
                   {fmtDateTime(s.received_at)}
                   {late && <div className="text-[12px] text-info">Synced later (offline)</div>}

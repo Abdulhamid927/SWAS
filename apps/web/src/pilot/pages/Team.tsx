@@ -6,12 +6,13 @@
 ------------------------------------------------------------------- */
 import { useState } from 'react'
 import { UserPlus, Pencil, Send, UserX, UserCheck, Check, Minus, Copy } from 'lucide-react'
-import { Card, CardHeader, StatusChip, Avatar, cx } from '../../components/ui'
+import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { useSession, useRole, ROLE_LABEL, type AdminRole } from '../../auth/auth'
 import { api, useApi } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Table, Loading, ago, fmtDate } from '../ui'
+import { Face, RemovePictureButton } from '../pictures'
 
 interface AdminRow {
   id: string
@@ -39,7 +40,6 @@ const CAN: [string, boolean, boolean, boolean][] = [
   ['Erase a resident’s details on request', true, true, false],
   ['Add admins, change roles, reset passwords', true, false, false],
 ]
-const initials = (n: string) => n.replace(/^(Mr|Mrs|Ms|Dr)\.? /, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
 export function Team() {
   return (
@@ -97,7 +97,7 @@ function Inner() {
                 <tr key={a.id} className={cx(!a.active && 'opacity-60')}>
                   <td>
                     <div className="flex items-center gap-3">
-                      <Avatar initials={initials(a.name)} size={34} />
+                      <Face kind="admin" id={a.id} name={a.name} size={34} />
                       <div className="min-w-0">
                         <div className="font-semibold whitespace-nowrap">
                           {a.name} {me && <span className="font-normal text-ink-2">(you)</span>}
@@ -106,6 +106,7 @@ function Inner() {
                           {a.username}
                           {a.email && ` · ${a.email}`}
                         </div>
+                        {!me && <RemovePictureButton kind="admin" id={a.id} name={a.name} />}
                       </div>
                     </div>
                   </td>

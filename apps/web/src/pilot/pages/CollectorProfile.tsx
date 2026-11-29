@@ -6,12 +6,13 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, CloudOff, Download, Mail, Phone, Smartphone } from 'lucide-react'
-import { Card, CardHeader, StatusChip, Avatar, cx } from '../../components/ui'
+import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { CollectorContractor } from './Contractors'
 import { useApi, type ApiError, type Collector, type CollectorComplaint, type DueRow, type HouseholdRow, type LivePosition, type ScanRow } from '../api'
 import { PilotGate, ErrorLine, Empty, Table, Loading, Tile, RowLink, ago, addDays, daysLabel, fmtDate, fmtDateTime, todayLocal, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap, STATUS_COLOR, isStale, minutesAgo } from '../PilotMap'
 import { downloadCsv, stamp } from '../../lib/csv'
+import { Face, RemovePictureButton } from '../pictures'
 
 export function CollectorProfile() {
   return (
@@ -21,7 +22,6 @@ export function CollectorProfile() {
   )
 }
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 const RANK: Record<DueRow['status'], number> = { collected: 0, pending: 1, missed: 2 }
 
 function Inner() {
@@ -83,7 +83,7 @@ function Inner() {
 
       {/* Who */}
       <Card className="flex flex-wrap items-center gap-4 p-5">
-        <Avatar initials={initials(c.name)} size={56} index={Number(c.code.replace(/\D/g, '')) || 0} />
+        <Face kind="collector" id={c.id} name={c.name} size={56} index={Number(c.code.replace(/\D/g, '')) || 0} />
         <div className="min-w-[200px] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[24px] font-semibold tracking-[-0.03em]">{c.name}</h1>
@@ -100,6 +100,7 @@ function Inner() {
           <p className="text-[13px] text-ink-2">
             {c.code}, on the team since {fmtDate(c.created_at)}
           </p>
+          <RemovePictureButton kind="collector" id={c.id} name={c.name} className="mt-1 inline-block" />
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
             <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1.5 hover:text-brand">
               <Phone className="size-3.5 text-ink-3" /> {c.phone}

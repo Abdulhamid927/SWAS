@@ -6,6 +6,7 @@ import { useApi, type Collector, type DueRow, type EventRow, type HouseholdRow, 
 import { PageHeader, PilotGate, Tile, Loading, ErrorLine, Empty, pct, ago, addDays, todayLocal } from '../ui'
 import { PilotMap, STATUS_COLOR, LIVE_COLOR, isStale, minutesAgo, useMapProvider } from '../PilotMap'
 import { EventIcon } from '../events'
+import { Face } from '../pictures'
 
 const TARGET = 100
 
@@ -140,8 +141,11 @@ function Inner() {
             const stale = !c.last_sync_at || Date.now() - new Date(c.last_sync_at).getTime() > 24 * 3600_000
             return (
               <Link key={c.id} to="/collectors" title={`Open collectors · ${c.name}`} className="flex flex-col rounded-card bg-surface p-5 shadow-card transition-shadow hover:ring-2 hover:ring-brand/15">
-                <p className="truncate text-[13px] font-medium text-ink-2">
-                  {c.name} · {c.code}
+                <p className="flex items-center gap-2 text-[13px] font-medium text-ink-2">
+                  <Face kind="collector" id={c.id} name={c.name} size={24} />
+                  <span className="min-w-0 truncate">
+                    {c.name} · {c.code}
+                  </span>
                 </p>
                 <p className="mt-2 text-[30px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
                   {c.scans_today}

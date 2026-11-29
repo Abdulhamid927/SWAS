@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import type { BinStatus } from '../data/sample'
 
@@ -106,15 +106,17 @@ export function BigNumber({ value, decimals = 0, suffix, className }: { value: n
   )
 }
 
-/* Avatar circle with initials (no photos in the prototype) */
+/* Avatar circle: a profile picture when there is one, otherwise initials */
 const avatarTints = ['#dde9e0', '#fcefe8', '#e8eefb', '#fdf3dc', '#efe9f7']
-export function Avatar({ initials, index = 0, size = 32, ring }: { initials: string; index?: number; size?: number; ring?: boolean }) {
+export function Avatar({ initials, index = 0, size = 32, ring, photo }: { initials: string; index?: number; size?: number; ring?: boolean; photo?: string | null }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const showPhoto = !!photo && failed !== photo
   return (
     <span
-      className={cx('grid place-items-center rounded-full font-semibold text-ink', ring && 'ring-2 ring-white')}
+      className={cx('grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-ink', ring && 'ring-2 ring-white')}
       style={{ width: size, height: size, background: avatarTints[index % avatarTints.length], fontSize: size * 0.36 }}
     >
-      {initials}
+      {showPhoto ? <img src={`/api/photos/${photo}`} alt="" loading="lazy" onError={() => setFailed(photo)} className="size-full object-cover" /> : initials}
     </span>
   )
 }

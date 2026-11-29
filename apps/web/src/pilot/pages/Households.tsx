@@ -12,6 +12,7 @@ import { Field, inputCls, pillSelectCls } from '../../components/form'
 import { api, apiUrl, useApi, ApiError, type Area, type Bin, type Collector, type HouseholdDetail, type HouseholdRow, type Resident, type ResidentAccount } from '../api'
 import { PageHeader, PilotGate, Loading, ErrorLine, Empty, Table, RowLink, fmtDate, fmtDateTime, ago, daysLabel, DAY_SHORT, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap } from '../PilotMap'
+import { Face, RemovePictureButton } from '../pictures'
 
 export function Households() {
   return (
@@ -163,10 +164,13 @@ function List() {
                   </td>
                   <td>
                     {r ? (
-                      <>
-                        <div>{r.full_name}</div>
-                        <div className="text-[12px] text-ink-2">{r.phone}</div>
-                      </>
+                      <div className="flex items-center gap-2">
+                        <Face kind="household" id={h.id} name={r.full_name} size={26} />
+                        <div className="min-w-0">
+                          <div>{r.full_name}</div>
+                          <div className="text-[12px] text-ink-2">{r.phone}</div>
+                        </div>
+                      </div>
                     ) : h.residents?.length ? (
                       <span className="text-ink-3">Removed on request</span>
                     ) : (
@@ -303,13 +307,16 @@ function Detail() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
+                      <div className="flex items-start gap-3">
+                        <Face kind="household" id={h.id} name={r.full_name} size={44} />
+                        <div>
                         <p className="text-[16px] font-semibold">{r.full_name}</p>
                         <p className="text-[14px] text-ink-2">{r.phone}</p>
                         <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-good">
                           <CircleCheck className="size-4" /> Consent given {fmtDateTime(r.consent_at)}
                           {r.consent_by_name && <span className="text-ink-2">· recorded by {r.consent_by_name}</span>}
                         </p>
+                        </div>
                       </div>
                       <Button variant="quiet" className="h-9 px-3 text-[13px]" onClick={() => setErasing(r)}>
                         <ShieldOff className="size-4" /> Remove details
@@ -684,7 +691,9 @@ function ResidentAccountCard({ householdId, account, canEdit, onSaved }: { house
       <div className="mt-4 flex flex-col gap-3">
         {account ? (
           <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line p-4">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-start gap-3">
+              <Face kind="resident" id={account.id} name={account.email} size={44} />
+              <div className="min-w-0">
               <p className="inline-flex max-w-full items-center gap-1.5 text-[15px] font-semibold break-all">
                 <Mail className="size-4 shrink-0 text-ink-3" /> {account.email}
               </p>
@@ -692,6 +701,8 @@ function ResidentAccountCard({ householdId, account, canEdit, onSaved }: { house
                 {status}
                 {account.first_signed_in_at && <span>Last seen {ago(account.last_seen_at).toLowerCase()}</span>}
               </p>
+              <RemovePictureButton kind="resident" id={account.id} name={account.email} className="mt-1.5 inline-block" />
+              </div>
             </div>
           </div>
         ) : (

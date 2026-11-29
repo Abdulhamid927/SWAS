@@ -20,6 +20,8 @@ export const ROLE_LABEL: Record<AdminRole, string> = { super_admin: 'Super admin
 export const roleLabel = (r: string | undefined) => ROLE_LABEL[r as AdminRole] ?? 'Admin'
 
 export interface Session {
+  /** The admin's id (used to find their profile picture); missing on older saved sign-ins until the next check */
+  id?: string
   username: string
   name: string
   role: AdminRole | string
@@ -83,8 +85,8 @@ export async function signIn(username: string, password: string, remember: boole
   if (!user || !password) return { ok: false, error: 'Enter your username and password.' }
 
   try {
-    const r = await api<{ admin: { username: string; name: string; role: AdminRole } }>('/auth/login', { body: { username: user, password, remember }, quiet401: true })
-    return start({ username: r.admin.username, name: r.admin.name, role: r.admin.role, source: 'api' }, remember)
+    const r = await api<{ admin: { id?: string; username: string; name: string; role: AdminRole } }>('/auth/login', { body: { username: user, password, remember }, quiet401: true })
+    return start({ id: r.admin.id, username: r.admin.username, name: r.admin.name, role: r.admin.role, source: 'api' }, remember)
   } catch (e) {
     if (e instanceof ApiError && !e.offline) {
       if (e.status === 429) {
@@ -153,10 +155,10 @@ setUnauthorizedHandler(() => {
 export async function verifySession() {
   if (current?.source !== 'api') return
   try {
-    const r = await api<{ admin: { username: string; name: string; role: AdminRole } }>('/auth/me')
+    const r = await api<{ admin: { id?: string; username: string; name: string; role: AdminRole } }>('/auth/me')
     // A super admin may have changed this admin's name or role since they signed in
-    if (current && (current.role !== r.admin.role || current.name !== r.admin.name)) {
-      current = { ...current, name: r.admin.name, role: r.admin.role }
+    if (current && (current.role !== r.admin.role || current.name !== r.admin.name || (r.admin.id && current.id !== r.admin.id))) {
+      current = { ...current, id: r.admin.id ?? current.id, name: r.admin.name, role: r.admin.role }
       memory = current
       try {
         const store = localStorage.getItem(KEY) ? localStorage : sessionStorage

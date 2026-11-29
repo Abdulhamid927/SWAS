@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Bell, ChevronDown, Menu, LifeBuoy, LogOut, KeyRound, Search } from 'lucide-react'
-import { Avatar, cx } from '../components/ui'
+import { cx } from '../components/ui'
+import { Face } from '../pilot/pictures'
 import { Dropdown } from '../components/Dropdown'
 import { signOut, useSession, roleLabel } from '../auth/auth'
 import { api, useApi, type EventRow } from '../pilot/api'
@@ -96,7 +97,6 @@ function ProfileMenu() {
   const navigate = useNavigate()
   const session = useSession()
   const name = session?.name ?? 'Admin'
-  const initials = name.replace(/^(Mr|Mrs|Ms|Dr)\.? /, '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   const item = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-medium text-ink transition-colors hover:bg-sunken'
   return (
     <Dropdown
@@ -105,7 +105,7 @@ function ProfileMenu() {
       width={264}
       trigger={(open) => (
         <span className={cx('flex h-11 items-center gap-2.5 rounded-full py-1.5 pr-1.5 pl-1.5 shadow-card transition-colors sm:h-12 sm:pr-4', open ? 'bg-sunken' : 'bg-surface hover:bg-sunken')}>
-          <Avatar initials={initials} size={36} />
+          <Face kind="admin" id={session?.id} name={name} size={36} />
           <span className="hidden text-left leading-tight sm:block">
             <span className="block text-[13px] font-semibold">{name}</span>
             <span className="block text-[11px] text-ink-2">{roleLabel(session?.role)}</span>
@@ -117,7 +117,7 @@ function ProfileMenu() {
       {(close) => (
         <div>
           <div className="flex items-center gap-3 px-3 pt-2 pb-3">
-            <Avatar initials={initials} size={42} />
+            <Face kind="admin" id={session?.id} name={name} size={42} />
             <div className="min-w-0">
               <p className="truncate text-[14px] font-semibold">{name}</p>
               <p className="truncate text-[12px] text-ink-2">{roleLabel(session?.role)} · {session?.username}</p>

@@ -10,6 +10,7 @@ import { Card, cx } from '../../components/ui'
 import { inputCls, pillSelectCls } from '../../components/form'
 import { apiUrl, useApi } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Loading, fmtDateTime, todayLocal, addDays } from '../ui'
+import { Face, usePictures } from '../pictures'
 
 interface Entry {
   id: number
@@ -214,14 +215,22 @@ const KIND_ICON = { admin: UserRound, collector: Smartphone, resident: House, sy
 function Row({ e }: { e: Entry }) {
   const [open, setOpen] = useState(false)
   const Icon = KIND_ICON[e.actor_kind] ?? UserRound
+  const pics = usePictures()
+  const hasFace = e.actor_kind !== 'system' && !!e.actor_id && !!pics[e.actor_kind]?.[e.actor_id]
   const changes = diff(e.before, e.after)
   const hasDetail = changes.length > 0 || !!e.after || !!e.before
   return (
     <li className="border-b border-line last:border-0">
       <button type="button" aria-expanded={open} disabled={!hasDetail} onClick={() => setOpen((o) => !o)} className={cx('flex w-full items-start gap-3 px-5 py-3 text-left', hasDetail && 'hover:bg-sunken/60')}>
+        {hasFace && e.actor_kind !== 'system' && e.actor_id ? (
+          <span className="mt-0.5 shrink-0">
+            <Face kind={e.actor_kind} id={e.actor_id} name={e.actor_name} size={32} />
+          </span>
+        ) : (
         <span className={cx('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', e.actor_kind === 'system' ? 'bg-warn-50 text-warn' : e.actor_kind === 'collector' ? 'bg-accent-50 text-accent-dark' : e.actor_kind === 'resident' ? 'bg-info-50 text-info' : 'bg-brand-50 text-brand')}>
           <Icon className="size-4" />
         </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="block text-[14px]">{e.summary}</span>
           <span className="block text-[12px] text-ink-2">

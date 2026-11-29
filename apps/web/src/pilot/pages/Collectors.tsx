@@ -2,11 +2,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { UserPlus, LogOut, UserX, UserCheck, CloudOff, Pencil, Mail, Check, X, Hourglass } from 'lucide-react'
-import { Card, CardHeader, StatusChip, Avatar, cx } from '../../components/ui'
+import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
 import { Button, Modal, Toast } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { api, useApi, type Collector } from '../api'
 import { PageHeader, PilotGate, ErrorLine, Empty, Table, Loading, ago, fmtDate } from '../ui'
+import { Face } from '../pictures'
 
 export function PilotCollectors() {
   return (
@@ -16,7 +17,6 @@ export function PilotCollectors() {
   )
 }
 
-const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
 function Inner() {
   const { data, error, loading, reload } = useApi<{ collectors: Collector[] }>('/collectors', { pollMs: 30_000 })
@@ -97,7 +97,7 @@ function Inner() {
                 <tr key={c.id} className={cx(!c.active && 'opacity-60')}>
                   <td>
                     <div className="flex items-center gap-3">
-                      <Avatar initials={initials(c.name)} size={34} index={Number(c.code.replace(/\D/g, '')) || 0} />
+                      <Face kind="collector" id={c.id} name={c.name} size={34} index={Number(c.code.replace(/\D/g, '')) || 0} />
                       <div>
                         <Link to={`/collectors/${c.id}`} className="font-semibold whitespace-nowrap hover:text-brand hover:underline">{c.name}</Link>
                         <div className="text-[12px] text-ink-2">

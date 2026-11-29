@@ -12,7 +12,8 @@
 ------------------------------------------------------------------- */
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ArrowRight, Copy, GitMerge, Split, Check, X, TriangleAlert, MapPin, Smartphone, ScrollText, ExternalLink, UserPlus, Link2, Mail, Phone } from 'lucide-react'
+import { Face } from '../pictures'
+import { ArrowRight, Copy, GitMerge, Split, Check, X, TriangleAlert, MapPin, ScrollText, ExternalLink, UserPlus, Link2, Mail, Phone } from 'lucide-react'
 import { Card, PillToggle, StatusChip, cx } from '../../components/ui'
 import { Modal, Toast, Button } from '../../components/overlay'
 import { inputCls } from '../../components/form'
@@ -578,7 +579,7 @@ function CorrectionRow({ c, canDecide, onDone }: { c: Correction; canDecide: boo
         {c.note && <p className="mt-2 rounded-xl bg-sunken px-3 py-2 text-[14px]">“{c.note}”</p>}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
           <span className="inline-flex items-center gap-1.5">
-            <Smartphone className="size-3.5" />
+            <Face kind="collector" id={c.collector_id} name={c.collector_name} size={22} />
             <Link to={`/collectors/${c.collector_id}`} className="font-medium text-ink hover:underline">
               {c.collector_name}
             </Link>
