@@ -382,4 +382,8 @@ create table report_replies (
 );--;
 create index report_replies_report on report_replies (report_id, at)
 `,
+  /* 12: profile pictures for admins, collectors and resident accounts */ `
+alter table photos drop constraint photos_owner_type_check;--;
+alter table photos add constraint photos_owner_type_check check (owner_type in ('property', 'bin', 'report', 'report_after', 'admin_face', 'collector_face', 'resident_face'))
+`,
 ]

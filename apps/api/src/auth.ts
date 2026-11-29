@@ -296,7 +296,7 @@ export function tokenFrom(req: Request) {
   return (req as any).cookies?.[COOKIE] as string | undefined
 }
 
-const VIEWER_MAY = [/^\/api\/auth\/password$/, /^\/api\/events\/read-all$/, /^\/api\/events\/\d+\/read$/]
+const VIEWER_MAY = [/^\/api\/auth\/password$/, /^\/api\/events\/read-all$/, /^\/api\/events\/\d+\/read$/, /^\/api\/me\/picture$/]
 
 /* Guards: put on a controller to require a signed-in admin or collector */
 @Injectable()

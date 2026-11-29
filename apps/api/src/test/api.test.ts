@@ -2,7 +2,7 @@
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Config } from '../config'
@@ -2033,5 +2033,157 @@ describe('passwords and sign-out', () => {
   test('five wrong passwords lock the account briefly', async () => {
     for (let i = 0; i < 5; i++) await call('/api/auth/login', { body: { username: 'testadmin', password: 'wrong' } })
     assert.equal((await call('/api/auth/login', { body: { username: 'testadmin', password: 'a-new-long-password' } })).status, 429)
+  })
+})
+
+describe('profile pictures', () => {
+  const jpeg = (n = 14) => new Blob([new Uint8Array(n).fill(0x11)], { type: 'image/jpeg' })
+  const pic = (blob: Blob = jpeg()) => {
+    const d = new FormData()
+    d.append('file', blob, 'p.jpg')
+    return d
+  }
+  const login = async (username: string, password: string) => {
+    const r = await call('/api/auth/login', { body: { username, password } })
+    assert.equal(r.status, 200)
+    return (r.res.headers.get('set-cookie') ?? '').split(';')[0]
+  }
+  const map = async () => (await call('/api/pictures', { cookie })).data
+  let cookie = '' // this describe's own super admin: earlier tests change the first admin's password
+  let viewerCookie = ''
+  let opsCookie = ''
+  let myId = ''
+  let viewerId = ''
+  let hid = ''
+  let rid = ''
+  let accountId = ''
+  let resToken = ''
+  let ctoken = ''
+  let collectorId = '' // this describe's own collector: earlier tests switch the first one off
+
+  before(async () => {
+    const pw = await hashPassword('pictures-test-pw-1')
+    await db.query(`insert into admins (username, name, password_hash) values ('pic-super', 'Pic Super', $1)`, [pw])
+    cookie = await login('pic-super', 'pictures-test-pw-1')
+    viewerId = (await db.one<any>(`insert into admins (username, name, password_hash, role) values ('pic-viewer', 'Pic Viewer', $1, 'viewer') returning id`, [pw])).id
+    await db.query(`insert into admins (username, name, password_hash, role) values ('pic-ops', 'Pic Ops', $1, 'operations')`, [pw])
+    viewerCookie = await login('pic-viewer', 'pictures-test-pw-1')
+    opsCookie = await login('pic-ops', 'pictures-test-pw-1')
+    myId = (await call('/api/auth/me', { cookie })).data.admin.id
+    const h = await call('/api/households', { cookie, body: { address: '4 Picture Lane, Garki', lat: off(15000)[0], lng: off(15000)[1], days: [1], resident: { fullName: 'Ngozi Test', phone: '08000000044', consent: true }, residentEmail: 'ngozi.test@example.com', bins: [] } })
+    assert.equal(h.status, 201)
+    hid = h.data.household.id
+    rid = (await call(`/api/households/${hid}`, { cookie })).data.residents[0].id
+    accountId = (await db.one<any>(`select id from resident_accounts where lower(email) = 'ngozi.test@example.com'`)).id
+    await db.query("update login_codes set created_at = created_at - interval '2 minutes'")
+    collectorId = (await db.one<any>(`insert into collectors (name, phone, email, password_hash, status) values ('Pic Collector', '08000000045', 'pic.collector@test.example', $1, 'approved') returning id`, [pw])).id
+    await call('/app/auth/request-code', { body: { email: 'pic.collector@test.example' } })
+    ctoken = (await call('/app/auth/verify', { body: { email: 'pic.collector@test.example', code: lastCode() } })).data.token
+    assert.equal((await call('/app/me', { token: ctoken })).status, 200)
+    const v = await residentSignIn('ngozi.test@example.com')
+    assert.equal(v.status, 200)
+    resToken = v.data.token
+  })
+
+  test('an admin adds, replaces and removes their own picture; the map follows', async () => {
+    assert.equal((await map()).admin[myId], undefined)
+    const a = await call('/api/me/picture', { cookie, form: pic() })
+    assert.equal(a.status, 200)
+    assert.equal(a.data.ok, true)
+    assert.equal((await map()).admin[myId], a.data.id)
+    assert.equal((await call(`/api/photos/${a.data.id}`, { cookie })).status, 200)
+    const path = (await db.one<any>('select path from photos where id = $1', [a.data.id])).path
+    const b = await call('/api/me/picture', { cookie, form: pic() })
+    assert.notEqual(b.data.id, a.data.id)
+    assert.equal((await map()).admin[myId], b.data.id)
+    assert.equal((await db.one<any>(`select count(*)::int as n from photos where owner_type = 'admin_face' and owner_id = $1`, [myId])).n, 1)
+    assert.equal(existsSync(join(storage, path)), false, 'old file is gone')
+    assert.equal((await call('/api/me/picture', { method: 'DELETE', cookie })).status, 200)
+    assert.equal((await map()).admin[myId], undefined)
+    assert.equal((await call(`/api/photos/${b.data.id}`, { cookie })).status, 404)
+  })
+
+  test('uploads must be a small JPEG, PNG or WebP', async () => {
+    assert.equal((await call('/api/me/picture', { cookie, form: new FormData() })).status, 400)
+    const gif = new FormData()
+    gif.append('file', new Blob(['GIF89a'], { type: 'image/gif' }), 'p.gif')
+    assert.equal((await call('/api/me/picture', { cookie, form: gif })).status, 400)
+    const big = await call('/api/me/picture', { cookie, form: pic(jpeg(1_000_001)) })
+    assert.equal(big.status, 400)
+    assert.match(JSON.stringify(big.data), /under 1 MB/)
+    assert.equal((await call('/api/pictures')).status, 401)
+    assert.equal((await call('/api/me/picture', { form: pic() })).status, 401)
+  })
+
+  test('a viewer may set their own picture but not remove anyone else’s', async () => {
+    assert.equal((await call('/api/me/picture', { cookie: viewerCookie, form: pic() })).status, 200)
+    assert.ok((await call('/api/pictures', { cookie: viewerCookie })).data.admin[viewerId])
+    assert.equal((await call(`/api/pictures/admin/${myId}`, { method: 'DELETE', cookie: viewerCookie })).status, 403)
+    assert.equal((await call('/api/me/picture', { method: 'DELETE', cookie: viewerCookie })).status, 200)
+  })
+
+  test('collectors have their own picture; only a super admin removes it for them', async () => {
+    assert.equal((await call('/app/picture', { token: ctoken })).status, 404)
+    assert.equal((await call('/app/picture')).status, 401)
+    const up = await call('/app/picture', { token: ctoken, form: pic() })
+    assert.equal(up.status, 200)
+    assert.equal((await map()).collector[collectorId], up.data.id)
+    const mine = await fetch(base + '/app/picture', { headers: { authorization: `Bearer ${ctoken}` } })
+    assert.equal(mine.status, 200)
+    assert.equal(mine.headers.get('content-type'), 'image/jpeg')
+    const up2 = await call('/app/picture', { token: ctoken, form: pic() })
+    assert.notEqual(up2.data.id, up.data.id)
+    assert.equal((await map()).collector[collectorId], up2.data.id)
+    assert.equal((await call('/app/picture', { token: ctoken, form: pic(jpeg(1_000_001)) })).status, 400)
+    const byOps = await call(`/api/pictures/collector/${collectorId}`, { method: 'DELETE', cookie: opsCookie })
+    assert.equal(byOps.status, 403)
+    assert.equal(byOps.data.code, 'super_admin_only')
+    assert.equal((await call(`/api/pictures/collector/${collectorId}`, { method: 'DELETE', cookie: viewerCookie })).status, 403)
+    assert.equal((await call(`/api/pictures/collector/${collectorId}`, { method: 'DELETE', cookie })).status, 200)
+    assert.equal((await map()).collector[collectorId], undefined)
+    assert.equal((await call(`/api/pictures/collector/${collectorId}`, { method: 'DELETE', cookie })).status, 404)
+    assert.ok((await db.one<any>(`select count(*)::int as n from audit_log where action = 'picture.remove'`)).n >= 1)
+    await call('/app/picture', { token: ctoken, form: pic() })
+    assert.equal((await call('/app/picture', { method: 'DELETE', token: ctoken })).status, 200)
+    assert.equal((await call('/app/picture', { token: ctoken })).status, 404)
+  })
+
+  test('residents have their own picture, and the household shows it while the account is open', async () => {
+    assert.equal((await call('/res/me/picture', { token: resToken })).status, 404)
+    const up = await call('/res/me/picture', { token: resToken, form: pic() })
+    assert.equal(up.status, 200)
+    let m = await map()
+    assert.equal(m.resident[accountId], up.data.id)
+    assert.equal(m.household[hid], up.data.id)
+    assert.equal((await call('/res/me/picture', { token: resToken })).status, 200)
+    const up2 = await call('/res/me/picture', { token: resToken, form: pic() })
+    m = await map()
+    assert.equal(m.resident[accountId], up2.data.id)
+    assert.equal((await call('/res/me/picture', { token: resToken, form: pic(jpeg(1_000_001)) })).status, 400)
+    assert.equal((await call('/res/me/picture', { form: pic() })).status, 401)
+    await db.query(`update resident_accounts set closed_at = now() where id = $1`, [accountId])
+    assert.equal((await map()).household[hid], undefined)
+    await db.query(`update resident_accounts set closed_at = null, status = 'rejected' where id = $1`, [accountId])
+    assert.equal((await map()).household[hid], undefined)
+    await db.query(`update resident_accounts set status = 'approved' where id = $1`, [accountId])
+    assert.equal((await map()).household[hid], up2.data.id)
+  })
+
+  test('the household export says whether there is a picture, not the picture', async () => {
+    const ex = (await call(`/api/households/${hid}/export`, { cookie })).data
+    assert.ok(!Number.isNaN(Date.parse(ex.resident_accounts[0].profile_picture)))
+    const none = (await call(`/api/households/${H1}/export`, { cookie })).data
+    for (const a of none.resident_accounts) assert.equal(a.profile_picture, null)
+  })
+
+  test('erasing the resident’s details removes their picture', async () => {
+    const row = await db.one<any>(`select id, path from photos where owner_type = 'resident_face' and owner_id = $1`, [accountId])
+    assert.ok(row)
+    assert.equal((await call(`/api/residents/${rid}/erase`, { cookie, body: { reason: 'Asked in the app' } })).status, 200)
+    assert.equal(await db.one(`select 1 from photos where owner_type = 'resident_face' and owner_id = $1`, [accountId]), null)
+    assert.equal(existsSync(join(storage, row.path)), false)
+    const m = await map()
+    assert.equal(m.resident[accountId], undefined)
+    assert.equal(m.household[hid], undefined)
   })
 })

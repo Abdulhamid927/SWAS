@@ -2,7 +2,7 @@
    The residents' app API. Sign in with an emailed code; the token is
    sent as "Authorization: Bearer <token>" (like the collector app).
 ------------------------------------------------------------------- */
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request, Response } from 'express'
 import { randomUUID } from 'node:crypto'
@@ -10,6 +10,7 @@ import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { writeAudit } from '../audit'
+import { PictureUpload, removeFace, setFace } from '../faces'
 import { AuthService, ResidentGuard, residentOf, tokenFrom } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
@@ -372,5 +373,33 @@ export class ResidentController {
     createReadStream(join(this.cfg.storageDir, p.path))
       .on('error', () => res.status(404).end())
       .pipe(res)
+  }
+
+  /* ---------------- the resident's own profile picture ---------------- */
+  @Get('me/picture')
+  @UseGuards(ResidentGuard)
+  async myPicture(@Req() req: Request, @Res() res: Response) {
+    const p = await this.db.one<{ path: string; mime: string }>(`select path, mime from photos where owner_type = 'resident_face' and owner_id = $1`, [residentOf(req).id])
+    if (!p) throw new NotFoundException()
+    res.setHeader('Content-Type', p.mime)
+    res.setHeader('Cache-Control', 'private, max-age=86400')
+    createReadStream(join(this.cfg.storageDir, p.path))
+      .on('error', () => res.status(404).end())
+      .pipe(res)
+  }
+
+  @Post('me/picture')
+  @HttpCode(200)
+  @UseGuards(ResidentGuard)
+  @UseInterceptors(PictureUpload())
+  async setPicture(@Req() req: Request, @UploadedFile() file?: Express.Multer.File) {
+    return { ok: true, id: await setFace(this.cfg, this.db, 'resident', residentOf(req).id, file) }
+  }
+
+  @Delete('me/picture')
+  @UseGuards(ResidentGuard)
+  async removePicture(@Req() req: Request) {
+    await removeFace(this.cfg, this.db, 'resident', residentOf(req).id)
+    return { ok: true }
   }
 }

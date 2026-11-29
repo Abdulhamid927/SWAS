@@ -19,7 +19,7 @@ export function checkPhoto(file: Express.Multer.File | undefined): string {
 export async function savePhoto(
   cfg: Config,
   db: Queryable,
-  p: { id: string; ownerType: 'property' | 'bin' | 'report' | 'report_after'; ownerId: string; file: Express.Multer.File | undefined; takenAt?: string },
+  p: { id: string; ownerType: 'property' | 'bin' | 'report' | 'report_after' | 'admin_face' | 'collector_face' | 'resident_face'; ownerId: string; file: Express.Multer.File | undefined; takenAt?: string },
 ) {
   const ext = checkPhoto(p.file)
   const file = p.file!

@@ -19,6 +19,7 @@ import { AuthController } from './controllers/auth.controller'
 import { BinsController } from './controllers/bins.controller'
 import { CollectionsController } from './controllers/collections.controller'
 import { CollectorsController } from './controllers/collectors.controller'
+import { FacesController } from './controllers/faces.controller'
 import { HouseholdsController } from './controllers/households.controller'
 import { MiscController } from './controllers/misc.controller'
 import { ResidentController } from './controllers/resident.controller'
@@ -30,7 +31,7 @@ class ApiModule {
   static with(db: Db, cfg: Config, mailer: Mailer): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, ResidentController, CollectorsController, HouseholdsController, BinsController, CollectionsController, MiscController],
+      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, ResidentController, CollectorsController, FacesController, HouseholdsController, BinsController, CollectionsController, MiscController],
       providers: [{ provide: Db, useValue: db }, { provide: Config, useValue: cfg }, { provide: Mailer, useValue: mailer }, AuthService, AdminGuard, CollectorGuard, ResidentGuard, { provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
     }
   }

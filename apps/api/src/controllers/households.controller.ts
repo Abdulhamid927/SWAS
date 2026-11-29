@@ -7,6 +7,7 @@ import { AdminGuard, adminOf } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { addEvent } from '../events'
+import { removeFace } from '../faces'
 import { NewHousehold, createHousehold, setResidentEmail, workingCollector } from '../households'
 import { parse } from '../lib'
 import { Mailer, residentInstructionsEmail } from '../mailer'
@@ -208,6 +209,7 @@ export class HouseholdsController {
     const accounts = (
       await this.db.query(
         `select id, email, name, phone, status, self_signup, signup, created_at, email_verified_at,
+                (select max(ph.received_at) from photos ph where ph.owner_type = 'resident_face' and ph.owner_id = resident_accounts.id) as profile_picture,
                 case when status = 'approved' then decided_at end as approved_at, reject_reason, first_signed_in_at, last_seen_at, closed_at
            from resident_accounts where property_id = $1 order by created_at`,
         [propertyId],
@@ -253,8 +255,10 @@ export class HouseholdsController {
         [r.property_id, id],
       )
       if (closed.length) await q.query(`delete from sessions where kind = 'resident' and user_id = any($1::uuid[])`, [closed.map((c) => c.id)])
-      return r
+      return { ...r, closedIds: closed.map((c) => c.id) }
     })
+    // Their profile picture goes with them (file and record)
+    for (const aid of r.closedIds) await removeFace(this.cfg, this.db, 'resident', aid)
     await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/households/${r.property_id}` })
     return { ok: true }
   }

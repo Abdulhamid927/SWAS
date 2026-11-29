@@ -3,14 +3,17 @@
    Sign in → download what's needed for the day → work offline →
    send everything back with /app/sync → upload photos last.
 ------------------------------------------------------------------- */
-import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
-import type { Request } from 'express'
+import type { Request, Response } from 'express'
+import { createReadStream } from 'node:fs'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { AuthService, CollectorGuard, collectorOf, tokenFrom, type CollectorUser } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { writeAudit } from '../audit'
+import { PictureUpload, removeFace, setFace } from '../faces'
 import { checkPhoto, savePhoto } from '../photos'
 import { recordSignIn } from '../signins'
 import { localDate, parse, startOfLocal } from '../lib'
@@ -158,6 +161,34 @@ export class AppController {
     if ((m.ownerType === 'report' || m.ownerType === 'report_after') && !(await this.db.one('select 1 from reports where id = $1 and (collector_id = $2 or job_collector_id = $2)', [m.ownerId, me.id])))
       throw new ForbiddenException({ code: 'not_yours', message: 'This report isn’t yours, so you can’t add a photo to it.' })
     await savePhoto(this.cfg, this.db, { ...m, file })
+    return { ok: true }
+  }
+
+  /* ---------------- the collector's own profile picture ---------------- */
+  @Get('picture')
+  @UseGuards(CollectorGuard)
+  async myPicture(@Req() req: Request, @Res() res: Response) {
+    const p = await this.db.one<{ path: string; mime: string }>(`select path, mime from photos where owner_type = 'collector_face' and owner_id = $1`, [collectorOf(req).id])
+    if (!p) throw new NotFoundException()
+    res.setHeader('Content-Type', p.mime)
+    res.setHeader('Cache-Control', 'private, max-age=86400')
+    createReadStream(join(this.cfg.storageDir, p.path))
+      .on('error', () => res.status(404).end())
+      .pipe(res)
+  }
+
+  @Post('picture')
+  @HttpCode(200)
+  @UseGuards(CollectorGuard)
+  @UseInterceptors(PictureUpload())
+  async setPicture(@Req() req: Request, @UploadedFile() file?: Express.Multer.File) {
+    return { ok: true, id: await setFace(this.cfg, this.db, 'collector', collectorOf(req).id, file) }
+  }
+
+  @Delete('picture')
+  @UseGuards(CollectorGuard)
+  async removePicture(@Req() req: Request) {
+    await removeFace(this.cfg, this.db, 'collector', collectorOf(req).id)
     return { ok: true }
   }
 
