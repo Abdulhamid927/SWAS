@@ -126,3 +126,17 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .swas-sheet, .swas-fade, .swas-scanline, .swas-float,
   .swas-screen, .swas-pop, .swas-words, .swas-moment, .swas-stick, .swas-saved { animation: none; }
 }
+
+/* Home's calm top: deep green, lighter in the top-right corner */
+.swas-hero { background: radial-gradient(120% 90% at 100% 0%, #145c2f 0%, var(--color-brand) 45%, #07120c 100%); }
+.swas-hero::after { content: ""; position: absolute; right: -60px; top: -40px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgb(125 255 168 / 0.16), transparent 65%); pointer-events: none; }
+
+/* Tab bar: a round notch cut in the top middle for the Scan button (works at any width) */
+.swas-tabbar { filter: drop-shadow(0 -8px 22px rgb(6 59 25 / 0.12)); }
+.swas-notch {
+  -webkit-mask: radial-gradient(circle 39px at 50% 0, transparent 38px, #000 39px);
+          mask: radial-gradient(circle 39px at 50% 0, transparent 38px, #000 39px);
+  border-radius: 22px 22px 0 0;
+}
+.swas-fab { background: linear-gradient(160deg, #ff8a4f, var(--color-accent)); box-shadow: 0 14px 24px -8px rgb(211 78 21 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.25); }
+.swas-fab:active { transform: translate(-50%, -50%) scale(0.95); }

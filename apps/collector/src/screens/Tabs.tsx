@@ -1,6 +1,6 @@
-/* The signed-in app: bottom tabs (Home, Scan, Activity, Profile) and the scan flow on top */
+/* The signed-in app: bottom tabs (Home, Activity, Scan, Map, Profile) and the scan flow on top */
 import { useEffect, useRef, useState } from 'react'
-import { House, ScanLine, ListChecks, CircleUser, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck, Camera } from 'lucide-react'
+import { House, ScanLine, ListChecks, CircleUser, MapPin, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck, Camera } from 'lucide-react'
 import { sendPosition, signOut, fetchMyPicture, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
 import { squarePicture } from '../square'
 import { useStore, startAutoSync, waitingCount, syncNow, clearStore, fmtTime, ago, todayAbujaOf, todayAbuja, APP_VERSION, getState, type Stop, type PickupRecord } from '../store'
@@ -15,7 +15,9 @@ import { todaysPickups } from '../today'
 const NO_LABEL_REASON = 'Label not up yet'
 import { Button, CANVAS, Chip, Toast, cx, useStatusBar } from '../ui'
 
-type Tab = 'home' | 'activity' | 'profile'
+const BRAND = '#063b19'
+
+type Tab = 'home' | 'activity' | 'map' | 'profile'
 type Flow = null | { kind: 'scan'; expect?: Stop } | { kind: 'result'; code: string; expect?: Stop }
 
 export function SignedIn({ collector }: { collector: Collector }) {
@@ -24,8 +26,9 @@ export function SignedIn({ collector }: { collector: Collector }) {
   const [details, setDetails] = useState<Stop | null>(null)
   const [toast, setToast] = useState<{ m: string; tone: 'good' | 'warn' } | null>(null)
   // The status bar takes the page colour, so the app runs right up to the time and battery
-  useStatusBar(CANVAS)
   const st = useStore()
+  // The status bar takes the colour of the top of the screen: dark green over Home's top, the page colour elsewhere
+  useStatusBar((tab === 'home' || tab === 'map') && st.day ? BRAND : CANVAS)
 
   useEffect(() => {
     startAutoSync()
@@ -63,27 +66,30 @@ export function SignedIn({ collector }: { collector: Collector }) {
   if (flow?.kind === 'result') return <ScanResult code={flow.code} expect={flow.expect} onScanAgain={() => setFlow({ kind: 'scan', expect: flow.expect })} onDone={finish} />
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas pb-[calc(76px+env(safe-area-inset-bottom))]">
-      {tab === 'home' && <Home onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
+    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas pb-[calc(104px+env(safe-area-inset-bottom))]">
+      {(tab === 'home' || tab === 'map') && <Home map={tab === 'map'} onMap={(open) => setTab(open ? 'map' : 'home')} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
       {tab === 'activity' && <Activity onSaved={(m) => setToast({ m, tone: 'good' })} />}
       {tab === 'profile' && <Profile collector={collector} />}
 
       <StopDetails stop={details} onClose={() => setDetails(null)} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onSaved={(m) => finish(m, 'warn')} />
       <Toast message={toast?.m ?? null} tone={toast?.tone} onDone={() => setToast(null)} />
 
-      {/* Bottom tabs; Scan in the middle, big enough to hit without looking */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[440px] border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label="Main">
-        <div className="grid h-[68px] grid-cols-4 items-center">
-          <TabBtn icon={House} label="Home" on={tab === 'home'} onClick={() => setTab('home')} />
-          <button type="button" onClick={() => setFlow({ kind: 'scan' })} className="mx-auto flex flex-col items-center gap-0.5 text-[11px] font-semibold text-ink-2">
-            <span className="swas-gloss -mt-7 grid size-14 place-items-center rounded-full bg-brand text-white ring-4 ring-surface">
-              <ScanLine className="size-6" />
-            </span>
-            Scan
-          </button>
-          <TabBtn icon={ListChecks} label="Activity" on={tab === 'activity'} onClick={() => setTab('activity')} badge={waitingCount(st)} />
-          <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
+      {/* Bottom tabs: a white bar with a notch; Scan sits in the notch, clear of the other icons */}
+      <nav className="swas-tabbar fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[440px]" aria-label="Main">
+        <div className="swas-notch bg-surface pb-[env(safe-area-inset-bottom)]">
+          <div className="grid h-[64px] grid-cols-[1fr_1fr_88px_1fr_1fr] items-stretch px-1">
+            <TabBtn icon={House} label="Home" on={tab === 'home'} onClick={() => setTab('home')} />
+            <TabBtn icon={ListChecks} label="Activity" on={tab === 'activity'} onClick={() => setTab('activity')} badge={waitingCount(st)} />
+            <button type="button" onClick={() => setFlow({ kind: 'scan' })} className="flex flex-col items-center justify-end pb-2 text-[11px] font-bold text-accent">
+              Scan
+            </button>
+            <TabBtn icon={MapPin} label="Map" on={tab === 'map'} onClick={() => setTab('map')} />
+            <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
+          </div>
         </div>
+        <button type="button" onClick={() => setFlow({ kind: 'scan' })} aria-label="Scan a bin" className="swas-fab absolute top-0 left-1/2 grid size-[62px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white">
+          <ScanLine className="size-[27px]" />
+        </button>
       </nav>
     </div>
   )
@@ -91,12 +97,13 @@ export function SignedIn({ collector }: { collector: Collector }) {
 
 function TabBtn({ icon: Icon, label, on, onClick, badge }: { icon: typeof House; label: string; on: boolean; onClick: () => void; badge?: number }) {
   return (
-    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} className={cx('relative mx-auto flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold', on ? 'text-brand' : 'text-ink-3')}>
-      <span className={cx('grid h-8 w-14 place-items-center rounded-full transition-colors', on && 'bg-brand-50')}>
+    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} className={cx('relative flex h-full w-full flex-col items-center justify-center gap-1 pt-1 text-[11px] font-semibold transition-colors', on ? 'text-brand' : 'text-ink-3')}>
+      {on && <span className="absolute top-2 h-[3px] w-[18px] rounded-full bg-accent" />}
+      <span className="relative">
         <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} />
+        {!!badge && <span className="absolute -top-1.5 left-3 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white ring-2 ring-surface">{badge}</span>}
       </span>
       {label}
-      {!!badge && <span className="absolute top-1.5 left-1/2 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">{badge}</span>}
     </button>
   )
 }
