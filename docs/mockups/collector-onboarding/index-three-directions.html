@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collector onboarding: three directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#063b19;--night:#07120c;--accent:#d34e15;--mint:#7dffa8;--canvas:#ecefe9;--ink:#0e1a12;--ink2:#4a5a4f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Urbanist,system-ui,sans-serif;background:var(--canvas);color:var(--ink);padding:48px 32px 80px}
+header{max-width:1240px;margin:0 auto 40px}
+header h1{font-size:44px;letter-spacing:-.04em;line-height:1}
+header p{margin-top:12px;color:var(--ink2);font-size:17px;max-width:760px;line-height:1.55}
+section.dir{max-width:1240px;margin:0 auto 64px}
+.dir h2{font-size:28px;letter-spacing:-.03em}
+.dir .why{margin:8px 0 22px;color:var(--ink2);font-size:15.5px;max-width:820px;line-height:1.55}
+.row{display:flex;gap:26px;overflow-x:auto;padding:4px 4px 18px}
+figure{flex:none}
+figcaption{margin-top:10px;font-size:13px;color:var(--ink2);max-width:290px;line-height:1.4}
+
+/* phone */
+.ph{position:relative;width:290px;height:628px;border-radius:40px;overflow:hidden;background:var(--night);color:#fff;box-shadow:0 30px 60px -30px rgba(0,0,0,.45),0 0 0 8px #111 inset}
+.ph .bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.ph .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,18,12,.55) 0%,rgba(7,18,12,.05) 22%,rgba(7,18,12,.15) 45%,rgba(7,18,12,.88) 66%,var(--night) 82%)}
+.ph .shade.heavy{background:linear-gradient(180deg,rgba(7,18,12,.6) 0%,rgba(7,18,12,.35) 40%,rgba(7,18,12,.92) 64%,var(--night) 78%)}
+.sb{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:16px 26px 0;font-size:13px;font-weight:700;z-index:3}
+.sb i{font-style:normal;letter-spacing:2px}
+.home{position:absolute;bottom:8px;left:50%;width:110px;height:4px;margin-left:-55px;border-radius:9px;background:rgba(255,255,255,.85);z-index:3}
+.in{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;padding:44px 22px 30px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.mark{width:24px;height:24px;border-radius:8px;background:#fff;display:grid;place-items:center}
+.skip{font-size:13px;font-weight:600;color:rgba(255,255,255,.85)}
+.bars{display:flex;gap:4px;margin-bottom:12px}
+.bars span{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.bars span.on{background:#fff}
+.bars span.now::after{content:"";display:block;height:100%;width:60%;background:#fff}
+.grow{flex:1}
+.eye{color:#ff7a3d;font-size:13.5px;font-weight:700}
+.h{font-size:33px;font-weight:800;letter-spacing:-.035em;line-height:1.02;margin-top:8px}
+.h.c{text-align:center}
+.sub{margin-top:10px;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.66)}
+.sub.c{text-align:center}
+.chips{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap;font-size:12.5px;font-weight:500}
+.chips span{display:flex;align-items:center;gap:6px}
+.chips svg{width:16px;height:16px;stroke:#ff7a3d;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{height:50px;border-radius:16px;display:grid;place-items:center;font-size:15px;font-weight:700;margin-top:12px}
+.btn.line{border:1.5px solid rgba(255,255,255,.35)}
+.btn.fill{background:rgba(255,255,255,.1)}
+.btn.go{background:var(--accent);box-shadow:0 14px 30px -14px rgba(211,78,21,.9)}
+.btn.white{background:#fff;color:var(--ink)}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:18px}
+.dots span{width:6px;height:6px;border-radius:9px;background:rgba(255,255,255,.3)}
+.dots span.on{width:20px;background:var(--accent)}
+.next{display:flex;justify-content:space-between;align-items:center;margin-top:20px}
+.arrow{width:52px;height:52px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.arrow svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.4}
+
+/* app moments (direction B) */
+.card{background:#fff;color:var(--ink);border-radius:20px;padding:13px 14px;box-shadow:0 30px 60px -24px rgba(0,0,0,.6);animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.card .r{display:flex;gap:11px;align-items:center}
+.ico{width:40px;height:40px;border-radius:13px;background:var(--brand);display:grid;place-items:center;flex:none}
+.ico svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card small{display:block;font-size:11px;color:#6b776f}
+.card b{display:block;font-size:14.5px;margin-top:1px}
+.card .meta{font-size:12px;color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:5px 10px;border-radius:99px;background:#e8f6ec;color:#127a3a;font-size:11.5px;font-weight:700}
+.qr{width:62px;height:62px;border-radius:10px;background:
+ conic-gradient(from 90deg at 30% 30%,#0e1a12 25%,transparent 0) 0 0/14px 14px,#fff;border:4px solid #fff;outline:1.5px solid #dfe5df;flex:none;position:relative}
+.scanline{position:absolute;left:-4px;right:-4px;height:2px;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:scan 1.8s ease-in-out infinite}
+@keyframes scan{0%,100%{top:4px}50%{top:52px}}
+.steps{margin-top:18px;display:flex;flex-direction:column;gap:0}
+.st{display:grid;grid-template-columns:34px 1fr;gap:12px;position:relative;padding-bottom:18px}
+.st:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:2px;width:2px;background:rgba(255,255,255,.18)}
+.st .n{width:34px;height:34px;border-radius:50%;background:rgba(125,255,168,.12);color:var(--mint);display:grid;place-items:center;font-weight:800;font-size:14px}
+.st b{font-size:15px;display:block;margin-top:6px}
+.st p{font-size:12.5px;color:rgba(255,255,255,.6);margin-top:2px;line-height:1.45}
+
+/* route (direction C) */
+.route{position:relative;height:44px;margin-top:22px}
+.route .line{position:absolute;left:8px;right:8px;top:21px;height:3px;border-radius:3px;background:rgba(255,255,255,.18)}
+.route .done{position:absolute;left:8px;top:21px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--mint),#ff7a3d)}
+.route .stop{position:absolute;top:15px;width:15px;height:15px;margin-left:-7px;border-radius:50%;background:var(--night);border:3px solid rgba(255,255,255,.35)}
+.route .stop.ok{border-color:var(--mint);background:var(--mint)}
+.route .truck{position:absolute;top:2px;width:40px;height:40px;margin-left:-20px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px rgba(0,0,0,.6)}
+.route .truck svg{width:22px;height:22px;stroke:var(--brand);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.route .lbl{position:absolute;top:46px;font-size:10.5px;color:rgba(255,255,255,.55);transform:translateX(-50%);white-space:nowrap}
+.drive .truck{animation:drive 3.2s cubic-bezier(.5,0,.3,1) infinite alternate}
+.drive .done{animation:fill 3.2s cubic-bezier(.5,0,.3,1) infinite alternate}
+@keyframes drive{from{left:8px}to{left:calc(33.3% )}}
+@keyframes fill{from{width:0}to{width:calc(33.3% - 8px)}}
+.big{font-size:38px}
+.tick{width:64px;height:64px;border-radius:22px;background:var(--mint);display:grid;place-items:center;margin:0 auto}
+.tick svg{width:32px;height:32px;stroke:var(--brand);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.note{max-width:1240px;margin:0 auto;padding:22px 26px;border-radius:22px;background:#fff;font-size:15px;line-height:1.6;color:var(--ink2)}
+.note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+ <symbol id="clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></symbol>
+ <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8H7Z"/><path d="M12 15V9m-3 3 3-3 3 3"/></symbol>
+ <symbol id="truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+ <symbol id="arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+ <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+ <symbol id="logo" viewBox="0 0 32 32"><path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#063B19"/><circle cx="21.5" cy="21.5" r="3" fill="#D34E15"/></symbol>
+</svg>
+
+<header>
+  <h1>Collector app: the first screens</h1>
+  <p>Three ways to do the screens a collector sees before signing in. A starts from your two screens. B adds what the app actually does, plus one new page that explains how a collector's account gets approved. C is a new idea: the progress bar is a route, and a little truck drives from stop to stop as you swipe. Every direction ends on the same "Create an account / Log in" screen. The photos are placeholders; the first photo is a new one made for SWAS (an Abuja street, a collector scanning a bin's label).</p>
+</header>
+
+<!-- ================= A ================= -->
+<section class="dir">
+  <h2>A. Your design, made SWAS</h2>
+  <p class="why">Your two screens almost exactly: a full photo, dark at the bottom, an orange line above a big bold headline, and two small features with orange icons. Three swipe pages with story bars at the top (like WhatsApp status), then the sign-in choice. Clean and quick, but it only <em>tells</em> the collector what the app does.</p>
+  <div class="row">
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/hero.png);background-position:60% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="bars"><span class="now"></span><span></span><span></span></div><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">Built for your daily route</p><h3 class="h">A cleaner street starts with you.</h3><p class="sub">SWAS shows you your next stop and keeps a clear record of every pickup.</p>
+        <div class="chips"><span><svg><use href="#pin"/></svg>Know your next stop</span><span><svg><use href="#clip"/></svg>Keep pickup records</span></div>
+      </div><div class="home"></div></div><figcaption>1 · Welcome. Swipe or tap to move on.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/scan.jpg);background-position:62% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="bars"><span class="on"></span><span class="now"></span><span></span></div><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">One scan, done</p><h3 class="h">Scan the bin. That’s the record.</h3><p class="sub">Point your camera at the label on the bin. The time and the place are saved for you.</p>
+        <div class="chips"><span><svg><use href="#clock"/></svg>Time saved</span><span><svg><use href="#pin"/></svg>Place saved</span></div>
+      </div><div class="home"></div></div><figcaption>2 · Scanning.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/abuja.jpg)"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="bars"><span class="on"></span><span class="on"></span><span class="now"></span></div><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">Works without network</p><h3 class="h">No network? Keep going.</h3><p class="sub">Pickups wait safely on your phone and send by themselves when you’re back online.</p>
+        <div class="chips"><span><svg><use href="#wifi"/></svg>Saved on your phone</span><span><svg><use href="#cloud"/></svg>Sends later</span></div>
+      </div><div class="home"></div></div><figcaption>3 · Offline.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/route.jpg);background-position:50% 30%"></div><div class="shade heavy"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span></div><div class="grow"></div>
+        <h3 class="h c">Your next collection starts here.</h3><p class="sub c">Let’s get you ready for the day ahead.</p>
+        <div style="margin-top:22px"><div class="btn line">Create an account</div><div class="btn fill">Log in</div></div>
+      </div><div class="home"></div></div><figcaption>4 · Sign-in choice, as in your second screen.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="dir">
+  <h2>B. Your design + the app in action (+1 page)</h2>
+  <p class="why">The same look, but each page also shows a small real piece of the app floating on the photo: the next stop, the bin label being scanned, pickups waiting to send. And one extra page before the end: <b>how your account works</b> (your email, the office approves you, then a 6-digit code). Collectors often expect to sign in straight away; this page stops the "why can't I get in?" calls. The orange button carries you through.</p>
+  <div class="row">
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/hero.png);background-position:60% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div>
+        <div class="grow" style="display:flex;align-items:center"><div class="card" style="width:100%;margin-top:40px"><div class="r"><span class="ico"><svg><use href="#pin"/></svg></span><span style="flex:1"><small>Next stop · 2 of 18</small><b>Plot 14, Palm Close</b><span class="meta">Gate on the left · 300 m</span></span></div></div></div>
+        <p class="eye">Built for your daily route</p><h3 class="h">A cleaner street starts with you.</h3><p class="sub">Your stops for the day, in order, with the address and how to get in.</p>
+        <div class="next"><div class="dots" style="margin:0"><span class="on"></span><span></span><span></span><span></span></div><span class="arrow"><svg><use href="#arr"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>1 · Next stop card on the photo.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/scan.jpg);background-position:62% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div>
+        <div class="grow" style="display:flex;align-items:center"><div class="card" style="width:100%;margin-top:40px"><div class="r"><span class="qr"><span class="scanline"></span></span><span style="flex:1"><small>Bin label</small><b>QR-4133 · Plot 14</b><span class="pill"><svg width="12" height="12" style="stroke:#127a3a;fill:none;stroke-width:3"><use href="#ok"/></svg>Pickup saved 07:42</span></span></div></div></div>
+        <p class="eye">One scan, done</p><h3 class="h">Scan the bin. That’s the record.</h3><p class="sub">The time and the place are saved for you.</p>
+        <div class="next"><div class="dots" style="margin:0"><span></span><span class="on"></span><span></span><span></span></div><span class="arrow"><svg><use href="#arr"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>2 · The label being scanned (moving line).</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/abuja.jpg)"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div>
+        <div class="grow" style="display:flex;align-items:center"><div class="card" style="width:100%;margin-top:40px"><div class="r"><span class="ico" style="background:#fdeee6"><svg style="stroke:var(--accent)"><use href="#cloud"/></svg></span><span style="flex:1"><small>No network</small><b>3 pickups waiting</b><span class="meta">They’ll send by themselves</span></span></div></div></div>
+        <p class="eye">Works without network</p><h3 class="h">No network? Keep going.</h3><p class="sub">Pickups wait safely on your phone.</p>
+        <div class="next"><div class="dots" style="margin:0"><span></span><span></span><span class="on"></span><span></span></div><span class="arrow"><svg><use href="#arr"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>3 · Waiting pickups.</figcaption></figure>
+
+    <figure><div class="ph" style="background:var(--night)"><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div>
+        <p class="eye" style="margin-top:44px">Before you start</p><h3 class="h">How your account works</h3>
+        <div class="steps">
+          <div class="st"><span class="n">1</span><div><b>Sign up with your email</b><p>Your own email. We send a 6-digit code to check it.</p></div></div>
+          <div class="st"><span class="n">2</span><div><b>The office approves you</b><p>Usually the same day. We email you when it’s done.</p></div></div>
+          <div class="st"><span class="n">3</span><div><b>Sign in with a code</b><p>No password to remember. A new code each time.</p></div></div>
+        </div><div class="grow"></div>
+        <div class="next"><div class="dots" style="margin:0"><span></span><span></span><span></span><span class="on"></span></div><span class="arrow"><svg><use href="#arr"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>4 · NEW page: how approval works.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/route.jpg);background-position:50% 30%"></div><div class="shade heavy"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span></div><div class="grow"></div>
+        <h3 class="h c">Your next collection starts here.</h3><p class="sub c">Let’s get you ready for the day ahead.</p>
+        <div style="margin-top:22px"><div class="btn go">Create an account</div><div class="btn line">Log in</div></div>
+      </div><div class="home"></div></div><figcaption>5 · Sign-in choice, orange main button.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="dir">
+  <h2>C. The route (new idea)</h2>
+  <p class="why">Instead of dots, the bottom of every page is a route with stops. As the collector swipes, a little SWAS truck drives to the next stop and the road behind it fills green. The last stop is "Start", so finishing the intro feels like finishing a run. Same photos and headlines as A. The most memorable of the three, and it speaks the collector's own language; it takes a bit more work to build.</p>
+  <div class="row">
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/hero.png);background-position:60% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">Stop 1 · Your route</p><h3 class="h">A cleaner street starts with you.</h3><p class="sub">Your stops for the day, in order, with how to get in.</p>
+        <div class="route drive"><span class="line"></span><span class="done"></span><span class="stop ok" style="left:8px"></span><span class="stop" style="left:33.3%"></span><span class="stop" style="left:66.6%"></span><span class="stop" style="left:calc(100% - 8px)"></span><span class="truck" style="left:8px"><svg><use href="#truck"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>1 · The truck drives to stop 2 as you swipe (animated).</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/scan.jpg);background-position:62% 50%"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">Stop 2 · The scan</p><h3 class="h">Scan the bin. That’s the record.</h3><p class="sub">The time and the place are saved for you.</p>
+        <div class="route"><span class="line"></span><span class="done" style="width:calc(33.3% - 8px)"></span><span class="stop ok" style="left:8px"></span><span class="stop ok" style="left:33.3%"></span><span class="stop" style="left:66.6%"></span><span class="stop" style="left:calc(100% - 8px)"></span><span class="truck" style="left:33.3%"><svg><use href="#truck"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>2 · Stop 2.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/abuja.jpg)"></div><div class="shade"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span><span class="skip">Skip</span></div><div class="grow"></div>
+        <p class="eye">Stop 3 · No network</p><h3 class="h">No network? Keep going.</h3><p class="sub">Pickups wait on your phone and send later.</p>
+        <div class="route"><span class="line"></span><span class="done" style="width:calc(66.6% - 8px)"></span><span class="stop ok" style="left:8px"></span><span class="stop ok" style="left:33.3%"></span><span class="stop ok" style="left:66.6%"></span><span class="stop" style="left:calc(100% - 8px)"></span><span class="truck" style="left:66.6%"><svg><use href="#truck"/></svg></span></div>
+      </div><div class="home"></div></div><figcaption>3 · Stop 3.</figcaption></figure>
+
+    <figure><div class="ph"><div class="bg" style="background-image:url(img/route.jpg);background-position:50% 30%"></div><div class="shade heavy"></div><div class="sb">9:41<i>▮▮▮</i></div>
+      <div class="in"><div class="top"><span class="brand"><span class="mark"><svg width="16" height="16"><use href="#logo"/></svg></span>SWAS Collector</span></div><div class="grow"></div>
+        <span class="tick"><svg><use href="#ok"/></svg></span>
+        <h3 class="h c" style="margin-top:16px">Your next collection starts here.</h3><p class="sub c">Route done. Let’s get you ready for the day ahead.</p>
+        <div style="margin-top:20px"><div class="btn go">Create an account</div><div class="btn line">Log in</div></div>
+      </div><div class="home"></div></div><figcaption>4 · Last stop: a mint tick, then sign-in.</figcaption></figure>
+  </div>
+</section>
+
+<div class="note"><b>Worth knowing:</b> collectors can't use the app the moment they sign up; the office has to approve them first. That's why I added the "How your account works" page in B. It can also go into A or C. <b>My pick:</b> B's floating app cards and approval page, with C's route as the progress bar. It's your look, and it shows the work instead of just describing it.</div>
+</body>
+</html>
