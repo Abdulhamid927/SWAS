@@ -14,7 +14,7 @@ export function Waiting({ email, name, onSignIn }: { email: string; name?: strin
         <p className="mt-3 max-w-[330px] text-[15px] leading-relaxed text-ink-2">
           {first ? `Thanks, ${first}. ` : ''}Your email is confirmed. The office will check your sign-up and email you when it’s approved.
         </p>
-        <p className="mt-4 max-w-full rounded-full bg-surface px-4 py-1.5 text-[15px] font-semibold break-all">{maskEmail(email)}</p>
+        <p className="mt-4 max-w-full rounded-full bg-surface px-4 py-1.5 text-[15px] font-semibold break-all lg:bg-sunken">{maskEmail(email)}</p>
         <p className="mt-4 max-w-[330px] text-[14px] leading-relaxed text-ink-2">When you get the email, come back and sign in with this address.</p>
       </div>
       <Button variant="ghost" onClick={onSignIn}>

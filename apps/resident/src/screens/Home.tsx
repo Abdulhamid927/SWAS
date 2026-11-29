@@ -1,4 +1,5 @@
-/* Home: where I live, when the next pickup is, who collects, my bins, and a big way to report a problem. */
+/* Home: where I live, when the next pickup is, who collects, my bins, and a big way to report a problem.
+   On a computer: two columns, the pickups on the left and the collector and bins on the right. */
 import { MapPin, Trash2 } from 'lucide-react'
 import { signOut } from '../api'
 import { useLoad } from '../load'
@@ -18,8 +19,8 @@ export function HomeScreen() {
   const today = todayLagos()
   const month = monthLine(me.month)
   return (
-    <>
-      <header className="mt-2">
+    <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <header className="mt-2 lg:col-start-1 lg:row-start-1 lg:mt-0">
         <p className="text-[15px] font-medium text-ink-2">Hello, {me.resident.firstName}</p>
         <h1 className="mt-0.5 flex items-start gap-1.5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
           <MapPin className="mt-1 size-5 shrink-0 text-brand" />
@@ -27,16 +28,19 @@ export function HomeScreen() {
         </h1>
       </header>
 
-      <Card tone="brand" className="mt-4">
-        <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
-        <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
-      </Card>
+      <div className="flex flex-col lg:col-start-1 lg:row-start-2 lg:mt-6 lg:grid lg:grid-cols-2 lg:gap-4">
+        <Card tone="brand" className="mt-4 lg:mt-0 lg:p-6">
+          <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
+          <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] lg:text-[26px]">{nextPickupLine(me.nextPickup, today)}</p>
+        </Card>
 
-      <Button className="mt-3" onClick={() => go({ page: 'new-report' })}>
-        Report a problem
-      </Button>
+        <Button className="mt-3 lg:mt-0 lg:h-auto lg:min-h-14 lg:rounded-[var(--radius-card)] lg:text-[18px]" onClick={() => go({ page: 'new-report' })}>
+          Report a problem
+        </Button>
+      </div>
 
-      <Card className="mt-3">
+      <div className="flex flex-col lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:block lg:self-start">
+      <Card className="mt-3 lg:mt-0">
         <p className="text-[13px] font-semibold text-ink-2">Your collector</p>
         <p className="mt-0.5 text-[17px] font-semibold">{me.collector}</p>
       </Card>
@@ -59,8 +63,9 @@ export function HomeScreen() {
           ))}
         </ul>
       </Card>
+      </div>
 
-      <Card className="mt-3">
+      <Card className="mt-3 lg:col-start-1 lg:row-start-3 lg:mt-4 lg:self-start lg:p-6">
         <h2 className="text-[17px] font-semibold tracking-[-0.02em]">This month</h2>
         <p className="mt-1 text-[15px] text-ink-2">
           {month.strong && <b className="text-ink">{month.strong}</b>}
@@ -81,9 +86,10 @@ export function HomeScreen() {
         </Button>
       </Card>
 
-      <Button variant="ghost" className="mt-6" onClick={() => void signOut()}>
+      {/* On a computer, Sign out is in the side menu */}
+      <Button variant="ghost" className="mt-6 lg:hidden" onClick={() => void signOut()}>
         Sign out
       </Button>
-    </>
+    </div>
   )
 }

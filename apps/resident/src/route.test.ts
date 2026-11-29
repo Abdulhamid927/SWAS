@@ -1,7 +1,7 @@
 /* Run with: pnpm test (Node's own test runner; it reads TypeScript directly) */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoute } from './route.ts'
+import { navFor, parseRoute } from './route.ts'
 
 test('routes', () => {
   assert.deepEqual(parseRoute('/', ''), { page: 'home' })
@@ -28,4 +28,12 @@ test('bad addresses fall back safely', () => {
   assert.deepEqual(parseRoute('/reports/%E0%A4%A', ''), { page: 'home' })
   assert.deepEqual(parseRoute('/reports/new', '?kind=Missed%20pickup&missedDate=tomorrow'), { page: 'new-report', kind: 'Missed pickup' })
   assert.deepEqual(parseRoute('/reports/new', '?missedDate=2026-11-20'), { page: 'new-report', missedDate: '2026-11-20' })
+})
+
+test('the menu marks the right page', () => {
+  assert.equal(navFor({ page: 'home' }), 'home')
+  assert.equal(navFor({ page: 'pickups' }), 'pickups')
+  assert.equal(navFor({ page: 'reports' }), 'reports')
+  assert.equal(navFor({ page: 'report', id: 'abc' }), 'reports')
+  assert.equal(navFor({ page: 'new-report' }), null)
 })

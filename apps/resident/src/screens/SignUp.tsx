@@ -108,7 +108,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
   }
 
   return (
-    <Screen>
+    <Screen wide>
       <BackBar onBack={toSignIn} label="Back to sign in" />
       <form onSubmit={submit} className="flex flex-1 flex-col">
         <Title sub="Tell us about your home. We’ll email you a 6-digit code to confirm your email, then the office checks your sign-up.">Sign up</Title>

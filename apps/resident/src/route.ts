@@ -97,3 +97,10 @@ export const useRoute = () => useSyncExternalStore(subscribe, current)
 
 /** A small hand-over between screens: the email someone already typed */
 export const carry = { email: '' }
+
+/** Which menu item a screen belongs to (the tabs on a phone, the side menu on a computer). A new report has none. */
+export function navFor(r: Route): 'home' | 'pickups' | 'reports' | null {
+  if (r.page === 'home' || r.page === 'pickups' || r.page === 'reports') return r.page
+  if (r.page === 'report') return 'reports'
+  return null
+}

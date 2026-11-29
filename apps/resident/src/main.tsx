@@ -6,7 +6,7 @@ import { replace, useRoute, type Route } from './route'
 import { HomeScreen } from './screens/Home'
 import { NewReport } from './screens/NewReport'
 import { PickupsScreen } from './screens/Pickups'
-import { ReportDetail, ReportsScreen } from './screens/Reports'
+import { ReportsPage } from './screens/Reports'
 import { Shell } from './screens/Shell'
 import { SignIn } from './screens/SignIn'
 import { SignUp } from './screens/SignUp'
@@ -28,10 +28,11 @@ function Signed({ route }: { route: Route }) {
   switch (route.page) {
     case 'pickups':
       return <PickupsScreen />
+    // One component for both, so on a computer the list stays loaded beside the open report
     case 'reports':
-      return <ReportsScreen />
+      return <ReportsPage id={null} />
     case 'report':
-      return <ReportDetail id={route.id} />
+      return <ReportsPage id={route.id} />
     case 'new-report':
       // A new key per prefill, so a different dispute starts a clean form
       return <NewReport key={`${route.kind}|${route.scanId}|${route.missedDate}|${route.binId}`} prefill={route} />

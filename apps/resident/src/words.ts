@@ -72,3 +72,16 @@ export const REPORT_KINDS: { kind: string; words: string }[] = [
 
 /** These two need a few words from the resident (the server checks the same) */
 export const NOTE_REQUIRED = ['Problem with the collector', 'Safety or something else']
+
+/** The result alone, for the computer table where the time has its own column: "Collected", "Missed", "Couldn’t collect: Gate locked" */
+export function resultWords(d: PickupDay): string {
+  if (d.status === 'collected') return 'Collected'
+  return pickupLine(d)
+}
+
+/** Which bins a pickup day covers, in words. A day is for the whole home, so one bin is named and several are counted. */
+export function binsWords(bins: { wasteType: string; size: string }[]): string {
+  if (bins.length === 0) return ''
+  if (bins.length === 1) return `${bins[0].wasteType}, ${bins[0].size}`
+  return `All ${bins.length} bins`
+}

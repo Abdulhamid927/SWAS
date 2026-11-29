@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { codeFrom, monthLine, nextPickupLine, pickupLine, statusWords, timeLagos, dayWords } from './words.ts'
+import { binsWords, codeFrom, monthLine, nextPickupLine, pickupLine, resultWords, statusWords, timeLagos, dayWords } from './words.ts'
 
 test('pickup words', () => {
   assert.equal(nextPickupLine(null, '2026-11-25'), 'Not scheduled yet. The office will set your pickup days')
@@ -34,4 +34,13 @@ test('this month reads in words, even when nothing is due yet', () => {
 test('a pasted email line gives the 6-digit code', () => {
   assert.equal(codeFrom('Subject: 123456 is your SWAS sign-in code'), '123456')
   assert.equal(codeFrom('12a'), '12')
+})
+
+test('computer table words', () => {
+  assert.equal(resultWords({ date: '2026-11-24', status: 'collected', at: '2026-11-24T08:05:00Z' } as any), 'Collected')
+  assert.equal(resultWords({ date: '2026-11-24', status: 'not_collected', reason: 'Gate locked' } as any), 'Couldn’t collect: Gate locked')
+  assert.equal(resultWords({ date: '2026-11-24', status: 'missed' } as any), 'Missed')
+  assert.equal(binsWords([]), '')
+  assert.equal(binsWords([{ wasteType: 'General', size: '240 L' }]), 'General, 240 L')
+  assert.equal(binsWords([{ wasteType: 'General', size: '240 L' }, { wasteType: 'Recycling', size: '120 L' }]), 'All 2 bins')
 })

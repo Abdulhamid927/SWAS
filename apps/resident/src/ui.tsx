@@ -18,11 +18,15 @@ export function useStatusBar(color: string) {
   }, [color])
 }
 
-/** One phone-width column with room for the notch and the home bar */
-export function Screen({ children, className }: { children: ReactNode; className?: string }) {
+/** One phone-width column with room for the notch and the home bar.
+    On a computer (1024 px and wider) it becomes a centred card on the canvas: a white 480 px card,
+    or for a long form (`wide`) a 640 px column whose sections are cards of their own. */
+export function Screen({ children, className, wide }: { children: ReactNode; className?: string; wide?: boolean }) {
   return (
-    <div className={cx('swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]', className)}>
-      {children}
+    <div className="lg:grid lg:min-h-dvh lg:place-items-center lg:px-6 lg:py-10">
+      <div className={cx('swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] lg:min-h-0', wide ? 'lg:max-w-[640px] lg:p-0' : 'lg:max-w-[480px] lg:rounded-[var(--radius-card)] lg:bg-surface lg:p-10', className)}>
+        {children}
+      </div>
     </div>
   )
 }

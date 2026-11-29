@@ -111,8 +111,10 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
     }
   }
 
+  // On a computer the form (and the thank-you) sits in a centred white card
   if (sent)
     return (
+      <div className="flex flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-[640px] lg:flex-none lg:rounded-[var(--radius-card)] lg:bg-surface lg:p-8">
       <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
         <span className="swas-pop grid size-24 place-items-center rounded-[28px] bg-good-50 text-good">
           <CheckCircle2 className="size-11" strokeWidth={1.6} />
@@ -126,12 +128,13 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
           Back to Home
         </Button>
       </div>
+      </div>
     )
 
   const heading = dispute ? 'This didn’t happen' : missedDay ? 'Report missed pickup' : 'Report a problem'
   return (
-    <>
-      <div className="-ml-2 flex h-12 items-center">
+    <div className="flex flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-[640px] lg:flex-none lg:rounded-[var(--radius-card)] lg:bg-surface lg:p-8">
+      <div className="-ml-2 flex h-12 items-center lg:-mt-4">
         <button type="button" onClick={() => history.back()} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-sunken">
           <ArrowLeft className="size-5" />
         </button>
@@ -197,7 +200,7 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
             <span className="text-[14px] font-semibold">Photo (optional)</span>
             <input ref={input} type="file" accept="image/*" className="sr-only" id="photo" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
             {photo ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-surface p-3">
+              <div className="flex items-center gap-3 rounded-2xl bg-surface p-3 lg:bg-sunken">
                 <Camera className="size-5 shrink-0 text-brand" />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{photo.name}</span>
                 <span className="shrink-0 text-[12px] text-ink-2">{Math.round(photo.blob.size / 1000)} KB</span>
@@ -215,7 +218,7 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
 
         <ErrorNote>{error}</ErrorNote>
 
-        <div className="mt-auto pt-8 pb-2">
+        <div className="mt-auto pt-8 pb-2 lg:pb-0">
           <Button type="submit" disabled={!valid || busy}>
             {busy ? (
               <>
@@ -227,6 +230,6 @@ export function NewReport({ prefill }: { prefill: Prefill }) {
           </Button>
         </div>
       </form>
-    </>
+    </div>
   )
 }
