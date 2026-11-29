@@ -56,7 +56,7 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 - Email: none shown on the website for now; contact messages go to the address set on the server at go-live
 - Address: Garima Plaza, Arab Road, Kubwa, Abuja, Nigeria
 - Hours: open 24 hours, 7 days a week
-- Registering is free; anyone can register, wherever they live
+- Registering is free for now; anyone living anywhere in Abuja can register
 - Details are kept for as long as the person is registered; deleted when they leave or ask
 - AEPB: not mentioned on the website for now, no logo
 
