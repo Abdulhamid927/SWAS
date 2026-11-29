@@ -121,7 +121,7 @@ function Dots({ n, at, onPick }: { n: number; at: number; onPick: (i: number) =>
 /** One still page on a photo: the sign-in choices */
 export function PhotoPage({ photo, pos, children }: { photo: string; pos?: string; children: ReactNode }) {
   return (
-    <div className="swas-screen relative mx-auto flex min-swas-h-screen w-full max-w-[440px] flex-col overflow-hidden bg-[#07120c] text-white">
+    <div className="swas-screen relative mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col overflow-hidden bg-[#07120c] text-white">
       <Photos photos={[{ src: photo, pos }]} at={0} />
       <div className="relative z-10 px-5 pt-[max(14px,env(safe-area-inset-top))]">
         <Brand />

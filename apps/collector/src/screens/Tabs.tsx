@@ -87,7 +87,7 @@ export function SignedIn({ collector }: { collector: Collector }) {
             <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
           </div>
         </div>
-        <button type="button" onClick={() => setFlow({ kind: 'scan' })} aria-label="Scan a bin" className="swas-fab absolute top-0 left-1/2 grid size-[62px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white">
+        <button type="button" onClick={() => setFlow({ kind: 'scan' })} aria-label="Scan a bin" className="swas-fab swas-fab-center absolute top-0 left-1/2 grid size-[62px] place-items-center rounded-full text-white">
           <ScanLine className="size-[27px]" />
         </button>
       </nav>

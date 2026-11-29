@@ -122,7 +122,7 @@ function Field({ label, icon: Icon, children }: { label: string; icon: typeof Ma
     <label className="flex flex-col gap-2">
       <span className="text-[14px] font-semibold">{label}</span>
       <span className="relative">
-        <Icon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-3" />
+        <Icon className="pointer-events-none absolute inset-y-0 left-4 my-auto size-5 text-ink-3" />
         {children}
       </span>
     </label>

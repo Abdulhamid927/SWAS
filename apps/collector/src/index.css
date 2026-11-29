@@ -140,7 +140,11 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   border-radius: 22px 22px 0 0;
 }
 .swas-fab { background: linear-gradient(160deg, #ff8a4f, var(--color-accent)); box-shadow: 0 14px 24px -8px rgb(211 78 21 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.25); }
-.swas-fab:active { transform: translate(-50%, -50%) scale(0.95); }
+.swas-fab:active { transform: scale(0.95); }
+/* The Scan button sits centred on the tab bar's top edge. Plain transform (not Tailwind's translate-*),
+   because the "translate" property only exists from Chrome 104 and would leave it off-centre on older phones. */
+.swas-fab-center { transform: translate(-50%, -50%); }
+.swas-fab-center:active { transform: translate(-50%, -50%) scale(0.95); }
 
 /* Full-screen heights that also work on older phone browsers. "dvh" only exists from Chrome 108 /
    Safari 15.4; without it the height is ignored and a screen shrinks to half, with white below.
