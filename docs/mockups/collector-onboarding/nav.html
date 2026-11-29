@@ -132,17 +132,19 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 
 /* ---------- variant 1: notched bar, Scan sits in a cut-out above the bar ---------- */
-.v1{position:absolute;left:0;right:0;bottom:0;height:92px;z-index:5;filter:drop-shadow(0 -8px 24px rgba(6,59,25,.12))}
+.v1{position:absolute;left:0;right:0;bottom:0;height:92px;z-index:5;filter:drop-shadow(0 -10px 26px rgba(0,0,0,.35))}
 .v1 svg.shape{position:absolute;inset:0;width:100%;height:100%}
 .v1 .items{position:absolute;left:0;right:0;bottom:22px;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:end}
-.v1 .it{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#8a948d;position:relative}
+.v1 .it{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);position:relative}
 .v1 .it svg{width:22px;height:22px}
-.v1 .it.on{color:var(--brand)}
+.v1 .it.on{color:var(--mint)}
 .v1 .it.on::before{content:"";position:absolute;top:-12px;width:18px;height:3px;border-radius:3px;background:var(--accent)}
 .v1 .fab{position:absolute;left:50%;bottom:50px;width:62px;height:62px;margin-left:-31px;border-radius:50%;background:linear-gradient(160deg,#ff8a4f,var(--accent));display:grid;place-items:center;color:#fff;box-shadow:0 14px 24px -8px rgba(211,78,21,.8)}
 .v1 .fab svg{width:27px;height:27px}
 .v1 .fab::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(255,122,61,.5);animation:halo 2.4s ease-out infinite}
-.v1 .cap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--accent)}
+.v1 .cap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:11px;font-weight:700;color:#ff8a4f}
+.v1 .bd{border-color:#07120c}
+.h1 .home{background:rgba(255,255,255,.6)}
 .v1 .bd,.v2 .bd,.v3 .bd{position:absolute;top:-5px;left:calc(50% + 5px);min-width:17px;height:17px;border-radius:9px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid #fff}
 
 /* ---------- variant 2: split, a 4-tab pill plus a separate Scan button ---------- */
@@ -183,7 +185,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </svg>
 <header><h1>The tab bar: three layouts</h1><p>Five places: Home, Activity, <b>Scan</b>, Map (where you are, on a full map) and Profile. In all three, Scan stays clear of the other icons, every tab has its name under it, and the icons are evenly spaced. The rest of the screen is unchanged.</p></header>
 <div class="row">
-<figure><div class="ph "><div class="scr">
+<figure><div class="ph h1"><div class="scr">
   <div class="sb">9:41<span>▮▮▮</span></div>
   <div class="hero">
     <div class="hrow"><div><p class="date">Sunday 29 November</p><p class="hi">Good evening, Amina</p></div><div class="av">AY</div></div>
@@ -206,7 +208,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
     </div>
   </div>
 </div>
-<div class="v1"><svg class="shape" viewBox="0 0 300 92" preserveAspectRatio="none"><path d="M0 22 Q0 14 8 14 H100 C108 14 110 16 113 22 A38 38 0 0 0 187 22 C190 16 192 14 200 14 H292 Q300 14 300 22 V92 H0 Z" fill="#fff"/></svg><span class="fab"><svg class="i"><use href="#scan"/></svg></span><div class="items"><span class="it on"><svg class="i"><use href="#home"/></svg>Home</span><span class="it"><svg class="i"><use href="#act"/></svg>Activity<span class="bd">3</span></span><span></span><span class="it"><svg class="i"><use href="#pin"/></svg>Map</span><span class="it"><svg class="i"><use href="#me"/></svg>Profile</span></div><span class="cap">Scan</span></div><div class="home"></div></div><figcaption><b>1. Cut-out.</b> A white bar with a smooth notch; the orange Scan button sits in the notch, fully above the icons. Two tabs each side, equal spacing, an orange line over the tab you are on. The classic "big action in the middle" done cleanly.</figcaption></figure>
+<div class="v1"><svg class="shape" viewBox="0 0 300 92" preserveAspectRatio="none"><path d="M0 22 Q0 14 8 14 H100 C108 14 110 16 113 22 A38 38 0 0 0 187 22 C190 16 192 14 200 14 H292 Q300 14 300 22 V92 H0 Z" fill="#07120c"/><path d="M8 14 H100 C108 14 110 16 113 22 A38 38 0 0 0 187 22 C190 16 192 14 200 14 H292" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1"/></svg><span class="fab"><svg class="i"><use href="#scan"/></svg></span><div class="items"><span class="it on"><svg class="i"><use href="#home"/></svg>Home</span><span class="it"><svg class="i"><use href="#act"/></svg>Activity<span class="bd">3</span></span><span></span><span class="it"><svg class="i"><use href="#pin"/></svg>Map</span><span class="it"><svg class="i"><use href="#me"/></svg>Profile</span></div><span class="cap">Scan</span></div><div class="home"></div></div><figcaption><b>1. Cut-out, dark.</b> A deep night-green bar (the same colour as the top of Home) with a smooth notch; the orange Scan button sits in the notch, fully above the icons. Two tabs each side, equal spacing, the tab you are on lights up mint with an orange line above it. The classic "big action in the middle" done cleanly.</figcaption></figure>
 <figure><div class="ph "><div class="scr">
   <div class="sb">9:41<span>▮▮▮</span></div>
   <div class="hero">
@@ -256,5 +258,5 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </div>
 <div class="v3"><span class="it on"><svg class="i"><use href="#home"/></svg>Home</span><span class="it"><svg class="i"><use href="#act"/></svg>Activity<span class="bd">3</span></span><span class="fab"><i></i><svg class="i"><use href="#scan"/></svg>Scan</span><span class="it"><svg class="i"><use href="#pin"/></svg>Map</span><span class="it"><svg class="i"><use href="#me"/></svg>Profile</span></div><div class="home"></div></div><figcaption><b>3. Docked.</b> A calm white bar fixed to the bottom. Scan is a wide green button in the middle of the bar (not raised), with a small orange light. Quiet and very easy to read in sunlight.</figcaption></figure>
 </div>
-<div class="note"><b>My pick: 2 (Split).</b> Collectors hold the phone in one hand at the gate; Scan on the right sits right under the thumb, and the tabs have plenty of room with no overlap. 1 is the most familiar; 3 is the quietest.</div>
+<div class="note"><b>Chosen: 1, Cut-out, in the dark theme.</b> The dark bar matches the night-green top of Home, so the screen is framed in the same colour top and bottom, and the orange Scan button stands out even more. 2 and 3 are kept here for reference.</div>
 </body></html>
