@@ -20,7 +20,7 @@ Last updated: 29 November 2026
 | Map | OpenStreetMap (the boss chose this; Google Maps is on hold) |
 | Office (shown on the public website) | Garima Plaza, Arab Road, Kubwa, Abuja, Nigeria |
 | Office phone and WhatsApp | +234 702 551 5771 |
-| Office email (public website and contact messages) | info@urbanice.com |
+| Office email on the public website | none for now (contact form only) |
 | Office hours | 24 hours, 7 days a week |
 
 **How it works**
@@ -182,7 +182,7 @@ Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the
    - Later: Stage 2 (photo on "Done" for office jobs in the collector app, and the rest of the spec's Stage 2).
 6. **After the merge:** build the **residents dashboard** and the **collectors dashboard** (the spec's three role-based dashboards: Admin, Collector, User).
 7. Household registration screens (batch 3).
-8. **Public SWAS website** at swaswaste.com: designs approved 29 Nov 2026 (mockups in `docs/mockups/`), build plan ready, not built or published yet (branch `public-site`). Design and plan: `docs/superpowers/specs/2026-11-29-public-website-design.md`, `docs/superpowers/plans/2026-11-29-public-website.md`. Decided: registering is free; anyone can register, wherever they live; details kept while registered; AEPB may be named and its logo used; header has "Admin login" (admin.swaswaste.com) and "Resident login"; the website uses the dashboard logo. Still needed: the AEPB logo file; own photos later.
+8. **Public SWAS website** at swaswaste.com: designs approved 29 Nov 2026 (mockups in `docs/mockups/`), build plan ready, not built or published yet (branch `public-site`). Design and plan: `docs/superpowers/specs/2026-11-29-public-website-design.md`, `docs/superpowers/plans/2026-11-29-public-website.md`. Decided: registering is free; anyone can register, wherever they live; details kept while registered; no AEPB name or logo on the website for now; no email shown; header has "Admin login" (admin.swaswaste.com) and "Resident login"; the website uses the dashboard logo ("by Urbanice"). Still needed: the email address for contact messages (set on the server at go-live); own photos later.
 9. Update `docs/PILOT_PLAN.md` and `docs/DECISIONS.md` with the recent decisions.
 
 **Renewal dates to remember**

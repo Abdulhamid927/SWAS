@@ -32,13 +32,13 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 
 ## Pages and sections
 
-**Header (all pages):** the same logo as the admin dashboard and collector app (green square with a white leaf and an orange dot, "SWAS", "by Urbanice · AEPB"), Home / About / How it works / Contact, "Admin login", "Resident login", "Register" button. On a phone: a menu button. If the resident is signed in, "Resident login" becomes "My dashboard".
+**Header (all pages):** the same logo as the admin dashboard and collector app (green square with a white leaf and an orange dot, "SWAS", "by Urbanice"), Home / About / How it works / Contact, "Admin login", "Resident login", "Register" button. On a phone: a menu button. If the resident is signed in, "Resident login" becomes "My dashboard".
 
 **Footer (all pages):** short description, page links, Register / Log in / Privacy, office contact details, © line, big SWAS wordmark.
 
 **Home** (`home-v3`, 11 sections): hero ("Did the truck come today? Now you'll know.", slow drift, words rise in, a scan pulse and a pickup alert); a statement that lights up word by word as you scroll; the missed week (pinned: Monday to Friday of a missed pickup, then "With SWAS"); sourced Abuja numbers rolling in like a meter; one scan, up close (pinned zoom into the bin label, what the scan records); four step cards that stack; the dashboard on a phone that tilts with the mouse; report a problem (list with a photo that follows the cursor); a sample collection round on a map (one missed house, then fixed, with Replay); impact (live counters or confident lines); closing line "Your street, on the record." filled with a photo, with Register / How it works.
 
-**About** (7 sections): masthead "Clean streets start with a record." with a picture that opens as you scroll; the belief in one sentence with small pictures inside the words; the story in four chapters, moving sideways as you scroll (a plain list on phones); what we won't compromise on (four tiles); one home, three views (what the resident, the collector and the office each see; the collector's view hides name, phone and reports); built in Abuja, for Abuja (Urbanice Firm Ltd.; AEPB named only if AEPB agrees); register section ("Live numbers appear here once 500 households have joined.").
+**About** (7 sections): masthead "Clean streets start with a record." with a picture that opens as you scroll; the belief in one sentence with small pictures inside the words; the story in four chapters, moving sideways as you scroll (a plain list on phones); what we won't compromise on (four tiles); one home, three views (what the resident, the collector and the office each see; the collector's view hides name, phone and reports); built in Abuja, for Abuja (Urbanice Firm Ltd.; AEPB not mentioned for now); register section ("Live numbers appear here once 500 households have joined.").
 
 **How it works** (7 sections): hero with a truck driving the route; the journey with a phone that changes screen as each step scrolls by; one scan, one receipt (what a scan records); when something goes wrong (sample report conversation and status tracker); "days since the pickup" checker for the 7-day rule; questions and answers in two columns; register banner.
 
@@ -53,15 +53,15 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 
 ## Office details (from Innocent, 29 Nov 2026)
 - Phone and WhatsApp: +234 702 551 5771
-- Email: info@urbanice.com (also where contact messages go)
+- Email: none shown on the website for now; contact messages go to the address set on the server at go-live
 - Address: Garima Plaza, Arab Road, Kubwa, Abuja, Nigeria
 - Hours: open 24 hours, 7 days a week
 - Registering is free; anyone can register, wherever they live
 - Details are kept for as long as the person is registered; deleted when they leave or ask
-- AEPB may be named and its logo used
+- AEPB: not mentioned on the website for now, no logo
 
 ## Still needed from Innocent
-The AEPB logo file (the website shows the name in text until then). His own photos later; the AI and free pictures are used until then.
+The office email to receive contact messages (set on the server at go-live). His own photos later; the AI and free pictures are used until then.
 
 ## Going live (only after Innocent says "publish")
 Database copy and Hostinger snapshot → update the server (build site, move the dashboard, Caddy blocks for swaswaste.com, www and resident) → check with the server's address directly before DNS → Innocent changes the NairaHost `@` and `www` A records to 189.105.32.173 → certificates issue automatically → check the site, register a test household, check email still arrives at the company mailbox.
