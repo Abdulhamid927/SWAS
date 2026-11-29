@@ -1143,7 +1143,7 @@ describe('residents: self sign-up and approval', () => {
     assert.equal(labels.rows.length, 1)
     assert.equal(labels.rows[0].printed_at, null)
     assert.match(mailer.sent.at(-1)!.subject, /You’re approved/)
-    assert.match(mailer.sent.at(-1)!.text, /https:\/\/resident\.swaswaste\.com/)
+    assert.match(mailer.sent.at(-1)!.text, /https:\/\/swaswaste\.com\/login/)
     const audit = await db.one<any>(`select action, entity from audit_log order by id desc limit 1`)
     assert.equal(audit.action, 'resident.approve')
     assert.equal(audit.entity, 'resident_account')
@@ -2188,5 +2188,61 @@ describe('profile pictures', () => {
     const m = await map()
     assert.equal(m.resident[accountId], undefined)
     assert.equal(m.household[hid], undefined)
+  })
+})
+
+describe('public website: counters and contact messages', () => {
+  test('counters on a small database are all hidden, and cached for 10 minutes', async () => {
+    const r = await call('/res/stats')
+    assert.equal(r.status, 200)
+    assert.deepEqual(r.data, { households: null, pickups: null, answered: null, verifiedPct: null, replyHours: null })
+    assert.equal(r.res.headers.get('cache-control'), 'public, max-age=600')
+  })
+
+  const msg = { name: 'Ngozi Test', email: 'ngozi.test@example.com', phone: '08000000000', topic: 'missed', message: 'The truck did not come to Palm Close today.' }
+  const saved = async () => (await db.one<{ n: number }>('select count(*)::int as n from contact_messages'))!.n
+
+  test('a valid message is saved and shows in notifications', async () => {
+    const r = await call('/res/contact', { body: msg })
+    assert.equal(r.status, 200)
+    assert.deepEqual(r.data, { ok: true })
+    assert.equal(await saved(), 1)
+    const ev = await db.one<{ title: string; detail: string }>(`select title, detail from events where kind = 'website' order by id desc limit 1`)
+    assert.equal(ev!.title, 'New message from the website')
+    assert.match(ev!.detail, /Ngozi Test \(ngozi\.test@example\.com\): The truck/)
+  })
+
+  test('the hidden trap field: answered ok, nothing saved', async () => {
+    const r = await call('/res/contact', { body: { ...msg, website: 'http://spam.example' } })
+    assert.equal(r.status, 200)
+    assert.equal(await saved(), 1)
+  })
+
+  test('a too-short message is refused', async () => {
+    const r = await call('/res/contact', { body: { ...msg, message: 'Hi' } })
+    assert.equal(r.status, 400)
+    assert.equal(await saved(), 1)
+  })
+
+  test('the 6th message in an hour from one connection is refused', async () => {
+    for (let i = 0; i < 4; i++) assert.equal((await call('/res/contact', { body: msg })).status, 200)
+    assert.equal(await saved(), 5)
+    const r = await call('/res/contact', { body: msg })
+    assert.equal(r.status, 429)
+    assert.equal(r.data.code, 'too_many')
+    assert.equal(await saved(), 5)
+  })
+})
+
+describe('resident emails point to swaswaste.com', () => {
+  test('approved, rejected, instructions and code emails', async () => {
+    const { residentApprovedEmail, residentRejectedEmail, residentInstructionsEmail, codeEmail } = await import('../mailer')
+    for (const m of [residentApprovedEmail('a@example.com', 'Ada Test'), residentRejectedEmail('a@example.com', 'Ada Test', 'Address not found'), residentInstructionsEmail('a@example.com', 'Ada Test')]) {
+      assert.match(m.text + m.html, /https:\/\/swaswaste\.com\/(login|register)/)
+      assert.doesNotMatch(m.text + m.html, /resident\.swaswaste\.com/)
+      assert.doesNotMatch(m.text + m.html, /pilot/i)
+    }
+    const c = codeEmail('a@example.com', 'Ada Test', '123456', 10, 'sign-in', 'resident')
+    assert.doesNotMatch(c.text + c.html, /pilot/i)
   })
 })

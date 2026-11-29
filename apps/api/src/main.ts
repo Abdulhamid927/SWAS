@@ -44,7 +44,7 @@ async function main() {
   const dir = join(ROOT, 'data', demo ? 'demo' : 'pilot')
   const db = await Db.open(url ? { url } : { dir })
   await ensureAdmin(db)
-  const cfg = new Config(process.env.SWAS_STORAGE_DIR ?? join(ROOT, 'storage', demo ? 'demo' : 'pilot'), undefined, undefined, undefined, demo ? 'demo' : 'pilot')
+  const cfg = new Config(process.env.SWAS_STORAGE_DIR ?? join(ROOT, 'storage', demo ? 'demo' : 'pilot'), undefined, undefined, undefined, demo ? 'demo' : 'pilot', process.env.CONTACT_TO || undefined)
   // Sign-in codes: real email when configured; on a dev PC they go to OUTBOX.txt
   let mailer: Mailer
   if (process.env.RESEND_API_KEY) {

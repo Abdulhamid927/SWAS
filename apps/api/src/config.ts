@@ -11,5 +11,7 @@ export class Config {
     readonly duplicateRadiusM = 20,
     /** Which data this server holds, shown on the dashboard: real pilot data or fictional demo data */
     readonly dataset: 'pilot' | 'demo' = 'pilot',
+    /** Where messages from the public website's contact form are emailed (CONTACT_TO on the server); unset = saved and shown in notifications only */
+    readonly contactTo?: string,
   ) {}
 }

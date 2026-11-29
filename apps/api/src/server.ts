@@ -23,6 +23,7 @@ import { FacesController } from './controllers/faces.controller'
 import { HouseholdsController } from './controllers/households.controller'
 import { MiscController } from './controllers/misc.controller'
 import { ResidentController } from './controllers/resident.controller'
+import { SiteController } from './controllers/site.controller'
 import { Db } from './db'
 import { Mailer, MemoryMailer } from './mailer'
 
@@ -31,7 +32,7 @@ class ApiModule {
   static with(db: Db, cfg: Config, mailer: Mailer): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, ResidentController, CollectorsController, FacesController, HouseholdsController, BinsController, CollectionsController, MiscController],
+      controllers: [AuthController, AdminsController, AuditController, ReviewController, ContractorsController, AppController, ResidentController, SiteController, CollectorsController, FacesController, HouseholdsController, BinsController, CollectionsController, MiscController],
       providers: [{ provide: Db, useValue: db }, { provide: Config, useValue: cfg }, { provide: Mailer, useValue: mailer }, AuthService, AdminGuard, CollectorGuard, ResidentGuard, { provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
     }
   }
@@ -42,6 +43,8 @@ export async function createServer(db: Db, cfg: Config, opts: { logger?: boolean
   app.useBodyParser('json', { limit: '2mb' })
   app.use(cookieParser())
   app.disable('x-powered-by')
+  // Behind Caddy on the same machine: take the visitor's address from Caddy's X-Forwarded-For (used by the contact form's hourly limit)
+  app.set('trust proxy', 'loopback')
   // Basic browser-safety headers on every response
   app.use((_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')

@@ -15,6 +15,8 @@ export interface Mail {
   subject: string
   text: string
   html: string
+  /** Replies go here instead of the sender (website contact messages) */
+  replyTo?: string
 }
 
 export abstract class Mailer {
@@ -52,11 +54,17 @@ export class ResendMailer extends Mailer {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: this.from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+      body: JSON.stringify({ from: this.from, to: [m.to], subject: m.subject, text: m.text, html: m.html, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
     })
     if (!res.ok) throw new Error(`Email not sent (Resend ${res.status})`)
   }
 }
+
+/** Residents sign in and register on the public website */
+const SIGN_IN = 'https://swaswaste.com/login'
+const REGISTER = 'https://swaswaste.com/register'
+const RES_HEAD = 'SWAS'
+const RES_FOOT = 'SWAS · Urbanice Firm Ltd., Abuja'
 
 const esc = (s: string) => s.replace(/[<>&"]/g, '')
 
@@ -69,14 +77,14 @@ export function codeEmail(to: string, name: string, code: string, minutes: numbe
   return {
     to,
     subject: purpose === 'verify' ? `${code} confirms your SWAS email` : `${code} is your SWAS sign-in code`,
-    text: `Hello ${first},\n\nYour SWAS ${product} ${what} is ${code}. It expires in ${minutes} minutes.\n\nIf you didn't ask for this code, you can ignore this email.\n\nUrbanice · AEPB waste collection pilot`,
+    text: `Hello ${first},\n\nYour SWAS ${product} ${what} is ${code}. It expires in ${minutes} minutes.\n\nIf you didn't ask for this code, you can ignore this email.\n\n${app === 'resident' ? RES_FOOT : 'Urbanice · AEPB waste collection pilot'}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
-<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">${app === 'resident' ? RES_HEAD : 'SWAS · AEPB pilot'}</p>
 <p style="margin:0 0 8px">Hello ${esc(first)},</p>
 <p style="margin:0 0 16px">Your SWAS ${product} ${what} is:</p>
 <p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:0 0 16px;color:#063B19">${code}</p>
 <p style="margin:0 0 16px;color:#545c57">It expires in ${minutes} minutes. If you didn't ask for this code, you can ignore this email.</p>
-<p style="font-size:12px;color:#7c847f;margin:0">Urbanice · AEPB waste collection pilot</p></div>`,
+<p style="font-size:12px;color:#7c847f;margin:0">${app === 'resident' ? RES_FOOT : 'Urbanice · AEPB waste collection pilot'}</p></div>`,
   }
 }
 
@@ -131,18 +139,18 @@ Urbanice Firm Ltd. · AEPB waste collection pilot`,
 /** Sent when the office approves a resident's sign-up: how to sign in, and that the labels are coming */
 export function residentApprovedEmail(to: string, name: string): Mail {
   const first = name.split(/\s+/)[0]
-  const link = 'https://resident.swaswaste.com'
+  const link = SIGN_IN
   return {
     to,
     subject: 'You’re approved. Your SWAS labels are on the way',
-    text: `Hello ${first},\n\nThe office approved your SWAS sign-up. Your bin labels are on the way.\n\nSign in with this email at ${link}. We will send you a 6-digit code each time.\n\nUrbanice Firm Ltd. · AEPB waste collection pilot`,
+    text: `Hello ${first},\n\nThe office approved your SWAS sign-up. Your bin labels are on the way.\n\nSign in with this email at ${link}. We will send you a 6-digit code each time.\n\n${RES_FOOT}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
-<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">${RES_HEAD}</p>
 <p style="margin:0 0 8px">Hello ${esc(first)},</p>
 <p style="margin:0 0 16px">The office approved your SWAS sign-up. Your bin labels are on the way.</p>
 <p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#063B19;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Sign in</a></p>
 <p style="margin:0 0 16px;color:#545c57;font-size:13px">Use this email address. We will send you a 6-digit code each time.</p>
-<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+<p style="font-size:12px;color:#7c847f;margin:0">${RES_FOOT}</p></div>`,
   }
 }
 
@@ -152,20 +160,20 @@ export function residentRejectedEmail(to: string, name: string, reason: string):
   return {
     to,
     subject: 'We couldn’t approve your SWAS sign-up',
-    text: `Hello ${first},\n\nWe couldn’t approve your SWAS sign-up: ${reason}\n\nYou can sign up again with corrected details at https://resident.swaswaste.com, or ask the office.\n\nUrbanice Firm Ltd. · AEPB waste collection pilot`,
+    text: `Hello ${first},\n\nWe couldn’t approve your SWAS sign-up: ${reason}\n\nYou can sign up again with corrected details at ${REGISTER}, or ask the office.\n\n${RES_FOOT}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
-<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">${RES_HEAD}</p>
 <p style="margin:0 0 8px">Hello ${esc(first)},</p>
 <p style="margin:0 0 16px">We couldn’t approve your SWAS sign-up: <b>${esc(reason)}</b></p>
-<p style="margin:0 0 16px;color:#545c57;font-size:13px">You can sign up again with corrected details at https://resident.swaswaste.com, or ask the office.</p>
-<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+<p style="margin:0 0 16px;color:#545c57;font-size:13px">You can sign up again with corrected details at ${REGISTER}, or ask the office.</p>
+<p style="font-size:12px;color:#7c847f;margin:0">${RES_FOOT}</p></div>`,
   }
 }
 
 /** Sent when the team asks to send a resident the way in: where to sign in, and that they use this email */
 export function residentInstructionsEmail(to: string, name: string): Mail {
   const first = name.split(/\s+/)[0]
-  const link = 'https://resident.swaswaste.com'
+  const link = SIGN_IN
   return {
     to,
     subject: 'How to sign in to your SWAS residents’ dashboard',
@@ -175,13 +183,36 @@ The SWAS team set up your residents’ dashboard, where you can see your collect
 
 Sign in with this email at ${link}. We will send you a 6-digit code each time, so there is no password to remember.
 
-Urbanice Firm Ltd. · AEPB waste collection pilot`,
+${RES_FOOT}`,
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#121714">
-<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS · AEPB pilot</p>
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">${RES_HEAD}</p>
 <p style="margin:0 0 8px">Hello ${esc(first)},</p>
 <p style="margin:0 0 16px">The SWAS team set up your residents’ dashboard, where you can see your collection days and report problems.</p>
 <p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#063B19;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">Sign in</a></p>
 <p style="margin:0 0 16px;color:#545c57;font-size:13px">Use this email address. We will send you a 6-digit code each time, so there is no password to remember.</p>
-<p style="font-size:12px;color:#7c847f;margin:0">Urbanice Firm Ltd. · AEPB waste collection pilot</p></div>`,
+<p style="font-size:12px;color:#7c847f;margin:0">${RES_FOOT}</p></div>`,
+  }
+}
+
+/** A message from the public website's contact form, sent to the office (CONTACT_TO); replying answers the sender */
+export function contactEmail(to: string, m: { name: string; email: string; phone?: string | null; topic: string; message: string }): Mail {
+  const topic = ({ register: 'Registering', missed: 'A missed pickup', bin: 'My bin or label', other: 'Something else' } as Record<string, string>)[m.topic] ?? m.topic
+  return {
+    to,
+    replyTo: m.email,
+    subject: `Website message: ${topic} (${m.name})`,
+    text: `From: ${m.name} <${m.email}>${m.phone ? `
+Phone: ${m.phone}` : ''}
+About: ${topic}
+
+${m.message}
+
+Reply to this email to answer ${m.name}. It is also in the dashboard's notifications.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#121714">
+<p style="font-size:13px;font-weight:bold;color:#063B19;margin:0 0 16px">SWAS website message</p>
+<p style="margin:0 0 4px"><b>${esc(m.name)}</b> &lt;${esc(m.email)}&gt;${m.phone ? ` · ${esc(m.phone)}` : ''}</p>
+<p style="margin:0 0 16px;color:#545c57">About: ${esc(topic)}</p>
+<p style="margin:0 0 16px;white-space:pre-wrap">${esc(m.message)}</p>
+<p style="font-size:12px;color:#7c847f;margin:0">Reply to this email to answer ${esc(m.name)}. It is also in the dashboard's notifications.</p></div>`,
   }
 }

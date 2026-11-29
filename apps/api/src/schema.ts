@@ -386,4 +386,17 @@ create index report_replies_report on report_replies (report_id, at)
 alter table photos drop constraint photos_owner_type_check;--;
 alter table photos add constraint photos_owner_type_check check (owner_type in ('property', 'bin', 'report', 'report_after', 'admin_face', 'collector_face', 'resident_face'))
 `,
+  /* 13: messages sent from the public website's contact form */ `
+create table contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  phone text,
+  topic text not null check (topic in ('register', 'missed', 'bin', 'other')),
+  message text not null,
+  ip text,
+  created_at timestamptz not null default now()
+);--;
+create index contact_messages_time on contact_messages (created_at)
+`,
 ]
