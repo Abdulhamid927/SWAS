@@ -1,6 +1,7 @@
 """Builds the inner-page mockups from src/<page>.html: adds the head, menu, footer and scripts.
 Run from docs/mockups:  python shared/build.py
-In the page files, {{p:ID:W}} becomes a Pexels picture link (ID, width)."""
+In the page files, {{p:ID:W}} becomes a Pexels picture link (ID, width)
+and {{i:name}} becomes shared/img/name.jpg."""
 import re, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -36,6 +37,7 @@ def nav(active, dark):
 for out, (src, active, title) in PAGES.items():
     body = (ROOT / 'src' / src).read_text(encoding='utf-8')
     body = re.sub(r'\{\{p:(\d+):(\d+)\}\}', pic, body)
+    body = re.sub(r'\{\{i:([a-z0-9-]+)\}\}', r'../shared/img/\1.jpg', body)  # our own AI pictures
     dark = '<!-- light-top -->' in body  # pages without a photo hero get a dark menu on white
     body = body.replace('{{nav}}', nav(active, dark))
     html = f'''<!doctype html>
@@ -48,6 +50,7 @@ for out, (src, active, title) in PAGES.items():
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/site.css">
 <link rel="stylesheet" href="../shared/inner.css">
+<link rel="stylesheet" href="../shared/v2.css">
 </head>
 <body>
 {SVG}
@@ -55,6 +58,7 @@ for out, (src, active, title) in PAGES.items():
 {FOOTER}
 <script src="../shared/site.js"></script>
 <script src="../shared/inner.js"></script>
+<script src="../shared/v2.js"></script>
 </body>
 </html>
 '''

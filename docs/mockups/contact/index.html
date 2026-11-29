@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/site.css">
 <link rel="stylesheet" href="../shared/inner.css">
+<link rel="stylesheet" href="../shared/v2.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -15,81 +16,93 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
-<!-- 1. HERO + WAYS TO REACH US -->
-<header class="hero inner" style="height:72vh;min-height:560px">
-  <img class="cover" src="https://images.pexels.com/photos/18396802/pexels-photo-18396802.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Two waste bins beside a white wall under a blue sky" style="object-position:60% 60%">
-  <nav class="topnav"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><ul><li><a href="../home-v2/index.html">Home</a></li><li><a href="../about/index.html">About</a></li><li><a href="../how-it-works/index.html">How it works</a></li><li><a class=on href="../contact/index.html">Contact</a></li></ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>
-  <div class="copy" style="bottom:140px">
-    <span class="crumb glass">Contact</span>
-    <h1>Talk to a real person at the office.</h1>
-    <p class="sub">A question about registering, a missed pickup, or something else? We read every message and reply.</p>
+<!-- light-top -->
+<nav class="topnav dark"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><ul><li><a href="../home-v2/index.html">Home</a></li><li><a href="../about/index.html">About</a></li><li><a href="../how-it-works/index.html">How it works</a></li><li><a class=on href="../contact/index.html">Contact</a></li></ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>
+
+<!-- 1. HERO: big words, an "office open" light, and a sample reply -->
+<header class="chero">
+  <div class="tx">
+    <span class="status" data-status><i></i><span data-status-text>The office is open now</span></span>
+    <h1>Talk<br>to us.</h1>
+    <p class="sub">A missed pickup, a broken bin, a question about registering. A real person at the office reads every message.</p>
+  </div>
+  <div class="ph">
+    <img class="cover" src="../shared/img/office.jpg" alt="A quiet office desk by a window, a laptop showing a map">
+    <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="reply"><span class="av">SW</span><div><b>SWAS office</b> <small>Today, 9:02 am</small><p>Thanks for telling us. We’ve sent a collector back to your street today.</p></div></div>
   </div>
 </header>
+
 <div class="wrap">
-  <div class="ways">
-    <div class="way rv"><span class="ic">☏</span><small>Call or WhatsApp</small><b>[office phone]</b><a class="go" href="#">Call now →</a></div>
-    <div class="way rv"><span class="ic">✉</span><small>Email</small><b>[office email]</b><a class="go" href="#">Write to us →</a></div>
-    <div class="way rv"><span class="ic">⌖</span><small>Visit</small><b>[office address]</b><a class="go" href="#map">See the map →</a></div>
-    <div class="way rv"><span class="ic">◷</span><small>Opening hours</small><b>[office hours]</b><a class="go" href="#form">Or send a message →</a></div>
+  <!-- 2. WAYS TO REACH US: big rows -->
+  <div class="lines">
+    <a class="line" href="#"><span>Call the office</span><b>[office phone]</b><span class="arr"><svg><use href="#arrow"/></svg></span></a>
+    <a class="line" href="#"><span>WhatsApp</span><b>[WhatsApp number]</b><span class="arr"><svg><use href="#arrow"/></svg></span></a>
+    <a class="line" href="#"><span>Email</span><b>[office email]</b><span class="arr"><svg><use href="#arrow"/></svg></span></a>
+    <a class="line" href="#visit"><span>Visit</span><b>[office address]</b><span class="arr"><svg><use href="#arrow"/></svg></span></a>
   </div>
 </div>
 
-<!-- 2. FORM + WHAT HAPPENS NEXT -->
-<section class="sec" id="form"><div class="wrap">
-  <div class="headrow rv"><div><div class="eyebrow">Send a message</div><p class="statement"><span>Tell us what you need.</span> We’ll reply by email.</p></div></div>
-  <div class="formgrid">
-    <form class="card rv" novalidate>
+<!-- 3. SEND A MESSAGE: pick what it's about first -->
+<section class="sec"><div class="wrap">
+  <p class="statement"><span>Or write to us.</span> First, what’s it about?</p>
+  <div class="pick" role="group" aria-label="What your message is about">
+    <button class="opt" type="button" data-topic="missed" aria-pressed="true"><img class="cover" src="../shared/img/truck.jpg" alt=""><span class="chk">✓</span><span class="t"><b>A missed pickup</b><small>The truck didn’t come</small></span></button>
+    <button class="opt" type="button" data-topic="bin" aria-pressed="false"><img class="cover" src="../shared/img/bin.jpg" alt=""><span class="chk">✓</span><span class="t"><b>My bin or label</b><small>Broken, lost or torn</small></span></button>
+    <button class="opt" type="button" data-topic="register" aria-pressed="false"><img class="cover" src="../shared/img/gate.jpg" alt=""><span class="chk">✓</span><span class="t"><b>Registering</b><small>Before or after you sign up</small></span></button>
+    <button class="opt" type="button" data-topic="other" aria-pressed="false"><img class="cover" src="../shared/img/estate.jpg" alt=""><span class="chk">✓</span><span class="t"><b>Something else</b><small>Ideas, partners, press</small></span></button>
+  </div>
+  <div class="compose">
+    <form data-form>
+      <h3 data-hint-title>A missed pickup</h3>
+      <p class="hint" data-hint>Already registered? <a href="#">Log in and report it</a> instead. It goes to the same office, and you can follow the reply on your dashboard.</p>
       <div class="f2">
-        <div class="field"><label for="n">Your name</label><input id="n" autocomplete="name" placeholder="Amaka Obi"></div>
-        <div class="field"><label for="e">Email</label><input id="e" type="email" autocomplete="email" placeholder="you@example.com"></div>
+        <div class="field"><label for="n">Your name</label><input id="n" autocomplete="name"></div>
+        <div class="field"><label for="e">Email</label><input id="e" type="email" autocomplete="email"></div>
       </div>
       <div class="f2">
-        <div class="field"><label for="ph">Phone <span>(optional)</span></label><input id="ph" type="tel" autocomplete="tel" placeholder="0803 000 0000"></div>
-        <div class="field"><label for="t">What’s it about?</label><select id="t"><option>Help with registering</option><option>A missed pickup</option><option>My bin or label</option><option>Something else</option></select></div>
+        <div class="field"><label for="ph">Phone <span>(optional)</span></label><input id="ph" type="tel" autocomplete="tel"></div>
+        <div class="field"><label for="topic">About</label><select id="topic" data-topic-select><option value="missed">A missed pickup</option><option value="bin">My bin or label</option><option value="register">Registering</option><option value="other">Something else</option></select></div>
       </div>
-      <div class="field"><label for="m">Your message</label><textarea id="m" placeholder="Tell us what happened, and your street or estate if it helps."></textarea></div>
-      <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <div class="send"><small>Already registered? Reports about your bins are quicker from your dashboard.</small><button class="btn btn-dark" type="submit">Send message <svg><use href="#arrow"/></svg></button></div>
+      <div class="field"><label for="m">Message</label><textarea id="m" placeholder="Your street and what happened helps us act faster."></textarea></div>
+      <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn-accent" style="margin-top:22px" type="submit">Send message <svg><use href="#arrow"/></svg></button>
     </form>
-    <div class="sent"><b>Thanks, your message is with the office.</b><p style="opacity:.85;line-height:1.6">We’ll reply by email. If it’s urgent, call or WhatsApp us.</p></div>
-    <div class="next rv">
-      <img class="cover" src="https://images.pexels.com/photos/18311825/pexels-photo-18311825.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Two bins against a plain wall">
-      <div class="in"><h3>What happens next</h3>
-        <ol><li><i>1</i>Your message lands with the office straight away.</li><li><i>2</i>Someone reads it and replies to your email.</li><li><i>3</i>If a collector is needed, we send one and let you know.</li></ol></div>
+    <div class="flow">
+      <h4>What happens next</h4>
+      <ol>
+        <li><i>1</i><div><b>It reaches the office</b><span>Straight to the team, not a robot.</span></div></li>
+        <li><i>2</i><div><b>Someone reads it</b><span>During office hours, usually the same day.</span></div></li>
+        <li><i>3</i><div><b>You get a reply</b><span>By email, or a call if you left your number.</span></div></li>
+      </ol>
+      <div class="sentbox" data-sent hidden style="margin-top:26px;background:var(--good);border-radius:18px;padding:16px;font-weight:600">✓ Message sent. We’ll reply to your email.</div>
     </div>
   </div>
 </div></section>
 
-<!-- 3. MAP -->
-<section class="sec" id="map" style="padding-top:0"><div class="wrap">
-  <div class="headrow rv"><div><div class="eyebrow">Find us</div><p class="statement"><span>Our office,</span> in the heart of Abuja.</p></div></div>
-  <div class="mapbox rv">
-    <iframe title="Map of the SWAS office" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=7.44%2C9.03%2C7.52%2C9.09&amp;layer=mapnik"></iframe>
-    <div class="addr"><b>SWAS office</b><p>[office address]<br>[office hours]</p><a class="btn btn-dark" style="height:42px;margin-top:14px;font-size:14px" href="#">Get directions <svg><use href="#arrow"/></svg></a></div>
-  </div>
-</div></section>
-
-<!-- 4. QUICK QUESTIONS -->
-<section class="sec" style="background:var(--canvas)"><div class="wrap">
-  <div class="faq" style="margin-top:0">
-    <div class="rv"><div class="eyebrow">Before you write</div><p class="statement" style="font-size:clamp(28px,3vw,40px)"><span>Quick answers</span> to what people ask us most.</p></div>
-    <div class="rv">
-      <details open><summary>I registered. How do I log in?</summary><p>Go to Log in, enter your email, and type the 6-digit code we email you. No password to remember.</p></details>
-      <details><summary>My bin was missed. Should I write here?</summary><p>If you’re registered, report it from your dashboard. It reaches the office faster and you can follow it there.</p></details>
-      <details><summary>How long does a reply take?</summary><p>We reply to every message as soon as we can, usually the same working day.</p></details>
-      <details><summary>Can I ask for my details to be removed?</summary><p>Yes. Send a message choosing “Something else”, and the office will remove them.</p></details>
+<!-- 4. VISIT: map and opening hours -->
+<section class="sec" id="visit" style="padding-top:0"><div class="wrap">
+  <div class="cmap">
+    <div class="info">
+      <h3>Come and see us.</h3>
+      <p style="color:#cfe0d4;font-size:16px;line-height:1.6">[office address]</p>
+      <div class="hours" data-hours>
+        <div data-d="1"><span>Monday</span><span>8 am to 5 pm</span></div>
+        <div data-d="2"><span>Tuesday</span><span>8 am to 5 pm</span></div>
+        <div data-d="3"><span>Wednesday</span><span>8 am to 5 pm</span></div>
+        <div data-d="4"><span>Thursday</span><span>8 am to 5 pm</span></div>
+        <div data-d="5"><span>Friday</span><span>8 am to 5 pm</span></div>
+        <div data-d="6"><span>Saturday</span><span>Closed</span></div>
+        <div data-d="0"><span>Sunday</span><span>Closed</span></div>
+      </div>
+      <p style="font-size:13px;color:#9fb3a5">Sample hours, to be confirmed.</p>
+    </div>
+    <div class="mp">
+      <iframe title="Map of the office area" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=7.44%2C9.03%2C7.52%2C9.09&amp;layer=mapnik"></iframe>
+      <span class="pinx" aria-hidden="true"></span>
     </div>
   </div>
 </div></section>
-
-<!-- 5. REGISTER BANNER -->
-<section class="sec" style="padding:28px 0 0">
-  <div class="ctaban">
-    <img class="cover" src="https://images.pexels.com/photos/37352207/pexels-photo-37352207.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Aerial view of an Abuja neighbourhood">
-    <div class="in"><div><h2>Not registered yet?</h2><p>It takes about two minutes, and then every pickup at your home is on the record.</p></div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-accent" href="#">Register your household <svg><use href="#arrow"/></svg></a></div></div>
-  </div>
-</section>
 
 <footer><div class="wrap">
   <div class="top">
@@ -103,5 +116,6 @@
 </div></footer>
 <script src="../shared/site.js"></script>
 <script src="../shared/inner.js"></script>
+<script src="../shared/v2.js"></script>
 </body>
 </html>

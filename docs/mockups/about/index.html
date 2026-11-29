@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/site.css">
 <link rel="stylesheet" href="../shared/inner.css">
+<link rel="stylesheet" href="../shared/v2.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -15,107 +16,120 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
-<!-- 1. HERO -->
-<header class="hero inner">
-  <img class="cover" src="https://images.pexels.com/photos/31187374/pexels-photo-31187374.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Aerial view of Abuja with the National Mosque">
-  <nav class="topnav"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><ul><li><a href="../home-v2/index.html">Home</a></li><li><a class=on href="../about/index.html">About</a></li><li><a href="../how-it-works/index.html">How it works</a></li><li><a href="../contact/index.html">Contact</a></li></ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>
-  <div class="copy">
-    <span class="crumb glass">About SWAS</span>
-    <h1>A city is only as clean as its streets.</h1>
-    <p class="sub">SWAS exists so every home in Abuja knows when its waste was collected, and so nobody has to guess whether the truck came.</p>
-  </div>
-  <div class="chips">
-    <div class="glass"><small>What we do</small><b>Record every household pickup</b></div>
-    <div class="glass"><small>Where</small><b>Abuja, street by street</b></div>
-    <div class="glass"><small>Who it’s for</small><b>Every registered household</b></div>
+<!-- light-top -->
+<nav class="topnav dark"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><ul><li><a href="../home-v2/index.html">Home</a></li><li><a class=on href="../about/index.html">About</a></li><li><a href="../how-it-works/index.html">How it works</a></li><li><a href="../contact/index.html">Contact</a></li></ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>
+
+<!-- 1. MASTHEAD: oversized words, then a picture that opens up as you scroll -->
+<header class="mast">
+  <div class="kicker">
+    <h1>Clean streets<br><span class="soft">start with a record.</span></h1>
+    <p class="side">SWAS gives every registered home in Abuja a record of each pickup at its gate, so nobody has to guess whether the truck came.</p>
   </div>
 </header>
+<div class="frame" data-frame>
+  <img class="cover" src="../shared/img/estate.jpg" alt="Aerial view of a quiet estate road with a green bin outside each gate">
+  <div class="stamp glass"><span class="pin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+    <div><b>Abuja, one street at a time</b><small>Every bin outside every registered gate</small></div></div>
+</div>
 
-<!-- 2. THE STORY: before / after -->
-<section class="sec"><div class="wrap">
-  <div class="headrow rv">
-    <div><div class="eyebrow">Our story</div><p class="statement"><span>For years, waste collection ran on trust and guesswork.</span> Nobody could prove the truck came, so nobody could fix it when it didn’t.</p></div>
-    <p class="aside">Drag the line to see the difference one record makes.</p>
+<!-- 2. MANIFESTO: one sentence, with small pictures inside the words -->
+<section class="manifesto">
+  <p>A pickup only counts when the bin is <span class="pill"><img src="../shared/img/scan.jpg" alt=""></span> scanned at the gate, the time is <span class="pill"><img src="../shared/img/truck.jpg" alt=""></span> stamped on the spot, and the household who <span class="pill"><img src="../shared/img/gate.jpg" alt=""></span> put it out can see it. <span class="q">Anything less is guesswork.</span></p>
+  <div class="sig"><span></span>What SWAS is built on</div>
+</section>
+
+<!-- 3. THE STORY: scrolling down moves sideways through four chapters -->
+<section class="hstory" style="--panels:4" data-hstory>
+  <div class="hstage">
+    <div class="top"><h2>How a street goes from guesswork to a record anyone can check.</h2><span class="chap" data-chap>Chapter 1 of 4</span></div>
+    <div class="track" data-track>
+      <article class="panel"><div class="ph"><img class="cover" src="https://images.pexels.com/photos/12788174/pexels-photo-12788174.jpeg?auto=compress&cs=tinysrgb&w=1400" alt="Uncollected waste piled at a roadside"><span class="yr glass">Before</span></div>
+        <div class="tx"><span class="num">01</span><h3>The guesswork years</h3><p>The truck came, or it didn’t. Nobody could prove either, so a missed street stayed missed until the pile was too big to ignore.</p></div></article>
+      <article class="panel"><div class="ph"><img class="cover" src="../shared/img/bin.jpg" alt="A green bin with a small square label, standing at a gate"><span class="yr glass">The idea</span></div>
+        <div class="tx"><span class="num">02</span><h3>One label on every bin</h3><p>Each registered bin gets its own code. It turns “I think they came” into something a phone can check in a second.</p></div></article>
+      <article class="panel"><div class="ph"><img class="cover" src="../shared/img/office.jpg" alt="A quiet office desk with a laptop showing a map of pickups"><span class="yr glass">The record</span></div>
+        <div class="tx"><span class="num">03</span><h3>One record everyone shares</h3><p>The scan lands in the same place for you, the collector and the office. The time and place are saved on the spot and can’t be edited later.</p></div></article>
+      <article class="panel"><div class="ph"><img class="cover" src="../shared/img/truck.jpg" alt="A collection truck on an estate road at sunrise, bins lined up at the kerb"><span class="yr glass">Now</span></div>
+        <div class="tx"><span class="num">04</span><h3>Streets that stay clean</h3><p>When a pickup is missed, it shows up straight away, and it gets fixed the same day instead of next month.</p></div></article>
+    </div>
+    <div class="bar"><i data-bar></i></div>
   </div>
-  <div class="ba rv">
-    <img class="cover" src="https://images.pexels.com/photos/12788174/pexels-photo-12788174.jpeg?auto=compress&cs=tinysrgb&w=1600" alt="A pile of mixed waste left uncollected">
-    <img class="cover after" src="https://images.pexels.com/photos/18311825/pexels-photo-18311825.jpeg?auto=compress&cs=tinysrgb&w=1600" alt="Two clean waste bins against a plain wall">
-    <span class="line"></span><span class="knob">⇆</span>
-    <div class="tagL glass"><b>Without a record</b><small>A missed pickup turns into a pile, then a fire.</small></div>
-    <div class="tagR glass"><b>With SWAS</b><small>Every pickup is scanned, placed and timed.</small></div>
-    <input type="range" min="0" max="100" value="50" aria-label="Compare before and after">
+</section>
+
+<!-- 4. WHAT WE BELIEVE: one big picture, three smaller ideas around it -->
+<section class="sec"><div class="wrap">
+  <p class="statement"><span>Four things we won’t compromise on.</span> They decide every screen we build.</p>
+  <div class="bento">
+    <article class="bx big"><img class="cover" src="../shared/img/gate.jpg" alt="A woman in a printed dress wheeling a green bin out through her gate, seen from behind">
+      <h3>Every home counts</h3><p style="color:#dfe9e2">A street at the edge of the city gets the same service as one in the centre. If it’s registered, it’s on the map.</p></article>
+    <article class="bx green">
+      <div><h3>Proof, not promises</h3><p>A pickup counts when the bin is scanned at your gate. Not when someone says it happened.</p></div>
+      <div class="rec"><span class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></span>
+        <div><b>Bin SW-0412 collected</b><small>Mon 24 Nov, 7:42 am, at your gate</small></div><em>Verified</em></div>
+    </article>
+    <article class="bx orange">
+      <h3>Someone always answers</h3>
+      <div class="bub">Thanks for telling us. A collector is coming back to your street today.</div>
+    </article>
+    <article class="bx paper">
+      <span class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+      <div><h3>Your details stay yours</h3><p style="color:var(--ink-2)">Collectors never see your name or number. We never sell or share anything.</p></div>
+    </article>
   </div>
 </div></section>
 
-<!-- 3. WHAT WE BELIEVE -->
+<!-- 5. WHO SEES WHAT: the same home, through three pairs of eyes -->
 <section class="sec" style="background:var(--canvas)"><div class="wrap">
-  <div class="headrow rv"><div><div class="eyebrow">What we believe</div><p class="statement"><span>Three ideas sit behind everything we build.</span></p></div></div>
-  <div class="cards3">
-    <article class="pc3 rv"><div class="im"><img class="cover" src="https://images.pexels.com/photos/37352207/pexels-photo-37352207.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Aerial view of an Abuja neighbourhood"><span class="icon glass">⌂</span></div>
-      <h3>Every home counts</h3><p>A street at the edge of the city deserves the same service as one in the centre. If it’s registered, it’s on the map.</p></article>
-    <article class="pc3 rv" style="margin-top:60px"><div class="im"><img class="cover" src="https://images.pexels.com/photos/14755428/pexels-photo-14755428.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="A row of labelled waste bins"><span class="icon glass">✓</span></div>
-      <h3>Proof, not promises</h3><p>A pickup counts when the bin is scanned at your gate. Not when someone says it happened.</p></article>
-    <article class="pc3 rv"><div class="im"><img class="cover" src="https://images.pexels.com/photos/4894812/pexels-photo-4894812.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="A hand holding a phone"><span class="icon glass">↩</span></div>
-      <h3>Every problem answered</h3><p>When something goes wrong, you tell us in a few taps, and a real person at the office replies.</p></article>
+  <div class="headrow"><p class="statement"><span>One home, three views.</span> Here’s exactly what each person sees about you.</p>
+    <p class="aside">Sample household. The collector’s view leaves out your name and number on purpose.</p></div>
+  <div class="sees">
+    <div class="who"><header><span class="av" style="background:var(--accent)">AO</span><div><b>You</b><small>On your phone</small></div></header>
+      <div class="row"><span>Name</span><b>Adaeze Okafor</b></div>
+      <div class="row"><span>Phone</span><b>0803 ••• 4471</b></div>
+      <div class="row"><span>Address</span><b>14 Palm Close, Gwarinpa</b></div>
+      <div class="row"><span>Pickups</span><b>All of them, with times</b></div>
+      <div class="row"><span>Reports</span><b>Yours, with replies</b></div></div>
+    <div class="who mid"><header><span class="av" style="background:var(--brand)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="7" width="12" height="10" rx="1"/><path d="M15 10h4l2 3v4h-6"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></span><div><b>The collector</b><small>On the round</small></div></header>
+      <div class="row"><span>Name</span><b><i class="redact" style="width:110px"></i><span class="hid">Hidden</span></b></div>
+      <div class="row"><span>Phone</span><b><i class="redact" style="width:90px"></i><span class="hid">Hidden</span></b></div>
+      <div class="row"><span>Address</span><b>14 Palm Close, Gwarinpa</b></div>
+      <div class="row"><span>Bins</span><b>2 to collect today</b></div>
+      <div class="row"><span>Reports</span><b><i class="redact" style="width:70px"></i><span class="hid">Hidden</span></b></div></div>
+    <div class="who"><header><span class="av" style="background:#0d1a12">SW</span><div><b>The office</b><small>To run the service</small></div></header>
+      <div class="row"><span>Name</span><b>Adaeze Okafor</b></div>
+      <div class="row"><span>Phone</span><b>To reply to you</b></div>
+      <div class="row"><span>Address</span><b>To plan the rounds</b></div>
+      <div class="row"><span>Pickups</span><b>To spot misses</b></div>
+      <div class="row"><span>Reports</span><b>To fix them</b></div></div>
   </div>
 </div></section>
 
-<!-- 4. WHO IS BEHIND SWAS -->
-<section class="sec"><div class="wrap">
-  <div class="split">
-    <div class="im rv"><img class="cover" src="../home-v2/hero.jpg" alt="A collector scanning the label on a green bin outside a house" style="object-position:70% 50%">
-      <div class="badge glass"><small>Built in Abuja</small><b style="display:block;font-size:17px">For Abuja’s streets</b></div></div>
-    <div class="rv">
-      <div class="eyebrow">Who is behind SWAS</div>
-      <h2>Made by Urbanice Firm Ltd., a team that plans and builds for cities.</h2>
-      <p>SWAS (Smart Waste Administration System) was designed and built by Urbanice Firm Ltd. It brings households, collectors and the office onto one shared record, so everyone sees the same truth about every pickup.</p>
-      <ul class="ticks">
-        <li>One record for residents, collectors and the office</li>
-        <li>Works on any phone, even where the network is weak</li>
-        <li>Your details stay private, and you stay in control</li>
-      </ul>
-      <div class="permit">Mockup note: a sentence and logo for AEPB go here only if AEPB agrees to be named.</div>
+<!-- 6. WHO'S BEHIND IT -->
+<section class="behind">
+  <div class="tx">
+    <div><h2>Built in Abuja, for Abuja.</h2>
+      <p>SWAS is designed and run by Urbanice Firm Ltd., a team of urban planners and builders who live with the same streets you do. We work alongside the city’s waste authority so that the record on your phone is the same one the office uses.</p></div>
+    <div class="logos"><div><span style="width:28px;height:28px;border-radius:8px;background:var(--brand);display:grid;place-items:center"><svg width="16" height="16" style="color:#fff"><use href="#leaf"/></svg></span>Urbanice Firm Ltd.</div><div class="slot">[AEPB name and logo, once approved]</div></div>
+  </div>
+  <div class="im"><img class="cover" src="../shared/img/scan.jpg" alt="A collector’s hands scanning the label on a green bin with a phone" style="object-position:45% 50%"></div>
+</section>
+
+<!-- 7. JOIN -->
+<section><div class="wrap">
+  <div class="join">
+    <div><h2>Put your street on the record.</h2>
+      <p>Registering takes about two minutes. You need an email address, a phone number and your home address.</p>
+      <div style="display:flex;gap:12px;margin-top:30px;flex-wrap:wrap"><a class="btn btn-accent" href="#">Register your household <svg><use href="#arrow"/></svg></a><a class="btn" style="border-color:var(--line)" href="../how-it-works/index.html">See how it works</a></div>
+      <p style="font-size:14px;color:var(--ink-3);margin-top:28px">Live numbers appear here once 500 households have joined.</p></div>
+    <div class="mini" aria-hidden="true">
+      <div class="top"><b>Register your home</b><div class="steps4"><i class="on"></i><i></i><i></i><i></i></div></div>
+      <div class="f"><span>Full name</span><b>Adaeze Okafor</b></div>
+      <div class="f"><span>Email</span><b>adaeze@example.com</b></div>
+      <div class="f"><span>Address</span><b>14 Palm Close, Gwarinpa</b></div>
+      <span class="btn btn-accent go">Send my code</span>
     </div>
   </div>
 </div></section>
-
-<!-- 5. PRIVACY BAND -->
-<section class="band">
-  <img class="cover" src="https://images.pexels.com/photos/16237804/pexels-photo-16237804.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="">
-  <div class="wrap">
-    <div class="eyebrow">Your details</div>
-    <h2>We keep your details safe, and only use them to collect your waste.</h2>
-    <div class="glass4">
-      <div class="g4 glass rv"><span class="ic">◎</span><div><b>Collectors see the bin, not you</b><p>They see your address and bins, never your name or phone number.</p></div></div>
-      <div class="g4 glass rv"><span class="ic">✕</span><div><b>Ask, and it’s removed</b><p>You can ask the office to remove your details at any time.</p></div></div>
-      <div class="g4 glass rv"><span class="ic">◐</span><div><b>Your photos stay private</b><p>Pictures you send are seen only by you and the office.</p></div></div>
-      <div class="g4 glass rv"><span class="ic">⊘</span><div><b>Never sold or shared</b><p>Your details are never sold, rented or used for adverts.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- 6. IMPACT (shown in the state before the levels are reached) -->
-<section class="sec"><div class="wrap">
-  <div class="headrow rv"><div><div class="eyebrow">Impact</div><p class="statement"><span>Counted, not estimated.</span> These numbers come straight from SWAS.</p></div>
-    <div><p class="aside">Each number appears by itself once it passes its level. Until then, the line tells you what it measures.</p>
-      <div class="toggle"><button class="on" data-mode="early">Before the levels</button><button data-mode="live">After the levels</button></div></div></div>
-  <div class="impact">
-    <div class="imp rv" data-stat-card><div class="fallback">Every registered home is on the map.</div><b data-count="500" data-suf="+" hidden>0</b><p>households registered</p></div>
-    <div class="imp rv" data-stat-card><div class="fallback">Every pickup is scanned at the gate.</div><b data-count="10000" data-suf="+" hidden>0</b><p>pickups recorded</p></div>
-    <div class="imp rv" data-stat-card><div class="fallback">Checked by scan and location, not by word.</div><b data-count="90" data-suf="%" hidden>0</b><p>verified at the gate</p></div>
-    <div class="imp rv" data-stat-card><div class="fallback">Every report gets a reply from the office.</div><b data-count="200" data-suf="+" hidden>0</b><p>reports answered</p></div>
-  </div>
-  <span class="note">Mockup only: the switch shows both states. The real site has no switch.</span>
-</div></section>
-
-<!-- 7. REGISTER BANNER -->
-<section class="sec" style="padding:0">
-  <div class="ctaban">
-    <img class="cover" src="https://images.pexels.com/photos/36922076/pexels-photo-36922076.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Aerial view of a road through Abuja">
-    <div class="in"><div><h2>Be part of a cleaner Abuja.</h2><p>Register your household in about two minutes. We’ll take it from there.</p></div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-accent" href="#">Register your household <svg><use href="#arrow"/></svg></a><a class="btn btn-white" href="../how-it-works/index.html">How it works</a></div></div>
-  </div>
-</section>
 
 <footer><div class="wrap">
   <div class="top">
@@ -129,5 +143,6 @@
 </div></footer>
 <script src="../shared/site.js"></script>
 <script src="../shared/inner.js"></script>
+<script src="../shared/v2.js"></script>
 </body>
 </html>
