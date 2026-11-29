@@ -293,3 +293,21 @@ body{overflow-x:clip}
   .h-rings{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.h-rg{grid-column:span 2}.h-rg:nth-child(4){grid-column:2/span 2}.h-rg:last-child{grid-column:4/span 2}
   .h-rg svg{width:76px;height:76px}.h-rg b{font-size:26px}
 }
+
+/* Phones turned sideways (short and wide): picture beside the words, scan notes in one row */
+@media (max-width:960px) and (max-height:500px){
+  .h-week .h-stage{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+  .h-week .right{order:0;margin:64px 14px 14px 0}
+  .h-week .left{padding:64px 22px 14px;gap:6px;justify-content:center}
+  .h-week .daybox,.h-week .h-days div{height:64px}
+  .h-week .h-days div{font-size:56px}
+  .h-week .say{font-size:16px;min-height:3.4em}
+  .h-week .meter{margin-top:10px}
+  .h-week .ok{inset:auto 12px 12px 12px;padding:12px}
+  .h-chip{width:calc((100% - 64px) / 3);min-width:0;max-width:none;top:72px!important;bottom:auto!important;padding:10px 12px}
+  .h-chip.c1{left:22px!important}
+  .h-chip.c2{left:calc(32px + (100% - 64px) / 3)!important}
+  .h-chip.c3{left:calc(42px + (100% - 64px) * 2 / 3)!important}
+  .h-chip b{font-size:16px}
+  .h-scan .end{bottom:12px;padding:14px 18px}
+}

@@ -2202,14 +2202,17 @@ describe('public website: counters and contact messages', () => {
   const msg = { name: 'Ngozi Test', email: 'ngozi.test@example.com', phone: '08000000000', topic: 'missed', message: 'The truck did not come to Palm Close today.' }
   const saved = async () => (await db.one<{ n: number }>('select count(*)::int as n from contact_messages'))!.n
 
-  test('a valid message is saved and shows in notifications', async () => {
-    const r = await call('/res/contact', { body: msg })
+  test('a valid message is saved and shows in notifications, whole, with phone and topic', async () => {
+    const long = msg.message + ' ' + 'More detail. '.repeat(40)
+    const r = await call('/res/contact', { body: { ...msg, message: long } })
     assert.equal(r.status, 200)
     assert.deepEqual(r.data, { ok: true })
     assert.equal(await saved(), 1)
     const ev = await db.one<{ title: string; detail: string }>(`select title, detail from events where kind = 'website' order by id desc limit 1`)
     assert.equal(ev!.title, 'New message from the website')
-    assert.match(ev!.detail, /Ngozi Test \(ngozi\.test@example\.com\): The truck/)
+    assert.match(ev!.detail, /Ngozi Test \(ngozi\.test@example\.com, 08000000000\)/)
+    assert.match(ev!.detail, /A missed pickup/)
+    assert.ok(ev!.detail.includes(long.trim()), 'the whole message is in the notification')
   })
 
   test('the hidden trap field: answered ok, nothing saved', async () => {

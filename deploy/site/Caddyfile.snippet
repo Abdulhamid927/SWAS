@@ -1,8 +1,12 @@
-# Public website + residents' dashboard on swaswaste.com, and the forwards for www and resident.
-# At go-live (see GO-LIVE.md): keep a copy of the live Caddyfile, REPLACE the old
-# "resident.swaswaste.com { … }" block with the three blocks below, then run:
+# PHASE A of the go-live (see GO-LIVE.md, step 3).
+# Public website + residents' dashboard on swaswaste.com, the www forward, and a resident.swaswaste.com
+# block that keeps showing the dashboard itself until swaswaste.com is proven working.
+# Keep a copy of the live Caddyfile, REPLACE the old "resident.swaswaste.com { … }" block with the
+# three blocks below, then run:
 #   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
-# Only once NairaHost's "@" and "www" A records point to 189.105.32.173 can Caddy fetch the certificates.
+# Caddy can only fetch the swaswaste.com and www certificates once NairaHost's "@" and "www" A records
+# point to 189.105.32.173. Until then it retries by itself; that is expected and harmless.
+# PHASE B (later, GO-LIVE.md step 8) swaps the resident block for Caddyfile.resident-forward.snippet.
 
 swaswaste.com {
 	import security
@@ -63,12 +67,26 @@ www.swaswaste.com {
 	redir https://swaswaste.com{uri} permanent
 }
 
-# The old residents' address forwards to the new one (exact paths first, then everything else)
+# Until swaswaste.com is proven working, the old address keeps showing the dashboard itself.
+# It serves the new files (under /app/) and, for the minute between this reload and swas-update,
+# the old ones at the top level, so nobody gets a blank page either way.
 resident.swaswaste.com {
-	route {
-		redir /sign-in https://swaswaste.com/login permanent
-		redir /sign-up https://swaswaste.com/register permanent
-		redir / https://swaswaste.com/home permanent
-		redir * https://swaswaste.com{uri} permanent
+	import security
+	handle /res/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+	# The new dashboard calls its screens /login and /register
+	redir /sign-in /login
+	redir /sign-up /register
+	handle_path /app/* {
+		root * /srv/swas/resident
+		file_server
+	}
+	handle {
+		root * /srv/swas/resident
+		@nocache path /sw.js /index.html /manifest.webmanifest /
+		header @nocache Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
 	}
 }

@@ -22,6 +22,8 @@ const Contact = z.object({
   website: z.string().optional(),
 })
 
+const TOPICS = { register: 'Registering', missed: 'A missed pickup', bin: 'My bin or label', other: 'Something else' } as const
+
 /** At most this many saved messages per connection in a rolling hour */
 const PER_HOUR = 5
 const HOUR = 3600_000
@@ -60,7 +62,9 @@ export class SiteController {
     this.sentBy.set(ip, recent)
     const phone = m.phone || null
     await this.db.query('insert into contact_messages (name, email, phone, topic, message, ip) values ($1, $2, $3, $4, $5, $6)', [m.name, m.email, phone, m.topic, m.message, ip])
-    await addEvent(this.db, 'website', 'New message from the website', { detail: `${m.name} (${m.email}): ${m.message.slice(0, 300)}` })
+    // Until the office email is set (or if it fails), this notification is the office's only copy: keep it whole
+    const who = phone ? `${m.email}, ${phone}` : m.email
+    await addEvent(this.db, 'website', 'New message from the website', { detail: `${m.name} (${who}) · ${TOPICS[m.topic]}: ${m.message}` })
     if (this.cfg.contactTo) {
       // The message is already saved: a failed email must not lose it or upset the sender
       await this.mailer.send(contactEmail(this.cfg.contactTo, { ...m, phone })).catch((e) => console.error('Contact email not sent:', (e as Error).message))

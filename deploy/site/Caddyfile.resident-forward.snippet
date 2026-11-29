@@ -1,0 +1,15 @@
+# PHASE B of the go-live (see GO-LIVE.md, step 8). Only once https://swaswaste.com opens with a real
+# certificate (padlock, no warning) on a phone using mobile data.
+# REPLACE the phase-A "resident.swaswaste.com { … }" block with this one, then run:
+#   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# The forwards are temporary (302) on purpose: browsers don't remember them, so if the website ever
+# has to be rolled back, putting the phase-A block back is enough.
+
+resident.swaswaste.com {
+	route {
+		redir /sign-in https://swaswaste.com/login
+		redir /sign-up https://swaswaste.com/register
+		redir / https://swaswaste.com/home
+		redir * https://swaswaste.com{uri}
+	}
+}
