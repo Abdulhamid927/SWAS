@@ -18,7 +18,8 @@ export function abujaHour(d = new Date()): number {
 export function firstName(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   const rest = words[0] && /^(mr|mrs|ms|dr)\.?$/i.test(words[0]) ? words.slice(1) : words
-  return rest[0] ?? ''
+  // Same as the home screen: skip "Demo"/"Collector" in sample account names
+  return rest.find((w) => !/^demo$|^collector$/i.test(w)) ?? rest[0] ?? ''
 }
 
 export function dayLine(total: number, done: number): string {

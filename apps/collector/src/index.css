@@ -107,6 +107,10 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .swas-sheet { animation: swas-up 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .swas-fade { animation: swas-fadein 0.2s ease both; }
 
+/* Welcome pages: the app card floats gently on the photo */
+@keyframes swas-floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.swas-float { animation: swas-floaty 4s ease-in-out infinite; }
+
 /* Scanner: a line sweeping the target square */
 @keyframes swas-sweep { 0% { top: 10%; } 50% { top: 88%; } 100% { top: 10%; } }
 .swas-scanline { animation: swas-sweep 2.4s ease-in-out infinite; }
@@ -119,6 +123,6 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .leaflet-control-attribution { font-size: 9px !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .swas-sheet, .swas-fade, .swas-scanline,
+  .swas-sheet, .swas-fade, .swas-scanline, .swas-float,
   .swas-screen, .swas-pop, .swas-words, .swas-moment, .swas-stick, .swas-saved { animation: none; }
 }

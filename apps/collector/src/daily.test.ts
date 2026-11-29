@@ -17,6 +17,9 @@ test('first name skips titles', () => {
   assert.equal(firstName('Aisha Bello'), 'Aisha')
   assert.equal(firstName('  Dr. Emeka  '), 'Emeka')
   assert.equal(firstName(''), '')
+  // Sample accounts are named like "Demo Amina Yusuf": same first name as the home screen
+  assert.equal(firstName('Demo Amina Yusuf'), 'Amina')
+  assert.equal(firstName('Demo Collector'), 'Demo')
 })
 
 test('day line counts stops', () => {
