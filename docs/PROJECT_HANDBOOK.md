@@ -36,7 +36,8 @@ Last updated: 29 November 2026
 | Admin dashboard | https://admin.swaswaste.com |
 | Collector app (installable on phones) | https://collect.swaswaste.com |
 | Residents' dashboard | https://resident.swaswaste.com (live since 29 Nov 2026) |
-| Company website and email (separate, on NairaHost) | swaswaste.com |
+| Company website and email (separate, on NairaHost) | swaswaste.com (until the SWAS website is published) |
+| SWAS public website + residents' dashboard | https://swaswaste.com (built 29 Nov 2026, **not published yet**; see 9 › 5h). After go-live resident.swaswaste.com forwards here and www.swaswaste.com forwards to swaswaste.com |
 
 HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt).
 
@@ -47,12 +48,13 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 | GitHub repository (private) | https://github.com/urbaniceit-dotcom/Smartwaste-SWAS- |
 | Branch | `main` |
 | Folder on the development PC | `C:\Users\DELL\Desktop\swas` |
-| Layout | pnpm workspace: `apps/api` (NestJS API), `apps/web` (admin dashboard), `apps/collector` (phone app, PWA), `apps/resident` (residents' phone app; built, not published yet) |
+| Layout | pnpm workspace: `apps/api` (NestJS API), `apps/web` (admin dashboard), `apps/collector` (phone app, PWA), `apps/resident` (residents' dashboard, live), `apps/site` (public website at swaswaste.com; built, not published yet) |
 | Tools | Node 26, pnpm 12.21.0, TypeScript, React + Vite, NestJS, Leaflet |
 
 **Running it on the development PC (fictional demo data only)**
 - Dashboard: port 5173. API: port 3001. Collector app: port 5174. Residents' app: port 5175 (the `site` launch entry also uses 5175, so run one at a time).
-- Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`, `swas-resident`).
+- Public website: port 5176 (`swas-site`); start `swas-api-demo` too for the counters and the contact form.
+- Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`, `swas-resident`, `swas-site`).
 - Demo sign-in codes are written to `apps/api/data/demo/OUTBOX.txt`. Demo emails look like `demo1@swas-demo.example`.
 - `npm run seed:demo` **resets** the demo database.
 - Rule: no real resident data on a personal PC. Real pilot data lives only on the server.
@@ -89,7 +91,7 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 | PostgreSQL 16, database `swas`, user `swas` | system |
 | Caddy (web server and HTTPS) | config in `/etc/caddy/Caddyfile` |
 | SWAS code (from GitHub) | `/home/swas/app` |
-| Published dashboard and collector files | `/srv/swas/web`, `/srv/swas/collector` (and `/srv/swas/resident` once the residents' app is published) |
+| Published dashboard and collector files | `/srv/swas/web`, `/srv/swas/collector`, `/srv/swas/resident` (and `/srv/swas/site` once the public website is published) |
 | Uploaded files (photos etc.) | `/home/swas/storage` |
 | API settings and secrets | `/etc/swas/api.env` (readable only by root and the app) |
 | API service | `swas-api` (systemd; restarts by itself) |
@@ -131,6 +133,8 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 | _dmarc | TXT | v=DMARC1; p=none; |
 
 Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the company website and email.
+
+**At the public website's go-live only:** `@` and `www` change to A `189.105.32.173`. `mail`, MX and the TXT records stay exactly as they are, so company email keeps working (webmail then at mail.swaswaste.com). Steps: `deploy/site/GO-LIVE.md`.
 
 ## 6. Hosting for the company website (NairaHost)
 
@@ -180,9 +184,16 @@ Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the
 5g. **Residents' dashboard, Stage 1** (**live since 29 Nov 2026**, commit db58a42; database copy before it: /root/backups/swas-before-residents-20261129-0110.dump; Hostinger snapshot taken just before; update log /root/backups/update-residents-20261129.log; previous Caddyfile and update script kept as /root/backups/Caddyfile.before-residents and /root/backups/swas-update.before-residents). Residents sign up with their email and a 6-digit code; the office approves each sign-up (Review › Sign-ups: approve as a new household, link to an existing one, or reject). Residents see their next pickup and their full pickup history, and can report a problem (for example a full bin, a missed pickup, a damaged or missing bin, or a problem with the collector) or dispute a pickup within 7 days. The office replies, marks "We're on it", resolves, decides disputes (pickup confirmed / didn't happen) and can send a job to a collector; collectors see only the job, never the resident's name, phone or words. Collector app 0.6.0 has an "Office jobs" list. Database migration 11. **Profile pictures** (same push): collectors (app 0.6.2), residents and office staff can upload a picture; collector and resident pictures show next to their names across the dashboard and on the live map; only a Super admin can remove someone else's; removing resident details deletes the picture. Database migration 12. Design and plan: `docs/superpowers/specs/2026-11-29-profile-pictures-design.md`, `docs/superpowers/plans/2026-11-29-profile-pictures.md`. QR labels are unchanged (no web address inside; for collectors only). Design and plan: `docs/superpowers/specs/2026-11-27-residents-dashboard-design.md` and `docs/superpowers/plans/2026-11-27-residents-dashboard-stage-1.md`.
    - **How it was published (for reference):** (1) merge the branch to `main` and push; (2) NairaHost DNS: add `resident` A `189.105.32.173`; (3) on the server take a database copy (`sudo -u postgres pg_dump -Fc swas > /root/backups/swas-before-residents-<date>.dump`) and a Hostinger snapshot; (4) compare `deploy/resident/swas-update` with the live `/usr/local/sbin/swas-update` (`diff`) so nothing in the live one is lost, then copy it over (it also builds and publishes `apps/resident`) and run `swas-update` (the API applies migration 11 itself when it starts); (5) add the block in `deploy/resident/Caddyfile.snippet` to `/etc/caddy/Caddyfile`, then `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy` (if the `security` block ever gets a Content-Security-Policy, it must allow `blob:` images, or residents' report photos won't show); (6) open https://resident.swaswaste.com on a phone, sign up with a test email, approve it on the dashboard, sign in.
    - Later: Stage 2 (photo on "Done" for office jobs in the collector app, and the rest of the spec's Stage 2).
+5h. **Public website at swaswaste.com** (**built 29 Nov 2026 on branch `public-site`, not published**). Four pages (Home, About, How it works, Contact) plus Privacy and a "page not found" page, in `apps/site` (plain HTML built with Vite, no React). The residents' dashboard moves to the same address: /register, /login, /home, /pickups, /reports (its files under /app/); resident.swaswaste.com will forward there. Header: Home / About / How it works / Contact, "Admin login" (admin.swaswaste.com), "Resident login" (becomes "My dashboard" when signed in) and "Register"; on phones a menu button. No AEPB name or logo and no email address on the site for now.
+   - **Live counters** (households ≥ 500, pickups ≥ 10,000, reports answered ≥ 200, verified at the gate once ≥ 1,000 pickups and only if ≥ 90 %, office reply time once ≥ 100 reports and only if under 24 h) come from `GET /res/stats`, worked out at most every 10 minutes; below its level a counter shows a plain true line instead. Code: `apps/api/src/site.ts`.
+   - **Contact form** → `POST /res/contact`: saved in the database (table `contact_messages`, migration 13), shown in the dashboard's notifications as "New message from the website", and emailed to `CONTACT_TO` in `/etc/swas/api.env` (Innocent sets it at go-live). Spam guard: hidden trap field and at most 5 messages an hour per connection.
+   - **Office details on the site** (phone/WhatsApp, address, 24/7): written in `apps/site/partials/footer.html`, `apps/site/contact/index.html`, `apps/site/privacy/index.html`, and `apps/site/src/office.ts`. Change every copy when one changes (search the folder for the old value).
+   - **Pictures:** `apps/site/public/images/`, two sizes each (`name-1600.jpg`, `name-800.jpg`), listed in `CREDITS.md` (AI-generated for SWAS, or Pexels free licence; no faces or brands). To use your own photo, save it over both files with the same names and update its line in `CREDITS.md`; no code change.
+   - **Go-live:** `deploy/site/GO-LIVE.md` (database copy, snapshot, new `swas-update` from `deploy/site/`, `CONTACT_TO`, the Caddy blocks in `deploy/site/Caddyfile.snippet` replacing the old resident block, checks, then NairaHost `@` and `www` → 189.105.32.173). Emails to residents already link to swaswaste.com/login.
+   - Still needed from Innocent: the office email for contact messages (typed on the server at go-live); his own photos later.
 6. **After the merge:** build the **residents dashboard** and the **collectors dashboard** (the spec's three role-based dashboards: Admin, Collector, User).
 7. Household registration screens (batch 3).
-8. **Public SWAS website** at swaswaste.com: designs approved 29 Nov 2026 (mockups in `docs/mockups/`), build plan ready, not built or published yet (branch `public-site`). Design and plan: `docs/superpowers/specs/2026-11-29-public-website-design.md`, `docs/superpowers/plans/2026-11-29-public-website.md`. Decided: registering is free for now; anyone living anywhere in Abuja can register; details kept while registered; no AEPB name or logo on the website for now; no email shown; header has "Admin login" (admin.swaswaste.com) and "Resident login"; the website uses the dashboard logo ("by Urbanice"). Still needed: the email address for contact messages (set on the server at go-live); own photos later.
+8. **Public SWAS website** at swaswaste.com: designs approved 29 Nov 2026 (mockups in `docs/mockups/`); **built, not published** (branch `public-site`; see 5h). Design and plan: `docs/superpowers/specs/2026-11-29-public-website-design.md`, `docs/superpowers/plans/2026-11-29-public-website.md`. Decided: registering is free for now; anyone living anywhere in Abuja can register; details kept while registered; no AEPB name or logo on the website for now; no email shown; header has "Admin login" (admin.swaswaste.com) and "Resident login"; the website uses the dashboard logo ("by Urbanice"). Still needed: the email address for contact messages (set on the server at go-live); own photos later.
 9. Update `docs/PILOT_PLAN.md` and `docs/DECISIONS.md` with the recent decisions.
 
 **Renewal dates to remember**

@@ -1,0 +1,74 @@
+# Public website + residents' dashboard on swaswaste.com, and the forwards for www and resident.
+# At go-live (see GO-LIVE.md): keep a copy of the live Caddyfile, REPLACE the old
+# "resident.swaswaste.com { … }" block with the three blocks below, then run:
+#   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# Only once NairaHost's "@" and "www" A records point to 189.105.32.173 can Caddy fetch the certificates.
+
+swaswaste.com {
+	import security
+	encode zstd gzip
+
+	# The SWAS API: live counters, the contact form, and everything the residents' dashboard asks for
+	handle /res/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+
+	# The residents' dashboard's own files (scripts, icons, manifest), built with base /app/
+	handle_path /app/* {
+		root * /srv/swas/resident
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@other not path /assets/*
+		header @other Cache-Control "no-cache"
+		file_server
+	}
+
+	# The residents' dashboard screens: every one is the dashboard's index.html
+	@dash path /login /register /home /pickups /pickups/* /reports /reports/*
+	handle @dash {
+		root * /srv/swas/resident
+		header Cache-Control "no-cache"
+		rewrite * /index.html
+		file_server
+	}
+
+	# The public website: /about → /about/ → about/index.html; anything missing → 404.html
+	handle {
+		root * /srv/swas/site
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@images path /images/*
+		header @images Cache-Control "public, max-age=86400"
+		@pages not path /assets/* /images/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} {path}/
+		file_server
+	}
+
+	handle_errors {
+		@notfound expression {err.status_code} == 404
+		handle @notfound {
+			root * /srv/swas/site
+			rewrite * /404.html
+			header Cache-Control "no-cache"
+			file_server {
+				status 404
+			}
+		}
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}
+
+www.swaswaste.com {
+	redir https://swaswaste.com{uri} permanent
+}
+
+# The old residents' address forwards to the new one (exact paths first, then everything else)
+resident.swaswaste.com {
+	route {
+		redir /sign-in https://swaswaste.com/login permanent
+		redir /sign-up https://swaswaste.com/register permanent
+		redir / https://swaswaste.com/home permanent
+		redir * https://swaswaste.com{uri} permanent
+	}
+}
