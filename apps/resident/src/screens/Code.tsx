@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { ApiError, requestCode, session, verifyCode } from '../api'
 import { BackBar, Button, ErrorNote, Screen, Title, cx, maskEmail } from '../ui'
+import { codeFrom } from '../words'
 
 export function CodeStep({ email, resendIn, onBack, onChangeEmail, onPending }: { email: string; resendIn: number; onBack: () => void; onChangeEmail: () => void; onPending: (name: string) => void }) {
   const [code, setCode] = useState('')
@@ -73,14 +74,13 @@ export function CodeStep({ email, resendIn, onBack, onChangeEmail, onPending }: 
           ref={input}
           value={code}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+            const v = codeFrom(e.target.value)
             setCode(v)
             if (v.length === 6) void submit(v)
           }}
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="\d{6}"
-          maxLength={6}
           autoFocus
           disabled={busy}
           className="absolute inset-0 z-10 size-full cursor-text opacity-0"

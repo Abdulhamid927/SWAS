@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextPickupLine, pickupLine, statusWords, timeLagos, dayWords } from './words.ts'
+import { codeFrom, monthLine, nextPickupLine, pickupLine, statusWords, timeLagos, dayWords } from './words.ts'
 
 test('pickup words', () => {
   assert.equal(nextPickupLine(null, '2026-11-25'), 'Not scheduled yet. The office will set your pickup days')
@@ -24,4 +24,14 @@ test('today, tomorrow and the other pickup states', () => {
 test('times are Lagos time, and days read in words', () => {
   assert.equal(timeLagos('2026-11-25T23:30:00Z'), '0:30')
   assert.equal(dayWords('2026-11-27'), 'Fri 27 Nov')
+})
+
+test('this month reads in words, even when nothing is due yet', () => {
+  assert.deepEqual(monthLine({ done: 0, due: 0 }), { strong: '', rest: 'No pickups due yet this month' })
+  assert.deepEqual(monthLine({ done: 3, due: 4 }), { strong: '3 of 4', rest: ' pickups done' })
+})
+
+test('a pasted email line gives the 6-digit code', () => {
+  assert.equal(codeFrom('Subject: 123456 is your SWAS sign-in code'), '123456')
+  assert.equal(codeFrom('12a'), '12')
 })

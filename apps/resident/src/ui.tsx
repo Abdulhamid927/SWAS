@@ -93,6 +93,7 @@ export const maskEmail = (e: string) => {
 }
 
 /** A flat white card on the canvas */
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('rounded-[var(--radius-card)] bg-surface p-5', className)}>{children}</div>
+/** A flat card. `tone` sets the background, so a coloured card never fights the white one in the class list. */
+export function Card({ children, className, tone = 'surface' }: { children: ReactNode; className?: string; tone?: 'surface' | 'brand' }) {
+  return <div className={cx('rounded-[var(--radius-card)] p-5', tone === 'brand' ? 'bg-brand text-white' : 'bg-surface', className)}>{children}</div>
 }

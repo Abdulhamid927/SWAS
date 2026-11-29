@@ -5,7 +5,7 @@ import { useLoad } from '../load'
 import { go } from '../route'
 import { Button, Card, cx } from '../ui'
 import type { Me } from '../types'
-import { nextPickupLine, pickupLine, dayWords, todayLagos } from '../words'
+import { monthLine, nextPickupLine, pickupLine, dayWords, todayLagos } from '../words'
 import { LoadFailed, Loading } from './Shell'
 
 const LABEL_TONE: Record<string, string> = { 'On the bin': 'bg-good-50 text-good', 'On the gate or wall': 'bg-good-50 text-good', 'On the way': 'bg-info-50 text-info', 'Waiting to print': 'bg-warn-50 text-warn', 'No label yet': 'bg-idle-50 text-idle' }
@@ -16,6 +16,7 @@ export function HomeScreen() {
   if (error && !me) return <LoadFailed message={error} onRetry={reload} />
   if (!me) return <Loading />
   const today = todayLagos()
+  const month = monthLine(me.month)
   return (
     <>
       <header className="mt-2">
@@ -26,7 +27,7 @@ export function HomeScreen() {
         </h1>
       </header>
 
-      <Card className="mt-4 bg-brand text-white">
+      <Card tone="brand" className="mt-4">
         <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
         <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
       </Card>
@@ -62,10 +63,8 @@ export function HomeScreen() {
       <Card className="mt-3">
         <h2 className="text-[17px] font-semibold tracking-[-0.02em]">This month</h2>
         <p className="mt-1 text-[15px] text-ink-2">
-          <b className="text-ink">
-            {me.month.done} of {me.month.due}
-          </b>{' '}
-          pickups done
+          {month.strong && <b className="text-ink">{month.strong}</b>}
+          {month.rest}
         </p>
         {me.recent.length > 0 && (
           <ul className="mt-2 divide-y divide-line">

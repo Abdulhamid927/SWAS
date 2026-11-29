@@ -41,6 +41,17 @@ export function nextPickupLine(n: { date: string; collectedAt: string | null } |
   return longDay(n.date)
 }
 
+/** "3 of 4 pickups done" (the count in bold), or a plain line when nothing has been due yet this month */
+export function monthLine(m: { done: number; due: number }): { strong: string; rest: string } {
+  if (m.due === 0) return { strong: '', rest: 'No pickups due yet this month' }
+  return { strong: `${m.done} of ${m.due}`, rest: ' pickups done' }
+}
+
+/** The first 6 digits in whatever was typed or pasted (the code box has no maxLength, so a pasted email line keeps its digits) */
+export function codeFrom(text: string): string {
+  return text.replace(/\D/g, '').slice(0, 6)
+}
+
 export function statusWords(s: ReportStatus | string): 'Open' | 'We’re on it' | 'Resolved' {
   if (s === 'in_progress') return 'We’re on it'
   if (s === 'resolved') return 'Resolved'
