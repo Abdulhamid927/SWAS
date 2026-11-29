@@ -1,5 +1,6 @@
 /* Home: where I live, when the next pickup is, who collects, my bins, and a big way to report a problem.
-   On a computer: two columns, the pickups on the left and the collector and bins on the right. */
+   On a computer: two columns, the pickups on the left and the collector and bins on the right.
+   Next pickup and Report a problem sit side by side from 1280 px; narrower than that they stack, so the pickup line stays short. */
 import { MapPin, Trash2 } from 'lucide-react'
 import { signOut } from '../api'
 import { useLoad } from '../load'
@@ -19,7 +20,7 @@ export function HomeScreen() {
   const today = todayLagos()
   const month = monthLine(me.month)
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <header className="mt-2 lg:col-start-1 lg:row-start-1 lg:mt-0">
         <p className="text-[15px] font-medium text-ink-2">Hello, {me.resident.firstName}</p>
         <h1 className="mt-0.5 flex items-start gap-1.5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
@@ -28,10 +29,10 @@ export function HomeScreen() {
         </h1>
       </header>
 
-      <div className="flex flex-col lg:col-start-1 lg:row-start-2 lg:mt-6 lg:grid lg:grid-cols-2 lg:gap-4">
+      <div className="flex flex-col lg:col-start-1 lg:row-start-2 lg:mt-6 lg:grid lg:gap-4 xl:grid-cols-2">
         <Card tone="brand" className="mt-4 lg:mt-0 lg:p-6">
           <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
-          <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] lg:text-[26px]">{nextPickupLine(me.nextPickup, today)}</p>
+          <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
         </Card>
 
         <Button className="mt-3 lg:mt-0 lg:h-auto lg:min-h-14 lg:rounded-[var(--radius-card)] lg:text-[18px]" onClick={() => go({ page: 'new-report' })}>

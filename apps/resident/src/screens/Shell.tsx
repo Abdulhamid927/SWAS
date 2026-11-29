@@ -18,7 +18,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   // An approved account with no household: say so, with no tabs and nothing to report
   if (none)
     return (
-      <div className="lg:grid lg:min-h-dvh lg:place-items-center lg:px-6 lg:py-10">
+      <div className="lg:grid lg:min-h-dvh lg:place-items-center lg:overflow-x-clip lg:px-6 lg:py-10">
       <div className="swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] min-[360px]:px-5 lg:min-h-0 lg:max-w-[480px] lg:rounded-[var(--radius-card)] lg:bg-surface lg:p-10">
         <div className="flex flex-1 flex-col items-center justify-center text-center lg:pb-8">
           <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.03em]">Your home isn’t set up yet</h1>
@@ -33,7 +33,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <>
       <SideMenu active={active} />
-      <div className="lg:pl-[248px]">
+      {/* Clipped sideways: the screen slides in from 14 px to the right, which must not make the page scroll sideways */}
+      <div className="lg:overflow-x-clip lg:pl-[248px]">
         <div className="swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(92px+env(safe-area-inset-bottom))] min-[360px]:px-5 lg:max-w-[1200px] lg:px-10 lg:pt-10 lg:pb-12">{children}</div>
       </div>
       {route.page !== 'new-report' && (
