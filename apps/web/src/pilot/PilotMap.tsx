@@ -6,7 +6,8 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type React
 import { MapContainer, TileLayer, CircleMarker, Marker, Polygon, Polyline, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { LivePosition } from './api'
+import { apiUrl, type LivePosition } from './api'
+import { usePictures } from './pictures'
 
 export const ABUJA: [number, number] = [9.0579, 7.4951]
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || ''
@@ -44,6 +45,43 @@ export const LIVE_COLOR = '#D34E15'
 const STALE_COLOR = '#8a9190'
 /** A phone that hasn't sent its position for 10 minutes is shown grey: the app is probably closed */
 export const isStale = (at: string) => Date.now() - new Date(at).getTime() > 10 * 60_000
+/** A round, white-ringed picture as an image URL for a Google marker (null if the picture can't be loaded) */
+function roundPhoto(photoId: string, ringColor: string, size: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const px = size * 2
+        const cv = document.createElement('canvas')
+        cv.width = px
+        cv.height = px
+        const ctx = cv.getContext('2d')
+        if (!ctx) return resolve(null)
+        ctx.fillStyle = '#fff'
+        ctx.beginPath()
+        ctx.arc(px / 2, px / 2, px / 2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(px / 2, px / 2, px / 2 - 6, 0, Math.PI * 2)
+        ctx.clip()
+        const side = Math.min(img.naturalWidth, img.naturalHeight)
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, px, px)
+        ctx.restore()
+        ctx.strokeStyle = ringColor
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(px / 2, px / 2, px / 2 - 1.5, 0, Math.PI * 2)
+        ctx.stroke()
+        resolve(cv.toDataURL('image/png'))
+      } catch {
+        resolve(null)
+      }
+    }
+    img.onerror = () => resolve(null)
+    img.src = apiUrl(`/photos/${encodeURIComponent(photoId)}`)
+  })
+}
 const initials = (n: string) =>
   n
     .split(/\s+/)
@@ -123,6 +161,7 @@ function loadGoogle(): Promise<any> {
 }
 
 function GooglePilotMap({ points = [], areas = [], draft, pin, onMapClick, height = 420, live = [], focus }: Props) {
+  const pics = usePictures()
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const drawn = useRef<any[]>([])
@@ -234,16 +273,22 @@ function GooglePilotMap({ points = [], areas = [], draft, pin, onMapClick, heigh
     for (const c of live) {
       const color = isStale(c.at) ? STALE_COLOR : LIVE_COLOR
       if (c.trail.length > 1) add(new g.Polyline({ map: m, path: c.trail.map(([lat, lng]) => ({ lat, lng })), strokeColor: color, strokeOpacity: 0.65, strokeWeight: 3, clickable: false }))
-      add(
-        new g.Marker({
+      const mk = new g.Marker({
           map: m,
           position: { lat: c.lat, lng: c.lng },
           title: liveLabel(c),
           zIndex: 1000,
           label: { text: initials(c.name), color: '#fff', fontSize: '11px', fontWeight: '700' },
           icon: { path: g.SymbolPath.CIRCLE, scale: 13, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 },
-        }),
-      )
+        })
+      add(mk)
+      const photo = pics.collector[c.id]
+      if (photo)
+        void roundPhoto(photo, color, 30).then((url) => {
+          if (!url) return
+          mk.setLabel(null)
+          mk.setIcon({ url, scaledSize: new g.Size(30, 30), anchor: new g.Point(15, 15) })
+        })
     }
   })
 
@@ -283,15 +328,16 @@ function ClickCapture({ onClick }: { onClick: (p: [number, number]) => void }) {
   return null
 }
 
-const liveIcon = (c: LivePosition) =>
+const liveIcon = (c: LivePosition, photo?: string) =>
   L.divIcon({
     className: '',
     iconSize: [30, 30],
     iconAnchor: [15, 15],
-    html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:${isStale(c.at) ? STALE_COLOR : LIVE_COLOR};color:#fff;font:700 11px 'Urbanist Variable',sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3)">${initials(c.name)}</span>`,
+    html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:${isStale(c.at) ? STALE_COLOR : LIVE_COLOR};color:#fff;font:700 11px 'Urbanist Variable',sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3);overflow:hidden;box-sizing:border-box">${initials(c.name)}${photo ? `<img src="${apiUrl(`/photos/${encodeURIComponent(photo)}`).replace(/"/g, '&quot;')}" alt="" onerror="this.remove()" style="grid-area:1/1;width:100%;height:100%;object-fit:cover;border-radius:50%">` : ''}</span>`,
   })
 
 function LeafletPilotMap({ points = [], areas = [], draft, pin, onMapClick, height = 420, live = [], focus }: Props) {
+  const pics = usePictures()
   const all = fitPoints(points, areas, live)
   const fitKey = fitKeyOf(points, areas, live)
   return (
@@ -322,7 +368,7 @@ function LeafletPilotMap({ points = [], areas = [], draft, pin, onMapClick, heig
         {live.map((c) => (
           <Fragment key={c.id}>
             {c.trail.length > 1 && <Polyline positions={c.trail} pathOptions={{ color: isStale(c.at) ? STALE_COLOR : LIVE_COLOR, weight: 3, opacity: 0.65 }} />}
-            <Marker position={[c.lat, c.lng]} icon={liveIcon(c)} zIndexOffset={1000}>
+            <Marker position={[c.lat, c.lng]} icon={liveIcon(c, pics.collector[c.id])} zIndexOffset={1000}>
               <Tooltip>{liveLabel(c)}</Tooltip>
             </Marker>
           </Fragment>
