@@ -31,7 +31,7 @@ def pic(m):
 def nav(active, dark):
     items = ''.join(f'<li><a{" class=on" if n == active else ""} href="{h}">{n}</a></li>' for n, h in LINKS)
     cls = 'topnav dark' if dark else 'topnav'
-    return (f'<nav class="{cls}"><a class="logo" href="../home-v3/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a>'
+    return (f'<nav class="{cls}"><a class="logo" href="../home-v3/index.html"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#063B19"/><path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff"/><circle cx="21.5" cy="21.5" r="3" fill="#D34E15"/></svg><span class="wm"><b>SWAS</b><small>by Urbanice</small></span></a>'
             f'<ul>{items}</ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>')
 
 
@@ -49,6 +49,7 @@ for out, (src, active, title) in PAGES.items():
 <title>{title} | SWAS mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../shared/favicon.svg">
 <link rel="stylesheet" href="../shared/site.css">
 <link rel="stylesheet" href="../shared/inner.css">
 <link rel="stylesheet" href="../shared/v2.css">

@@ -6,7 +6,7 @@
 =====
 <footer><div class="wrap">
   <div class="top">
-    <div><a class="logo" href="#"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><p>Smart Waste Administration System. Every bin known, every pickup recorded. Built by Urbanice Firm Ltd. in Abuja.</p></div>
+    <div><a class="logo" href="#"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#063B19"/><path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff"/><circle cx="21.5" cy="21.5" r="3" fill="#D34E15"/></svg><span class="wm"><b>SWAS</b><small>by Urbanice</small></span></a><p>Smart Waste Administration System. Every bin known, every pickup recorded. Built by Urbanice Firm Ltd. in Abuja.</p></div>
     <div><h5>Website</h5><a href="#">Home</a><a href="#">About</a><a href="#">How it works</a><a href="#">Contact</a></div>
     <div><h5>Residents</h5><a href="#">Register</a><a href="#">Log in</a><a href="#">Privacy</a></div>
     <div><h5>Talk to us</h5><a href="tel:+2347025515771">+234 702 551 5771</a><a href="https://wa.me/2347025515771">WhatsApp us</a><span style="display:block;margin-top:10px;color:#9fb3a5;line-height:1.45">Garima Plaza, Arab Road, Kubwa, Abuja</span><span style="display:block;margin-top:10px;color:#9fb3a5">Open 24/7</span></div>
