@@ -70,3 +70,20 @@ test('every picture has alt text, exists, and is credited', () => {
   assert.ok(imgs.length > 0, 'public/images is empty')
   for (const f of imgs) assert.ok(credits.includes(f), `${f} is not listed in CREDITS.md`)
 })
+
+test('home shows five live counters, each with its fallback line', () => {
+  const home = pages.find((p) => p.name === 'index.html')!.text
+  const want: Record<string, string> = {
+    households: 'Every registered home is on the map.',
+    pickups: 'Every pickup is scanned at the gate.',
+    answered: 'Every report gets a reply from the office.',
+    verifiedPct: 'Checked by scan and location, not by word.',
+    replyHours: 'Replies come from real people at the office.',
+  }
+  assert.equal((home.match(/data-stat-card/g) ?? []).length, 5)
+  for (const [stat, line] of Object.entries(want)) {
+    assert.match(home, new RegExp(`data-stat="${stat}"`), `no ${stat} counter`)
+    assert.ok(home.includes(line), `no fallback line for ${stat}`)
+  }
+  assert.match(home, /<button[^>]*>[^<]*Replay/, 'Replay is not a button')
+})
