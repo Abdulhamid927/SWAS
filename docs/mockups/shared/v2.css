@@ -315,3 +315,18 @@
   .cmap{grid-template-columns:1fr}.cmap .info{padding:30px 24px}.cmap iframe{min-height:380px}
 }
 .compose form{min-width:0}.compose .field input,.compose .field select,.compose .field textarea{min-width:0;width:100%}
+
+/* Tablets (600-960 px): two columns where the phone layout would waste the width */
+@media (min-width:600px) and (max-width:960px){
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bx.big,.bx.green{grid-column:1/-1}
+  .bx.big{min-height:380px}
+  .sees{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sees .who:last-child{grid-column:1/-1}
+  .hstory .track{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 24px}
+  .panel .ph{height:240px}
+  .qa{grid-template-columns:1fr 1fr;gap:0 32px}
+  .pick{grid-template-columns:repeat(4,minmax(0,1fr))}.opt{height:190px}
+  .compose{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+  .compose .f2{grid-template-columns:1fr}
+}

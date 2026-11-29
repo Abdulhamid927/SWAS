@@ -122,18 +122,15 @@
     tilt.addEventListener('mouseleave', () => { rig.style.transform = '' })
   }
 
-  // 8. Report list: a photo follows the mouse over each line
-  const peek = document.querySelector('.h-peek')
-  const list = document.querySelector('[data-peeklist]')
-  if (peek && list) {
-    const img = peek.querySelector('img')
-    list.querySelectorAll('.h-item').forEach((it, i) => {
-      it.addEventListener('mouseenter', () => {
-        img.src = it.dataset.img; peek.style.setProperty('--rot', (i % 2 ? 4 : -4) + 'deg'); peek.classList.add('on')
-      })
-    })
-    list.addEventListener('mouseleave', () => peek.classList.remove('on'))
-    list.addEventListener('mousemove', (e) => { peek.style.left = e.clientX + 40 + 'px'; peek.style.top = e.clientY + 'px' })
+  // 8. Report list: on touch screens (no hover), the row in the middle of the screen lights up
+  const rep = document.querySelector('.h-list')
+  if (rep && matchMedia('(hover: none)').matches) {
+    rep.classList.add('is-touch')
+    const rows = [...rep.querySelectorAll('.h-item')]
+    const io = new IntersectionObserver((es) => {
+      es.forEach(e => { if (e.isIntersecting) { rows.forEach(r => r.classList.toggle('on', r === e.target)) } })
+    }, { rootMargin: '-45% 0px -45% 0px' })
+    rows.forEach(r => io.observe(r))
   }
 
   // 9. A sample round on the map: houses turn green as the truck passes; one is missed, reported and fixed
