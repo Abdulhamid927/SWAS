@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Eye, EyeOff, CircleAlert, CircleCheck, Loader2, Route } from 'lucide-react'
 import { cx } from '../components/ui'
 import { signIn, useSession, lockRemaining, clearSignedOutFlag } from '../auth/auth'
-import { AuthLayout, BigTitle, FloatCard, OfficeBadge, TopLink, goBtn, nightField } from '../auth/AuthLayout'
+import { AuthLayout, BigTitle, FloatCard, OfficeBadge, goBtn, nightField } from '../auth/AuthLayout'
 import { greeting } from '../auth/greeting'
 
 /* ------------------------------------------------------------------
@@ -80,7 +80,6 @@ export function Login() {
         </FloatCard>
       }
       caption="Every round, every gate, every report. In one place."
-      top={<TopLink href="https://swaswaste.com">swaswaste.com</TopLink>}
       foot="Forgot your password? Ask a super admin to reset it."
     >
       <OfficeBadge />

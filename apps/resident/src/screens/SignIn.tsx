@@ -12,7 +12,7 @@ type Step = { s: 'email' } | { s: 'code'; email: string; resendIn: number } | { 
 
 export function SignIn() {
   const [step, setStep] = useState<Step>({ s: 'email' })
-  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onBack={() => setStep({ s: 'email' })} onChangeEmail={() => setStep({ s: 'email' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
+  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'email' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
   if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => setStep({ s: 'email' })} />
   return <EmailStep onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
@@ -57,7 +57,7 @@ function EmailStep({ onSent }: { onSent: (email: string, resendIn: number) => vo
       caption="Every pickup at your gate, on your phone."
       captionSub="Signing in is free. No password, just a code by email."
       top={
-        <span className="text-[14px] text-ink-2">
+        <span className="text-[14px] whitespace-nowrap text-ink-2">
           New here?{' '}
           <button type="button" onClick={signUp} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
             Sign up

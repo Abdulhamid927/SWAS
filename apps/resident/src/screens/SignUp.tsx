@@ -19,7 +19,7 @@ type Step = { s: 'form' } | { s: 'code'; email: string; resendIn: number } | { s
 
 export function SignUp() {
   const [step, setStep] = useState<Step>({ s: 'form' })
-  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onBack={() => setStep({ s: 'form' })} onChangeEmail={() => setStep({ s: 'form' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
+  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'form' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
   if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => go({ page: 'sign-in' })} />
   return <Form onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
@@ -145,7 +145,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
       card={CARD[part]}
       caption={L.caption}
       top={
-        <span className="text-[14px] text-ink-2">
+        <span className="text-[14px] whitespace-nowrap text-ink-2">
           Already registered?{' '}
           <button type="button" onClick={toSignIn} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
             Sign in

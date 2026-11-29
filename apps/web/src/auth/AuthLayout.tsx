@@ -16,6 +16,9 @@ const ALT: Record<Photo, string> = {
   truck: 'A SWAS collection truck on an Abuja street in the early morning',
   office: 'A quiet office desk by a window, a laptop showing a map of pickups',
 }
+/** The public website's home page */
+export const HOME_URL = 'https://swaswaste.com/'
+
 const src = (p: Photo, w: 800 | 1600) => `/auth/${p}-${w}.jpg`
 
 export function Mark({ className }: { className?: string }) {
@@ -53,7 +56,7 @@ export function AuthLayout({
   focus?: string
   card: ReactNode
   caption?: string
-  /** A small link at the top of the form side */
+  /** A small link at the top right of the form side ("Back to home page" is always at the top left) */
   top?: ReactNode
   foot?: ReactNode
   children: ReactNode
@@ -74,9 +77,10 @@ export function AuthLayout({
             style={focus ? { objectPosition: focus } : undefined}
           />
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(7_18_12/0.5)_0%,rgb(7_18_12/0)_32%,rgb(7_18_12/0)_50%,rgb(7_18_12/0.85)_100%)]" />
-          <div className="absolute top-[max(18px,env(safe-area-inset-top))] left-5 lg:hidden">
+          {/* The logo sits on the photo and also leads to the website's home page */}
+          <a href={HOME_URL} aria-label="SWAS home page" className="absolute top-[max(18px,env(safe-area-inset-top))] left-5 z-10 rounded-xl lg:top-9 lg:left-9">
             <Brand />
-          </div>
+          </a>
           <div className="swas-auth-card absolute bottom-12 left-4 z-10 w-[min(330px,calc(100%-32px))] lg:top-9 lg:right-9 lg:bottom-auto lg:left-auto lg:w-[min(340px,calc(100%-72px))]">{card}</div>
           {caption && <p className="absolute inset-x-9 bottom-8 z-10 hidden max-w-[520px] text-[clamp(26px,2.5vw,38px)] leading-[1.05] font-semibold tracking-[-0.04em] text-white lg:block">{caption}</p>}
         </div>
@@ -85,9 +89,7 @@ export function AuthLayout({
       {/* The form */}
       <section className="relative z-10 -mt-7 flex min-h-[calc(100svh-34svh+28px)] flex-col rounded-t-[28px] bg-[#07120c] px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-[clamp(28px,5vw,72px)] lg:pt-9 lg:pb-8">
         <div className="mx-auto flex w-full max-w-[480px] items-center justify-between gap-4 lg:mx-0 lg:max-w-none">
-          <span className="hidden lg:block">
-            <Brand />
-          </span>
+          <TopLink href={HOME_URL}>Back to home page</TopLink>
           {top}
         </div>
         <div className="swas-auth-body mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-8 lg:mx-0 lg:max-w-[430px] lg:py-12">{children}</div>
@@ -145,7 +147,7 @@ export const goBtn = 'flex h-[58px] w-full items-center justify-center gap-2 rou
 /** The small back link at the top */
 export function TopLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-white/60 hover:text-white">
+    <a href={href} className="-mx-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-white/60 hover:text-white">
       <ArrowLeft className="size-4" /> {children}
     </a>
   )

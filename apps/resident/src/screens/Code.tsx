@@ -1,13 +1,13 @@
 /* Enter the 6-digit code from the email. Shared by sign-in and sign-up.
    One real input (so phones can paste or auto-fill the code), drawn as 6 boxes. */
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Loader2, Mail } from 'lucide-react'
+import { Loader2, Mail } from 'lucide-react'
 import { ApiError, requestCode, session, verifyCode } from '../api'
 import { Button, ErrorNote, cx, maskEmail } from '../ui'
-import { AuthFrame, BigTitle, FloatCard, GoButton, HELP, TopLink } from '../AuthFrame'
+import { AuthFrame, BigTitle, FloatCard, GoButton, HELP } from '../AuthFrame'
 import { codeFrom } from '../words'
 
-export function CodeStep({ email, resendIn, onBack, onChangeEmail, onPending }: { email: string; resendIn: number; onBack: () => void; onChangeEmail: () => void; onPending: (name: string) => void }) {
+export function CodeStep({ email, resendIn, onChangeEmail, onPending }: { email: string; resendIn: number; onChangeEmail: () => void; onPending: (name: string) => void }) {
   const [code, setCode] = useState('')
   const [resendAt, setResendAt] = useState(Date.now() + resendIn * 1000)
   const [now, setNow] = useState(Date.now())
@@ -64,11 +64,6 @@ export function CodeStep({ email, resendIn, onBack, onChangeEmail, onPending }: 
       cardAt="middle-left"
       card={<FloatCard icon={<Mail className="size-5" />} tone="brand" pulse label="Email" when="just now" title="Your SWAS sign-in code" text={`Sent to ${maskEmail(email)}`} />}
       caption="The same code system the collectors use at your gate."
-      top={
-        <TopLink onClick={onBack}>
-          <ChevronLeft className="size-5" /> Back
-        </TopLink>
-      }
       foot={HELP}
     >
       <div className="swas-screen flex flex-col">

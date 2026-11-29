@@ -3,6 +3,7 @@
    and one floating white card. Phones and tablets: the photo on top, the form slides up over it.
    Pictures: public/auth/ (copied from the website, see public/auth/CREDITS.md). */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { Logo, cx } from './ui'
 
 export type Photo = 'porch' | 'scan' | 'gate' | 'estate' | 'label' | 'office'
@@ -15,6 +16,18 @@ const ALT: Record<Photo, string> = {
   label: 'A SWAS label with a QR code being pressed onto a green bin',
   office: 'A quiet office desk by a window, a laptop showing a map of pickups',
 }
+/** The public website's home page. Always the full address: on resident.swaswaste.com, "/" is the dashboard itself. */
+export const HOME_URL = 'https://swaswaste.com/'
+
+/** "Back to home page", top left of every sign-in screen */
+export function HomeLink() {
+  return (
+    <a href={HOME_URL} className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
+      <ArrowLeft className="size-4" /> Back to home page
+    </a>
+  )
+}
+
 const src = (p: Photo, w: 800 | 1600) => `${import.meta.env.BASE_URL}auth/${p}-${w}.jpg`
 
 /** Where the floating card sits on the computer's photo (on phones it always sits at the bottom left) */
@@ -64,14 +77,14 @@ export function AuthFrame({
             style={focus ? { objectPosition: focus } : undefined}
           />
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(4_16_9/0.45)_0%,rgb(4_16_9/0)_30%,rgb(4_16_9/0)_50%,rgb(4_16_9/0.78)_100%)] lg:bg-[linear-gradient(180deg,rgb(4_16_9/0.25)_0%,rgb(4_16_9/0)_28%,rgb(4_16_9/0)_50%,rgb(4_16_9/0.78)_100%)]" />
-          {/* Phones: the logo sits on the photo */}
-          <div className="absolute top-[max(18px,env(safe-area-inset-top))] left-5 flex items-center gap-2.5 text-white lg:hidden">
+          {/* The logo sits on the photo and also leads to the website's home page */}
+          <a href={HOME_URL} aria-label="SWAS home page" className="absolute top-[max(18px,env(safe-area-inset-top))] left-5 z-10 flex items-center gap-2.5 rounded-xl text-white lg:top-9 lg:left-9">
             <Logo size={34} />
             <span className="leading-none">
               <b className="block text-[18px] font-extrabold tracking-[-0.02em]">SWAS</b>
               <small className="mt-0.5 block text-[11px] font-medium opacity-80">by Urbanice</small>
             </span>
-          </div>
+          </a>
           <div className={cx('swas-auth-card absolute bottom-12 left-4 z-10 w-[min(330px,calc(100%-32px))] lg:w-[min(340px,calc(100%-72px))]', AT[cardAt])}>{card}</div>
           {caption && (
             <div className="absolute inset-x-9 bottom-8 z-10 hidden text-white lg:block">
@@ -84,14 +97,8 @@ export function AuthFrame({
 
       {/* The form: a sheet over the photo on phones, the left-hand side on a computer */}
       <main className="relative z-10 -mt-7 flex min-h-[calc(100svh-38svh+28px)] flex-col rounded-t-[28px] bg-canvas px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-[clamp(28px,5vw,72px)] lg:pt-9 lg:pb-8">
-        <div className="mx-auto flex w-full max-w-[480px] items-center justify-between gap-4 lg:mx-0 lg:max-w-none">
-          <div className="hidden items-center gap-2.5 lg:flex">
-            <Logo size={38} />
-            <span className="leading-none">
-              <b className="block text-[20px] font-extrabold tracking-[-0.02em]">SWAS</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-ink-2">by Urbanice</small>
-            </span>
-          </div>
+        <div className="mx-auto flex w-full max-w-[480px] flex-wrap items-center justify-between gap-x-4 lg:mx-0 lg:max-w-none">
+          <HomeLink />
           {top}
         </div>
         <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-7 lg:mx-0 lg:max-w-[430px] lg:py-12">{children}</div>
