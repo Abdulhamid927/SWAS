@@ -4,6 +4,7 @@
 import { MapPin, Trash2 } from 'lucide-react'
 import { signOut } from '../api'
 import { useLoad } from '../load'
+import { Face, PictureActions } from '../MyPicture'
 import { go } from '../route'
 import { Button, Card, cx } from '../ui'
 import type { Me } from '../types'
@@ -22,7 +23,14 @@ export function HomeScreen() {
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <header className="mt-2 lg:col-start-1 lg:row-start-1 lg:mt-0">
-        <p className="text-[15px] font-medium text-ink-2">Hello, {me.resident.firstName}</p>
+        <div className="flex items-center gap-3 lg:hidden">
+          <Face name={me.resident.name} size={56} />
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-medium text-ink-2">Hello, {me.resident.firstName}</p>
+            <PictureActions className="-ml-3" />
+          </div>
+        </div>
+        <p className="hidden text-[15px] font-medium text-ink-2 lg:block">Hello, {me.resident.firstName}</p>
         <h1 className="mt-0.5 flex items-start gap-1.5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
           <MapPin className="mt-1 size-5 shrink-0 text-brand" />
           <span className="min-w-0 break-words">{me.household.address}</span>

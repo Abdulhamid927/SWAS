@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Home, ListChecks, LogOut, MessageSquareWarning, Plus } from 'lucide-react'
 import { signOut, useNoHome, useSession } from '../api'
 import { go, navFor, type Route } from '../route'
+import { Face, PictureActions } from '../MyPicture'
 import { Button, ErrorNote, Logo, cx } from '../ui'
 
 const TABS = [
@@ -75,7 +76,11 @@ function SideMenu({ active }: { active: ReturnType<typeof navFor> }) {
         <Plus className="size-5" /> Report a problem
       </Button>
       <div className="mt-auto border-t border-line px-3 pt-4">
-        {first && <p className="truncate text-[15px] font-semibold">{first}</p>}
+        <div className="flex items-center gap-3">
+          <Face name={s?.resident.name ?? ''} size={44} />
+          {first && <p className="min-w-0 truncate text-[15px] font-semibold">{first}</p>}
+        </div>
+        <PictureActions className="-ml-3 mt-1" />
         <button type="button" onClick={() => void signOut()} className="-ml-2 mt-1 flex h-10 items-center gap-2 rounded-full px-2 text-[14px] font-semibold text-ink-2 hover:bg-sunken hover:text-ink">
           <LogOut className="size-4" /> Sign out
         </button>
