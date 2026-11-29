@@ -65,18 +65,6 @@ if (days) {
   days.addEventListener('input', set); set()
 }
 
-// CONTACT: "office open now" light, from Abuja time (sample hours: Mon to Fri, 8 am to 5 pm)
-const st = document.querySelector('[data-status]')
-if (st) {
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Lagos' }))
-  const day = now.getDay(), h = now.getHours()
-  const open = day >= 1 && day <= 5 && h >= 8 && h < 17
-  st.classList.toggle('closed', !open)
-  st.querySelector('[data-status-text]').textContent = open ? 'The office is open now' : 'The office is closed. We’ll reply next working day'
-  const today = document.querySelector('[data-hours] [data-d="' + day + '"]')
-  if (today) today.classList.add('today')
-}
-
 // CONTACT: picking a topic fills in the form and changes the advice above it
 const opts = document.querySelectorAll('.opt')
 if (opts.length) {

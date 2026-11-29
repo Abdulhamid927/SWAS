@@ -9,7 +9,7 @@
     <div><a class="logo" href="#"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><p>Smart Waste Administration System. Every bin known, every pickup recorded. Built by Urbanice Firm Ltd. in Abuja.</p></div>
     <div><h5>Website</h5><a href="#">Home</a><a href="#">About</a><a href="#">How it works</a><a href="#">Contact</a></div>
     <div><h5>Residents</h5><a href="#">Register</a><a href="#">Log in</a><a href="#">Privacy</a></div>
-    <div><h5>Talk to us</h5><a href="#">[office email]</a><a href="#">[office phone]</a><a href="#">[office hours]</a></div>
+    <div><h5>Talk to us</h5><a href="tel:+2347025515771">+234 702 551 5771</a><a href="https://wa.me/2347025515771">WhatsApp us</a><span style="display:block;margin-top:10px;color:#9fb3a5;line-height:1.45">Garima Plaza, Arab Road, Kubwa, Abuja</span><span style="display:block;margin-top:10px;color:#9fb3a5">Open 24/7</span></div>
   </div>
   <div class="big">SWAS</div>
   <div class="base"><span>© 2026 SWAS</span><span>Photos: Pexels (placeholders)</span></div>
