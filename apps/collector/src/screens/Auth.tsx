@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Mail, Check, Loader2, Inbox, User, Phone, Hourglass } from 'lucide-react'
 import { ApiError, requestCode, session, signUp, verifyCode } from '../api'
 import { BackBar, Button, ErrorNote, Screen, Title, cx } from '../ui'
+import { codeFrom } from '../code'
 import { Start, Welcome } from './Onboarding'
 
 type Mode = 'create' | 'login'
@@ -286,14 +287,13 @@ function CodeStep({ email, resendAt, error, onBack, onChangeEmail, onResent, onC
           ref={input}
           value={code}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+            const v = codeFrom(e.target.value)
             setCode(v)
             if (v.length === 6) submit(v)
           }}
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="\d{6}"
-          maxLength={6}
           autoFocus
           className="absolute inset-0 z-10 size-full cursor-text opacity-0"
           aria-invalid={!!error}
