@@ -110,3 +110,40 @@ export const verifyCode = (email: string, code: string) => api<Verified>('/auth/
 
 /** Where the phone is now, for the admins' live map. Best effort: a missed point doesn't matter. */
 export const sendPosition = (p: { lat: number; lng: number; accuracy: number | null; at: string }) => api('/position', { body: p })
+
+/* ---------------- own profile picture ---------------- */
+const auth = (): Record<string, string> => {
+  const token = session.get()?.token
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+/** The collector's own picture as a blob, or null when there is none (or no network) */
+export async function fetchMyPicture(): Promise<Blob | null> {
+  try {
+    const res = await fetch('/app/picture', { headers: auth() })
+    return res.ok ? await res.blob() : null
+  } catch {
+    return null
+  }
+}
+
+async function pictureCall(method: 'POST' | 'DELETE', body?: FormData) {
+  let res: Response
+  try {
+    res = await fetch('/app/picture', { method, headers: auth(), body })
+  } catch {
+    throw new ApiError(0, OFFLINE)
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    const msg = Array.isArray(data?.message) ? data.message[0] : data?.message
+    throw new ApiError(res.status, typeof msg === 'string' && res.status < 500 ? msg : 'Something went wrong. Try again.', data?.code)
+  }
+}
+
+export function uploadMyPicture(blob: Blob) {
+  const form = new FormData()
+  form.append('file', blob, 'picture.jpg')
+  return pictureCall('POST', form)
+}
+export const removeMyPicture = () => pictureCall('DELETE')

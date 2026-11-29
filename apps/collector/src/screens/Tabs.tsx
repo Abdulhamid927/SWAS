@@ -1,7 +1,8 @@
 /* The signed-in app: bottom tabs (Home, Scan, Activity, Profile) and the scan flow on top */
-import { useEffect, useState } from 'react'
-import { House, ScanLine, ListChecks, CircleUser, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck } from 'lucide-react'
-import { sendPosition, signOut, type Collector } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { House, ScanLine, ListChecks, CircleUser, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck, Camera } from 'lucide-react'
+import { sendPosition, signOut, fetchMyPicture, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
+import { squarePicture } from '../square'
 import { useStore, startAutoSync, waitingCount, syncNow, clearStore, fmtTime, ago, todayAbujaOf, todayAbuja, APP_VERSION, getState, type Stop, type PickupRecord } from '../store'
 import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '../geo'
 import { useOnline } from '../online'
@@ -210,6 +211,46 @@ function Profile({ collector }: { collector: Collector }) {
   const { fix, error } = useLocation()
   const waiting = waitingCount(st)
   const [confirm, setConfirm] = useState(false)
+  const [pic, setPic] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [picError, setPicError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  // Own picture, fetched with the sign-in token (an <img> can't send it). Offline: initials stay.
+  const loadPic = async () => {
+    const b = await fetchMyPicture()
+    setPic((old) => {
+      if (old) URL.revokeObjectURL(old)
+      return b ? URL.createObjectURL(b) : null
+    })
+  }
+  useEffect(() => {
+    void loadPic()
+  }, [])
+  useEffect(() => () => setPic((old) => (old && URL.revokeObjectURL(old), null)), [])
+  const change = async (file?: File) => {
+    if (fileRef.current) fileRef.current.value = ''
+    if (!file) return
+    setBusy(true)
+    setPicError(null)
+    try {
+      await uploadMyPicture(await squarePicture(file))
+      await loadPic()
+    } catch (e) {
+      setPicError(e instanceof ApiError ? e.message : 'We couldn’t read that photo. Pick a different one.')
+    }
+    setBusy(false)
+  }
+  const remove = async () => {
+    setBusy(true)
+    setPicError(null)
+    try {
+      await removeMyPicture()
+      await loadPic()
+    } catch (e) {
+      setPicError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
+    }
+    setBusy(false)
+  }
   const initials = collector.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -222,7 +263,11 @@ function Profile({ collector }: { collector: Collector }) {
     <div className="flex flex-col gap-4 px-4 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6">
       <h1 className="px-1 text-[26px] font-semibold tracking-[-0.03em]">Profile</h1>
       <section className="swas-gloss flex items-center gap-4 rounded-card bg-brand p-5 text-white">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-[20px] font-semibold">{initials}</span>
+        {pic ? (
+          <img src={pic} alt="" onError={() => setPic(null)} className="size-14 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-[20px] font-semibold">{initials}</span>
+        )}
         <span className="min-w-0">
           <span className="block truncate text-[19px] font-semibold">{collector.name}</span>
           <span className="block truncate text-[13px] text-white/75">
@@ -230,6 +275,24 @@ function Profile({ collector }: { collector: Collector }) {
           </span>
           <span className="block truncate text-[13px] text-white/75">Urbanice Firm Ltd. · AEPB pilot</span>
         </span>
+      </section>
+
+      <section className="rounded-card bg-surface p-4 shadow-card">
+        <h2 className="text-[15px] font-semibold">Your picture</h2>
+        <p className="mt-0.5 text-[13px] text-ink-2">Admins and your team see it next to your name.</p>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void change(e.target.files?.[0])} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="ghost" className="!h-12 !w-auto min-w-0 flex-1 px-4" disabled={!online || busy} onClick={() => fileRef.current?.click()}>
+            <Camera className="size-4" /> {busy ? 'Saving…' : 'Change picture'}
+          </Button>
+          {pic && (
+            <Button variant="ghost" className="!h-12 !w-auto min-w-0 flex-1 px-4" disabled={!online || busy} onClick={() => void remove()}>
+              Remove picture
+            </Button>
+          )}
+        </div>
+        {!online && <p className="mt-2 text-[13px] text-ink-2">You need a network connection to change your picture.</p>}
+        {picError && <p className="mt-2 text-[13px] font-medium text-bad">{picError}</p>}
       </section>
 
       <section className="rounded-card bg-surface shadow-card">
