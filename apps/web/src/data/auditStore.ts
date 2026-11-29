@@ -10,7 +10,7 @@
 import { useSyncExternalStore } from 'react'
 
 /** The admin signed in to this prototype */
-export const ME = 'Mr Abdulhamid'
+export const ME = 'Mr Innocent'
 
 export type AuditArea = 'bins' | 'collectors' | 'routes' | 'users' | 'qr' | 'reports' | 'review' | 'schedules' | 'contractors' | 'team'
 
@@ -67,29 +67,29 @@ const H = 60
 const D = 24 * H
 const seed: Seed[] = [
   [9 * D + 5 * H, 'System', 'team', 'Workspace created', 'AEPB · Garki pilot', undefined, 'Tenant set up by Urbanice'],
-  [9 * D + 4 * H, 'Mr Abdulhamid', 'team', 'Invited admin', 'Hauwa Danjuma', '/settings', 'Role: Operations manager · All of Abuja'],
-  [9 * D + 3 * H, 'Mr Abdulhamid', 'team', 'Invited admin', 'Ifeoma Nnaji', '/settings', 'Role: Zone supervisor · Garki'],
-  [9 * D + 2 * H, 'Mr Abdulhamid', 'contractors', 'Added contractor', 'GreenWay Waste Ltd', '/contractors/c1', 'Serves Area 1, Area 2'],
-  [9 * D + 2 * H - 10, 'Mr Abdulhamid', 'contractors', 'Added contractor', 'CleanCity Services', '/contractors/c2', 'Serves Area 3, Area 10'],
-  [9 * D + 2 * H - 20, 'Mr Abdulhamid', 'contractors', 'Added contractor', 'EcoHaul Nigeria', '/contractors/c3', 'Serves Area 7, Area 8'],
-  [9 * D + 2 * H - 30, 'Mr Abdulhamid', 'contractors', 'Added contractor', 'Zenith Environmental', '/contractors/c4', 'Serves Area 11, Garki II'],
+  [9 * D + 4 * H, 'Mr Innocent', 'team', 'Invited admin', 'Hauwa Danjuma', '/settings', 'Role: Operations manager · All of Abuja'],
+  [9 * D + 3 * H, 'Mr Innocent', 'team', 'Invited admin', 'Ifeoma Nnaji', '/settings', 'Role: Zone supervisor · Garki'],
+  [9 * D + 2 * H, 'Mr Innocent', 'contractors', 'Added contractor', 'GreenWay Waste Ltd', '/contractors/c1', 'Serves Area 1, Area 2'],
+  [9 * D + 2 * H - 10, 'Mr Innocent', 'contractors', 'Added contractor', 'CleanCity Services', '/contractors/c2', 'Serves Area 3, Area 10'],
+  [9 * D + 2 * H - 20, 'Mr Innocent', 'contractors', 'Added contractor', 'EcoHaul Nigeria', '/contractors/c3', 'Serves Area 7, Area 8'],
+  [9 * D + 2 * H - 30, 'Mr Innocent', 'contractors', 'Added contractor', 'Zenith Environmental', '/contractors/c4', 'Serves Area 11, Garki II'],
   [8 * D + 6 * H, 'Hauwa Danjuma', 'collectors', 'Added 16 collectors', 'Garki pilot team', '/collectors', 'Imported from contractor lists'],
   [8 * D + 5 * H, 'Hauwa Danjuma', 'routes', 'Drew route areas', '16 collectors', '/collectors', 'Two areas per Garki district'],
-  [8 * D + 3 * H, 'Mr Abdulhamid', 'schedules', 'Set zone schedule', 'Area 1', '/schedules', 'Mon · Wed · Fri, from 07:00'],
-  [8 * D + 3 * H - 5, 'Mr Abdulhamid', 'schedules', 'Set zone schedule', 'Area 7', '/schedules', 'Tue · Thu · Sat, from 07:00'],
+  [8 * D + 3 * H, 'Mr Innocent', 'schedules', 'Set zone schedule', 'Area 1', '/schedules', 'Mon · Wed · Fri, from 07:00'],
+  [8 * D + 3 * H - 5, 'Mr Innocent', 'schedules', 'Set zone schedule', 'Area 7', '/schedules', 'Tue · Thu · Sat, from 07:00'],
   [7 * D + 4 * H, 'Ifeoma Nnaji', 'qr', 'Generated QR codes', 'Batch 2026-09', '/qr-codes', '190 codes'],
   [7 * D + 2 * H, 'Ifeoma Nnaji', 'qr', 'Printed QR labels', 'Batch 2026-09', '/qr-codes', '16 A4 sheets'],
   [6 * D + 5 * H, 'Hauwa Danjuma', 'bins', 'Assigned bins', '9 bins → Aisha Bello', '/collectors/col-3'],
-  [5 * D + 7 * H, 'Mr Abdulhamid', 'users', 'Approved schedule change', 'Plot 41, Lagos St', '/users', 'Tue · Thu · Sat → Weekly (Sat)'],
+  [5 * D + 7 * H, 'Mr Innocent', 'users', 'Approved schedule change', 'Plot 41, Lagos St', '/users', 'Tue · Thu · Sat → Weekly (Sat)'],
   [4 * D + 3 * H, 'Ifeoma Nnaji', 'review', 'Approved correction', 'BN-00188', '/review', 'Bin size 240 L → 1,100 L'],
-  [3 * D + 6 * H, 'Mr Abdulhamid', 'users', 'Declined schedule change', 'Plot 77, Lagos St', '/users', 'Mon · Wed · Fri → Daily'],
+  [3 * D + 6 * H, 'Mr Innocent', 'users', 'Declined schedule change', 'Plot 77, Lagos St', '/users', 'Mon · Wed · Fri → Daily'],
   [3 * D + 2 * H, 'Hauwa Danjuma', 'routes', 'Reordered walking path', 'Emeka Nwosu', '/collectors/col-4', 'Moved 3 stops'],
-  [2 * D + 5 * H, 'Mr Abdulhamid', 'reports', 'Assigned report', 'Illegal dumping · Area 7', '/reports', 'To Aisha Bello'],
+  [2 * D + 5 * H, 'Mr Innocent', 'reports', 'Assigned report', 'Illegal dumping · Area 7', '/reports', 'To Aisha Bello'],
   [2 * D + 1 * H, 'Ifeoma Nnaji', 'review', 'Merged duplicate registration', 'Plot 9, Kano St', '/review', 'Kept the existing property'],
-  [D + 4 * H, 'Mr Abdulhamid', 'qr', 'Replaced damaged label', 'QR-4133', '/qr-codes/QR-4133', 'Faded in the sun'],
+  [D + 4 * H, 'Mr Innocent', 'qr', 'Replaced damaged label', 'QR-4133', '/qr-codes/QR-4133', 'Faded in the sun'],
   [D + 2 * H, 'Hauwa Danjuma', 'collectors', 'Edited collector details', 'Kemi Alade', '/collectors/col-14', 'Phone number updated'],
   [20 * H, 'System', 'routes', 'Ordered walking paths', '16 collectors', '/collectors', 'Nearest-stop order for today'],
-  [3 * H, 'Mr Abdulhamid', 'reports', 'Reassigned report', 'Overflow · Area 8', '/reports', 'Segun Ogunleye → Emeka Nwosu'],
+  [3 * H, 'Mr Innocent', 'reports', 'Reassigned report', 'Overflow · Area 8', '/reports', 'Segun Ogunleye → Emeka Nwosu'],
   [70, 'Ifeoma Nnaji', 'bins', 'Edited bin', 'BN-00214', '/bins/BN-00214', 'Waste type General → Recyclable'],
 ]
 

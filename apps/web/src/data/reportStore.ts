@@ -50,7 +50,7 @@ export interface Report {
   events: ReportEvent[]
 }
 
-const ADMIN = 'Mr Abdulhamid'
+const ADMIN = 'Mr Innocent'
 const H = 3_600_000
 
 function mulberry32(seed: number) {

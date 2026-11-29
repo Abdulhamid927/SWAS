@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------
    Admin team (AEPB staff who use this dashboard) and what each role
    may do. Prototype: roles are shown and managed here, but nothing is
-   enforced until real sign-in exists; everyone is "Mr Abdulhamid".
+   enforced until real sign-in exists; everyone is "Mr Innocent".
 ------------------------------------------------------------------- */
 import { useSyncExternalStore } from 'react'
 import { getLga, getDistrict } from './abuja'
@@ -48,7 +48,7 @@ export interface Admin {
 }
 
 let team: Admin[] = [
-  { id: 'adm-1', name: ME, email: 'abdulhamid@aepb.example.gov.ng', phone: '0803 210 4471', role: 'super', scope: 'all', status: 'active', lastActive: 'Now', me: true },
+  { id: 'adm-1', name: ME, email: 'innocent@aepb.example.gov.ng', phone: '0803 210 4471', role: 'super', scope: 'all', status: 'active', lastActive: 'Now', me: true },
   { id: 'adm-2', name: 'Hauwa Danjuma', email: 'h.danjuma@aepb.example.gov.ng', phone: '0806 334 1182', role: 'ops', scope: 'all', status: 'active', lastActive: 'Today, 09:12' },
   { id: 'adm-3', name: 'Ifeoma Nnaji', email: 'i.nnaji@aepb.example.gov.ng', phone: '0813 778 2045', role: 'supervisor', scope: 'garki', status: 'active', lastActive: 'Yesterday' },
   { id: 'adm-4', name: 'Bello Usman', email: 'b.usman@aepb.example.gov.ng', phone: '0703 552 9910', role: 'viewer', scope: 'all', status: 'invited', lastActive: null },

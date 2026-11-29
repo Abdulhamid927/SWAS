@@ -34,7 +34,7 @@ async function ensureAdmin(db: Db) {
     where = join(ROOT, 'FIRST-ADMIN.txt')
     writeFileSync(where, `SWAS first admin account\n\nUsername: ${username}\nPassword: ${password}\n\nSign in and change this password, then delete this file.\n`)
   }
-  await db.query('insert into admins (username, name, password_hash) values ($1, $2, $3)', [username, process.env.SWAS_ADMIN_NAME ?? 'Mr Abdulhamid', await hashPassword(password)])
+  await db.query('insert into admins (username, name, password_hash) values ($1, $2, $3)', [username, process.env.SWAS_ADMIN_NAME ?? 'Mr Innocent', await hashPassword(password)])
   console.log(`Created admin "${username}" (password from ${where}).`)
 }
 
