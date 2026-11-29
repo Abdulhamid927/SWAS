@@ -1,6 +1,6 @@
 /* Home: today's round. Sync status, the map (when there's network: stops, my path today, my area, bins reported full), the next stop, the rest in visiting order, and what's done. */
 import { useMemo, useState } from 'react'
-import { Briefcase, CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
+import { Briefcase, CloudOff, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
 import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, openJobs, addJobDone, type Stop, type OfficeJob } from '../store'
 import { useLocation, useTrail } from '../geo'
 import { useOnline } from '../online'
@@ -335,28 +335,6 @@ function JobCard({ job }: { job: OfficeJob }) {
 function greeting() {
   const h = Number(new Date().toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Lagos' }))
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
-
-/* What's waiting to send, when the app last heard from the server, and a manual "Sync now" */
-export function SyncStrip() {
-  const st = useStore()
-  const online = useOnline()
-  const waiting = waitingCount(st)
-  return (
-    <section className={cx('flex items-center gap-3 rounded-full py-2 pr-2 pl-3', online ? 'bg-surface shadow-card' : 'bg-warn-50')}>
-      <span className={cx('relative grid size-9 shrink-0 place-items-center rounded-full', online ? 'bg-brand-50 text-brand' : 'bg-white text-warn')}>
-        {online ? <CloudUpload className="size-[18px]" /> : <CloudOff className="size-[18px]" />}
-        {waiting > 0 && <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{waiting}</span>}
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[14px] font-semibold">{!online ? 'Offline' : waiting ? `${waiting} waiting to send` : 'Everything sent'}</span>
-        <span className="block truncate text-[12px] text-ink-2">{!online ? 'Pickups are saved on this phone' : st.lastError ? st.lastError : `Checked ${ago(st.lastCheck)} · automatic`}</span>
-      </span>
-      <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-45">
-        <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> {st.syncing ? 'Syncing' : 'Sync now'}
-      </button>
-    </section>
-  )
 }
 
 /* What's on the map */

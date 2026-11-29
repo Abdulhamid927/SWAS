@@ -242,7 +242,7 @@ export function MyFixes() {
   if (!list.length) return null
   return (
     <section>
-      <h2 className="px-1 pb-2 text-[14px] font-semibold text-ink-2">Fixes you asked for</h2>
+      <h2 className="px-1 pb-2 text-[15px] font-semibold tracking-[-0.01em]">Fixes you asked for</h2>
       <ul className="overflow-hidden rounded-card bg-surface shadow-card">
         {list.map((c) => {
           const d = st.day?.myCorrections?.find((x) => x.id === c.id)
