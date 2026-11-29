@@ -58,7 +58,8 @@ body {
 
 ::selection { background: var(--color-brand-100); color: var(--color-brand); }
 
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+/* Fields inside a box that lights up on focus (marked outline-none) skip this, so there is only one ring */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible:not(.outline-none) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
