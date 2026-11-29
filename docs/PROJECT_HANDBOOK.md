@@ -54,6 +54,7 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 **Running it on the development PC (fictional demo data only)**
 - Dashboard: port 5173. API: port 3001. Collector app: port 5174. Residents' app: port 5175 (the `site` launch entry also uses 5175, so run one at a time).
 - Public website: port 5176 (`swas-site`); start `swas-api-demo` too for the counters and the contact form. Resident login / Register on the preview open the residents' dashboard from `apps/resident/dist` (like the live site); after changing the dashboard, rebuild it with `pnpm --filter ./apps/resident build`.
+- Sign-in screens (29 Nov 2026, built in the website's style, not published yet): residents' sign in, code, sign up in three steps and waiting share `apps/resident/src/AuthFrame.tsx`; the admin's sign in and set password use the dark `apps/web/src/auth/AuthLayout.tsx`. Their photos are the website's own, copied into each app's `public/auth/` (credits in `CREDITS.md` there). Design: `docs/superpowers/specs/2026-11-29-sign-in-screens-design.md`, mockup `docs/mockups/sign-in/index.html`.
 - Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`, `swas-resident`, `swas-site`).
 - Demo sign-in codes are written to `apps/api/data/demo/OUTBOX.txt`. Demo emails look like `demo1@swas-demo.example`.
 - `npm run seed:demo` **resets** the demo database.

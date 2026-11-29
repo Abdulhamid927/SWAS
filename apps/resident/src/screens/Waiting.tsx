@@ -1,25 +1,54 @@
 /* All a pending account sees: its email is confirmed and the office has not approved it yet. */
-import { Hourglass } from 'lucide-react'
-import { Button, Screen, maskEmail } from '../ui'
+import { Check, MapPin } from 'lucide-react'
+import { cx, maskEmail } from '../ui'
+import { AuthFrame, BigTitle, FloatCard, GoButton, HELP } from '../AuthFrame'
 
 export function Waiting({ email, name, onSignIn }: { email: string; name?: string; onSignIn: () => void }) {
   const first = name?.trim().split(/\s+/)[0]
+  const steps: { title: string; text: string; state: 'done' | 'now' | 'next' }[] = [
+    { title: 'Account created', text: 'Your email is confirmed.', state: 'done' },
+    { title: 'The office checks your home', text: 'We make sure the address and the map pin match.', state: 'now' },
+    { title: 'You get an email', text: `To ${maskEmail(email)}. Then sign in with that address.`, state: 'next' },
+  ]
   return (
-    <Screen>
-      <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-        <span className="swas-pop grid size-24 place-items-center rounded-[28px] bg-accent-50 text-accent-dark">
-          <Hourglass className="size-11" strokeWidth={1.6} />
-        </span>
-        <h1 className="mt-7 text-[28px] leading-[1.15] font-semibold tracking-[-0.03em]">Waiting for approval</h1>
-        <p className="mt-3 max-w-[330px] text-[15px] leading-relaxed text-ink-2">
-          {first ? `Thanks, ${first}. ` : ''}Your email is confirmed. The office will check your sign-up and email you when it’s approved.
-        </p>
-        <p className="mt-4 max-w-full rounded-full bg-surface px-4 py-1.5 text-[15px] font-semibold break-all lg:bg-sunken">{maskEmail(email)}</p>
-        <p className="mt-4 max-w-[330px] text-[14px] leading-relaxed text-ink-2">When you get the email, come back and sign in with this address.</p>
+    <AuthFrame
+      photo="office"
+      focus="50% 50%"
+      cardAt="middle-right"
+      card={<FloatCard icon={<MapPin className="size-5" />} tone="accent" pulse label="SWAS office" when="now" title="Checking your home" text="Address and map pin" />}
+      caption="A real person checks every new home."
+      captionSub="So collectors come to the right gate, every time."
+      foot={HELP}
+    >
+      <div className="swas-screen flex flex-col">
+        <BigTitle sub="We’re checking your home.">{first ? `Thanks, ${first}.` : 'Thank you.'}</BigTitle>
+        <p className="mt-4 text-[16px] leading-relaxed text-ink-2">Your sign-up is in. Nothing else to do for now.</p>
+        <ol className="mt-8 flex flex-col">
+          {steps.map((s, i) => (
+            <li key={s.title} className="relative grid grid-cols-[28px_1fr] gap-4 pb-6 last:pb-0">
+              {i < steps.length - 1 && <span aria-hidden className={cx('absolute top-9 bottom-1 left-[13px] w-0.5 rounded', s.state === 'done' ? 'bg-good' : 'bg-line')} />}
+              <span
+                className={cx(
+                  'relative mt-0.5 grid size-7 place-items-center rounded-full',
+                  s.state === 'done' && 'bg-good text-white',
+                  s.state === 'now' && 'bg-brand ring-[6px] ring-brand/15',
+                  s.state === 'next' && 'border-2 border-line bg-surface',
+                )}
+              >
+                {s.state === 'done' && <Check className="size-4" strokeWidth={3} />}
+                {s.state === 'now' && <span className="size-2 animate-pulse rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <b className={cx('block text-[16px] font-semibold', s.state === 'next' && 'text-ink-2')}>{s.title}</b>
+                <span className="mt-0.5 block text-[14px] leading-relaxed break-words text-ink-2">{s.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <GoButton onClick={onSignIn} className="mt-9">
+          I’ve been approved, sign in
+        </GoButton>
       </div>
-      <Button variant="ghost" onClick={onSignIn}>
-        I’ve been approved, sign in
-      </Button>
-    </Screen>
+    </AuthFrame>
   )
 }

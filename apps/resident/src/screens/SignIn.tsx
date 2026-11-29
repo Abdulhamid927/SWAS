@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Loader2, Mail } from 'lucide-react'
 import { ApiError, requestCode } from '../api'
 import { carry, go } from '../route'
-import { Button, ErrorNote, Logo, Screen, Title, cx } from '../ui'
+import { Button, ErrorNote, cx } from '../ui'
+import { AuthFrame, BigTitle, DrawnTick, FloatCard, GoButton, HELP, authField } from '../AuthFrame'
 import { CodeStep } from './Code'
 import { Waiting } from './Waiting'
 
@@ -48,17 +49,30 @@ function EmailStep({ onSent }: { onSent: (email: string, resendIn: number) => vo
   const offerSignUp = err?.code === 'not_found' || err?.code === 'rejected'
 
   return (
-    <Screen>
-      <form onSubmit={send} className="flex flex-1 flex-col">
-        <div className="mt-6 flex items-center gap-2.5">
-          <Logo size={36} />
-          <span className="text-[17px] font-semibold tracking-[-0.02em]">SWAS</span>
-        </div>
-        <Title sub="Enter your email and we’ll send you a 6-digit code.">Sign in</Title>
+    <AuthFrame
+      photo="porch"
+      focus="60% 40%"
+      cardAt="top-right"
+      card={<FloatCard icon={<DrawnTick />} label="SWAS" when="7:42 am" title="Bin SW-0412 collected" text="12 Palm Close, scanned at your gate" />}
+      caption="Every pickup at your gate, on your phone."
+      captionSub="Signing in is free. No password, just a code by email."
+      top={
+        <span className="text-[14px] text-ink-2">
+          New here?{' '}
+          <button type="button" onClick={signUp} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
+            Sign up
+          </button>
+        </span>
+      }
+      foot={HELP}
+    >
+      <form onSubmit={send} className="swas-screen flex flex-col">
+        <BigTitle sub="See every pickup.">Welcome back.</BigTitle>
+        <p className="mt-4 text-[16px] leading-relaxed text-ink-2">Type the email you signed up with. We’ll send you a 6-digit code, no password needed.</p>
         <label className="mt-8 flex flex-col gap-2">
           <span className="text-[14px] font-semibold">Email</span>
           <span className="relative">
-            <Mail className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-3" />
+            <Mail className="pointer-events-none absolute top-1/2 left-[18px] size-5 -translate-y-1/2 text-ink-3" />
             <input
               type="email"
               inputMode="email"
@@ -70,7 +84,7 @@ function EmailStep({ onSent }: { onSent: (email: string, resendIn: number) => vo
               value={email}
               onChange={(e) => (setEmail(e.target.value), setErr(null))}
               placeholder="you@example.com"
-              className={cx('h-14 w-full rounded-2xl border bg-surface pr-4 pl-12 text-[16px] outline-none transition-colors placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/15', err ? 'border-bad' : 'border-line')}
+              className={cx(authField(!!err), 'pl-12')}
             />
           </span>
         </label>
@@ -78,28 +92,21 @@ function EmailStep({ onSent }: { onSent: (email: string, resendIn: number) => vo
         {offerSignUp && (
           <p className="mt-1">
             <Button variant="link" type="button" onClick={signUp}>
-              Sign up
+              Sign up instead
             </Button>
           </p>
         )}
-        <div className="mt-auto flex flex-col gap-2 pt-8">
-          <Button type="submit" disabled={!valid || busy}>
-            {busy ? (
-              <>
-                <Loader2 className="size-5 animate-spin" /> Sending code…
-              </>
-            ) : (
-              'Send code'
-            )}
-          </Button>
-          <p className="flex flex-wrap items-center justify-center text-[14px] text-ink-2">
-            New to SWAS?
-            <Button variant="link" type="button" onClick={signUp}>
-              Sign up
-            </Button>
-          </p>
-        </div>
+        <GoButton type="submit" disabled={!valid || busy} className="mt-6">
+          {busy ? (
+            <>
+              <Loader2 className="size-5 animate-spin" /> Sending code…
+            </>
+          ) : (
+            'Send my code'
+          )}
+        </GoButton>
+        <p className="mt-4 text-center text-[13px] text-ink-3">The code works for 10 minutes. Only the newest one works.</p>
       </form>
-    </Screen>
+    </AuthFrame>
   )
 }

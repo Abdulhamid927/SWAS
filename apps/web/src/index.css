@@ -180,7 +180,25 @@ main > * { animation: swas-page 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; 
   to { opacity: 1; transform: none; }
 }
 
+/* Sign-in pages (auth/AuthLayout.tsx): the photo eases in, the card slides in */
+@keyframes swas-auth-zoom { from { transform: scale(1.07); } to { transform: none; } }
+.swas-auth-img { animation: swas-auth-zoom 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes swas-auth-card {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.swas-auth-card { animation: swas-auth-card 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s backwards; }
+.swas-auth-body { animation: swas-page 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes swas-auth-ring {
+  from { box-shadow: 0 0 0 0 rgb(29 138 74 / 0.45); }
+  to { box-shadow: 0 0 0 12px rgb(29 138 74 / 0); }
+}
+.swas-auth-pulse { animation: swas-auth-ring 1.8s ease-out infinite; }
+@keyframes swas-auth-bar { from { transform: scaleY(0.15); } to { transform: none; } }
+.swas-auth-bar { transform-origin: bottom; animation: swas-auth-bar 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
 @media (prefers-reduced-motion: reduce) {
+  .swas-auth-img, .swas-auth-card, .swas-auth-body, .swas-auth-pulse, .swas-auth-bar { animation: none !important; }
   .live-dot::after, .feed-enter, main > * { animation: none !important; }
   [class*="animate-"] { animation: none !important; }
 }

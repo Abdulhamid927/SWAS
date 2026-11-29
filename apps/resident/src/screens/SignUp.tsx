@@ -1,17 +1,19 @@
-/* Sign up: your details, your home on a map, your bins and consent. Then the code step, then Waiting. */
+/* Sign up in three short steps (signup.ts): about you, your home on a map, your bins and consent.
+   Then the code step, then Waiting. One form; the request sent to the server is the same as before. */
 import { useState } from 'react'
-import { Loader2, LocateFixed, Plus, X } from 'lucide-react'
+import { ArrowLeft, Home as HomeIcon, Loader2, LocateFixed, MapPin, Plus, QrCode, X } from 'lucide-react'
 import { ApiError, signUp, type SignUpBody } from '../api'
 import { PinMap, type Pin } from '../PinMap'
 import { carry, go } from '../route'
-import { BackBar, Button, Card, ErrorNote, Screen, Title, cx } from '../ui'
+import { Button, ErrorNote, cx } from '../ui'
+import { AuthFrame, BigTitle, FloatCard, GoButton, HELP, authField, type Photo } from '../AuthFrame'
+import { CONSENT, partReady, type Part } from '../signup'
 import { CodeStep } from './Code'
 import { Waiting } from './Waiting'
 
 const WASTE = ['General', 'Recyclable', 'Organic']
 const SIZES = ['120 L', '240 L', '1,100 L']
 const MAX_BINS = 6
-const CONSENT = 'I agree that AEPB and SWAS may keep my name, phone, email and address to run waste collection at my home. I can ask for them to be removed at any time.'
 
 type Step = { s: 'form' } | { s: 'code'; email: string; resendIn: number } | { s: 'waiting'; email: string; name: string }
 
@@ -22,8 +24,6 @@ export function SignUp() {
   return <Form onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
 
-const fieldCls = (bad = false) => cx('h-14 w-full rounded-2xl border bg-surface px-4 text-[16px] outline-none transition-colors placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/15', bad ? 'border-bad' : 'border-line')
-
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-2">
@@ -33,6 +33,20 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     </label>
   )
 }
+
+/** The photo, card and words for each step */
+const LOOK: Record<Part, { photo: Photo; focus: string; title: string; sub: string; lead: string; caption: string }> = {
+  1: { photo: 'gate', focus: '50% 40%', title: 'Join SWAS.', sub: 'It’s free.', lead: 'First, a little about you. We’ll email you a 6-digit code to confirm your email.', caption: 'Your bins, collected at your gate.' },
+  2: { photo: 'estate', focus: '50% 50%', title: 'Your home.', sub: 'Where we collect.', lead: 'Your address, and a pin on the map at your gate.', caption: 'One pin, and the round knows where you are.' },
+  3: { photo: 'label', focus: '50% 45%', title: 'Your bins.', sub: 'Then you’re done.', lead: 'Tell us which bins you have. The office checks your sign-up before your first pickup.', caption: 'Each bin gets a label. Each pickup gets a scan.' },
+}
+const CARD: Record<Part, React.ReactNode> = {
+  1: <FloatCard icon={<HomeIcon className="size-5" />} tone="brand" label="Sign up" when="3 steps" title="You, your home, your bins" text="Free, anywhere in Abuja" />,
+  2: <FloatCard icon={<MapPin className="size-5" />} tone="accent" label="Map" when="your home" title="Pinned at your gate" text="So the collector finds you first time" />,
+  3: <FloatCard icon={<QrCode className="size-5" />} tone="ink" label="Label" when="each bin" title="SW-0412" text="Every bin gets its own code to scan" />,
+}
+
+const softBtn = 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-surface text-[15px] font-semibold text-ink hover:bg-sunken disabled:opacity-60'
 
 function Form({ onSent }: { onSent: (email: string, resendIn: number) => void }) {
   const [name, setName] = useState('')
@@ -48,9 +62,11 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<ApiError | null>(null)
+  const [part, setPart] = useState<Part>(1)
 
-  const okEmail = /^\S+@\S+\.\S+$/.test(email.trim())
-  const valid = name.trim().length >= 2 && okEmail && phone.replace(/\D/g, '').length >= 7 && address.trim().length >= 3 && !!pin && bins.length >= 1 && consent
+  const fields = { name, email, phone, address, pin: !!pin, bins: bins.length, consent }
+  const ready = partReady(part, fields)
+  const valid = partReady(3, fields)
 
   const useMyLocation = () => {
     setLocNote('')
@@ -71,8 +87,26 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
 
   const setBin = (i: number, change: Partial<(typeof bins)[number]>) => setBins(bins.map((b, j) => (j === i ? { ...b, ...change } : b)))
 
+  const toSignIn = () => {
+    carry.email = email.trim()
+    go({ page: 'sign-in' })
+  }
+  const next = () => {
+    if (part < 3 && ready) {
+      setPart((part + 1) as Part)
+      window.scrollTo({ top: 0 })
+    }
+  }
+  const back = () => {
+    setErr(null)
+    if (part > 1) setPart((part - 1) as Part)
+    else toSignIn()
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Enter on steps 1 and 2 moves on instead of sending
+    if (part < 3) return next()
     if (!valid || busy || !pin) return
     setBusy(true)
     setErr(null)
@@ -102,95 +136,121 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
     }
   }
 
-  const toSignIn = () => {
-    carry.email = email.trim()
-    go({ page: 'sign-in' })
-  }
-
+  const L = LOOK[part]
   return (
-    <Screen wide>
-      <BackBar onBack={toSignIn} label="Back to sign in" />
-      <form onSubmit={submit} className="flex flex-1 flex-col">
-        <Title sub="Tell us about your home. We’ll email you a 6-digit code to confirm your email, then the office checks your sign-up.">Sign up</Title>
+    <AuthFrame
+      photo={L.photo}
+      focus={L.focus}
+      cardAt={part === 2 ? 'middle-left' : 'top-right'}
+      card={CARD[part]}
+      caption={L.caption}
+      top={
+        <span className="text-[14px] text-ink-2">
+          Already registered?{' '}
+          <button type="button" onClick={toSignIn} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
+            Sign in
+          </button>
+        </span>
+      }
+      foot={HELP}
+    >
+      <form onSubmit={submit} className="flex flex-col" noValidate>
+        {/* Where you are: three bars */}
+        <div className="mb-7 flex items-center gap-3">
+          <span className="flex flex-1 gap-1.5" aria-hidden>
+            {([1, 2, 3] as const).map((n) => (
+              <span key={n} className={cx('h-1.5 flex-1 rounded-full transition-colors', n <= part ? 'bg-accent' : 'bg-line')} />
+            ))}
+          </span>
+          <span className="text-[13px] font-semibold text-ink-2">Step {part} of 3</span>
+        </div>
 
-        <Card className="mt-6 flex flex-col gap-5">
-          <Field label="Full name">
-            <input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Amina Bello" className={fieldCls()} maxLength={100} />
-          </Field>
-          <Field label="Email">
-            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => (setEmail(e.target.value), setErr(null))} placeholder="you@example.com" className={fieldCls(!!err)} maxLength={200} />
-          </Field>
-          <Field label="Phone number">
-            <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0800 000 0001" className={fieldCls()} maxLength={20} />
-          </Field>
-        </Card>
+        <div key={part} className="swas-screen flex flex-col">
+          <BigTitle sub={L.sub}>{L.title}</BigTitle>
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-2">{L.lead}</p>
 
-        <Card className="mt-3 flex flex-col gap-5">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Your home</h2>
-          <Field label="Address">
-            <input autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House number and street" className={fieldCls()} maxLength={200} />
-          </Field>
-          <Field label="District or area (optional)">
-            <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Garki" className={fieldCls()} maxLength={100} />
-          </Field>
-          <div className="flex flex-col gap-2">
-            <span className="text-[14px] font-semibold">Where your home is</span>
-            <PinMap pin={pin} onPin={(p) => setPin(p)} className="h-64 w-full overflow-hidden rounded-2xl" />
-            <p className="text-[13px] text-ink-2">{pin ? 'Drag the pin to fine-tune it.' : 'Tap the map to drop a pin on your home, or use your location.'}</p>
-            <Button variant="ghost" type="button" onClick={useMyLocation} disabled={locating} className="h-12">
-              {locating ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />} {locating ? 'Finding you…' : 'Use my location'}
-            </Button>
-            {locNote && <p className="text-[13px] font-medium text-warn">{locNote}</p>}
-          </div>
-          <Field label="Access note (optional)" hint="For example: blue gate, ring the bell.">
-            <input value={note} onChange={(e) => setNote(e.target.value)} className={fieldCls()} maxLength={200} />
-          </Field>
-        </Card>
-
-        <Card className="mt-3 flex flex-col gap-4">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Your bins</h2>
-          {bins.map((b, i) => (
-            <div key={i} className="flex flex-col gap-2">
-              <div className="flex h-8 items-center justify-between">
-                <span className="text-[14px] font-semibold">Bin {i + 1}</span>
-                {bins.length > 1 && (
-                  <button type="button" onClick={() => setBins(bins.filter((_, j) => j !== i))} aria-label={`Remove bin ${i + 1}`} className="-mr-2 grid size-11 place-items-center rounded-full text-ink-2 hover:bg-sunken active:bg-line/60">
-                    <X className="size-5" />
-                  </button>
-                )}
-              </div>
-              {/* Two columns that can shrink, so the row fits a 320 px phone */}
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-2">
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold text-ink-2">Waste type</span>
-                  <select value={b.wasteType} onChange={(e) => setBin(i, { wasteType: e.target.value })} className={cx(fieldCls(), 'min-w-0 px-3')}>
-                    {WASTE.map((w) => (
-                      <option key={w}>{w}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-[13px] font-semibold text-ink-2">Size</span>
-                  <select value={b.size} onChange={(e) => setBin(i, { size: e.target.value })} className={cx(fieldCls(), 'min-w-0 px-3')}>
-                    {SIZES.map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+          {part === 1 && (
+            <div className="mt-8 flex flex-col gap-5">
+              <Field label="Full name">
+                <input autoFocus autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Amina Bello" className={authField()} maxLength={100} />
+              </Field>
+              <Field label="Email">
+                <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => (setEmail(e.target.value), setErr(null))} placeholder="you@example.com" className={authField(!!err)} maxLength={200} />
+              </Field>
+              <Field label="Phone number">
+                <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0800 000 0001" className={authField()} maxLength={20} />
+              </Field>
             </div>
-          ))}
-          {bins.length < MAX_BINS && (
-            <Button variant="ghost" type="button" className="h-12" onClick={() => setBins([...bins, { wasteType: 'General', size: '240 L' }])}>
-              <Plus className="size-5" /> Add another bin
-            </Button>
           )}
-        </Card>
 
-        <label className="mt-4 flex items-start gap-3 rounded-[var(--radius-card)] bg-surface p-5">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-brand" />
-          <span className="text-[14px] leading-relaxed text-ink-2">{CONSENT}</span>
-        </label>
+          {part === 2 && (
+            <div className="mt-8 flex flex-col gap-5">
+              <Field label="Address">
+                <input autoFocus autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House number and street" className={authField()} maxLength={200} />
+              </Field>
+              <Field label="District or area (optional)">
+                <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Kubwa" className={authField()} maxLength={100} />
+              </Field>
+              <div className="flex flex-col gap-2">
+                <span className="text-[14px] font-semibold">Where your home is</span>
+                <PinMap pin={pin} onPin={(p) => setPin(p)} className="h-64 w-full overflow-hidden rounded-2xl" />
+                <p className="text-[13px] text-ink-2">{pin ? 'Drag the pin to fine-tune it.' : 'Tap the map to drop a pin on your gate, or use your location.'}</p>
+                <button type="button" onClick={useMyLocation} disabled={locating} className={softBtn}>
+                  {locating ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />} {locating ? 'Finding you…' : 'Use my location'}
+                </button>
+                {locNote && <p className="text-[13px] font-medium text-warn">{locNote}</p>}
+              </div>
+              <Field label="Access note (optional)" hint="For example: blue gate, ring the bell.">
+                <input value={note} onChange={(e) => setNote(e.target.value)} className={authField()} maxLength={200} />
+              </Field>
+            </div>
+          )}
+
+          {part === 3 && (
+            <div className="mt-8 flex flex-col gap-4">
+              {bins.map((b, i) => (
+                <div key={i} className="flex flex-col gap-2">
+                  <div className="flex h-8 items-center justify-between">
+                    <span className="text-[14px] font-semibold">Bin {i + 1}</span>
+                    {bins.length > 1 && (
+                      <button type="button" onClick={() => setBins(bins.filter((_, j) => j !== i))} aria-label={`Remove bin ${i + 1}`} className="-mr-2 grid size-11 place-items-center rounded-full text-ink-2 hover:bg-surface">
+                        <X className="size-5" />
+                      </button>
+                    )}
+                  </div>
+                  {/* Two columns that can shrink, so the row fits a 320 px phone */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-2">
+                    <label className="flex min-w-0 flex-col gap-1.5">
+                      <span className="text-[13px] font-semibold text-ink-2">Waste type</span>
+                      <select value={b.wasteType} onChange={(e) => setBin(i, { wasteType: e.target.value })} className={cx(authField(), 'min-w-0 px-3')}>
+                        {WASTE.map((w) => (
+                          <option key={w}>{w}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1.5">
+                      <span className="text-[13px] font-semibold text-ink-2">Size</span>
+                      <select value={b.size} onChange={(e) => setBin(i, { size: e.target.value })} className={cx(authField(), 'min-w-0 px-3')}>
+                        {SIZES.map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              ))}
+              {bins.length < MAX_BINS && (
+                <button type="button" className={softBtn} onClick={() => setBins([...bins, { wasteType: 'General', size: '240 L' }])}>
+                  <Plus className="size-5" /> Add another bin
+                </button>
+              )}
+              <label className="mt-2 flex items-start gap-3 rounded-2xl bg-surface p-4">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-brand" />
+                <span className="text-[14px] leading-relaxed text-ink-2">{CONSENT}</span>
+              </label>
+            </div>
+          )}
+        </div>
 
         <ErrorNote>{err?.message}</ErrorNote>
         {(err?.code === 'exists' || err?.code === 'waiting') && (
@@ -201,24 +261,27 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
           </p>
         )}
 
-        <div className="mt-auto flex flex-col gap-2 pt-8">
-          <Button type="submit" disabled={!valid || busy}>
-            {busy ? (
-              <>
-                <Loader2 className="size-5 animate-spin" /> Sending code…
-              </>
-            ) : (
-              'Sign up'
-            )}
-          </Button>
-          <p className="flex flex-wrap items-center justify-center text-[14px] text-ink-2">
-            Already have an account?
-            <Button variant="link" type="button" onClick={toSignIn}>
-              Sign in
-            </Button>
-          </p>
+        <div className="mt-8 flex items-center gap-3">
+          <button type="button" onClick={back} aria-label={part > 1 ? 'Back a step' : 'Back to sign in'} className="grid size-[58px] shrink-0 place-items-center rounded-full bg-surface text-ink hover:bg-sunken">
+            <ArrowLeft className="size-5" />
+          </button>
+          {part < 3 ? (
+            <GoButton type="submit" disabled={!ready}>
+              Next
+            </GoButton>
+          ) : (
+            <GoButton type="submit" disabled={!valid || busy}>
+              {busy ? (
+                <>
+                  <Loader2 className="size-5 animate-spin" /> Sending code…
+                </>
+              ) : (
+                'Sign up and send my code'
+              )}
+            </GoButton>
+          )}
         </div>
       </form>
-    </Screen>
+    </AuthFrame>
   )
 }

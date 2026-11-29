@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Eye, EyeOff, CircleAlert, Loader2 } from 'lucide-react'
-import { AuthLayout } from '../auth/AuthLayout'
+import { Eye, EyeOff, CircleAlert, KeyRound, Loader2 } from 'lucide-react'
+import { AuthLayout, BigTitle, FloatCard, OfficeBadge, TopLink, goBtn, nightField } from '../auth/AuthLayout'
+import { strength } from '../auth/strength'
+import { cx } from '../components/ui'
 import { api } from '../pilot/api'
 
 /* ------------------------------------------------------------------
@@ -43,58 +45,81 @@ export function SetPassword() {
     }
   }
 
-  const inputCls = 'h-12 w-full rounded-full bg-sunken px-5 text-[15px] text-ink outline-none ring-brand/20 transition-shadow placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:shadow-[inset_0_0_0_1px_var(--color-brand)]'
   const first = info?.name.replace(/^(Mr|Mrs|Ms|Dr)\.? /, '').split(/\s+/)[0]
+  const bars = strength(pw)
+  const barColour = ['', '#e0473a', '#e0a106', '#7dffa8', '#1d8a4a'][bars]
 
   return (
     <AuthLayout
-      eyebrow="Smart Waste Administration System"
-      title={info?.purpose === 'reset' ? <>Set a new<br />password</> : <>Choose your<br />password</>}
-      subtitle={info ? `Hello ${first}. Your username is ${info.username}.` : 'For the SWAS dashboard.'}
+      photo="office"
+      focus="50% 50%"
+      card={<FloatCard icon={<KeyRound className="size-5" />} label="Security" when="you only" title="Only you know it" text="Not even a super admin can see it" />}
+      caption="One password. Your whole office day."
+      top={<TopLink href="/login">Back to sign in</TopLink>}
+      foot="Signing in on a shared computer? Leave “keep me signed in” off."
     >
-      {gone ? (
-        <div className="flex flex-col gap-4">
-          <div role="alert" className="flex items-start gap-2 rounded-2xl bg-bad-50 px-4 py-3 text-[13px] font-medium text-bad">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{gone}</span>
+      <OfficeBadge />
+      <BigTitle sub={info?.purpose === 'reset' ? 'password.' : 'new password.'}>{info?.purpose === 'reset' ? 'Set a new' : 'Choose your'}</BigTitle>
+      <p className="mt-4 text-[16px] leading-relaxed text-white/65">
+        {info ? (
+          <>
+            Hello {first}. Your username is <b className="font-semibold text-white">{info.username}</b>.
+          </>
+        ) : (
+          'For the SWAS dashboard.'
+        )}
+      </p>
+
+      <div className="mt-8">
+        {gone ? (
+          <div className="flex flex-col gap-4">
+            <div role="alert" className="flex items-start gap-2 rounded-2xl bg-[#ff6b6b]/12 px-4 py-3 text-[14px] font-medium text-[#ff9d9d]">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>{gone}</span>
+            </div>
+            <Link to="/login" className={goBtn}>
+              Go to sign-in
+            </Link>
           </div>
-          <Link to="/login" className="text-center text-[14px] font-semibold text-brand hover:underline">
-            Go to sign-in
-          </Link>
-        </div>
-      ) : !info ? (
-        <p className="flex items-center gap-2 text-[14px] text-ink-2">
-          <Loader2 className="size-4 animate-spin" /> Checking the link…
-        </p>
-      ) : (
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          {/* Lets password managers save the username with the password */}
-          <input type="text" name="username" autoComplete="username" value={info.username} readOnly hidden />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold">New password</span>
-            <span className="relative">
-              <input className={inputCls} type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" autoFocus />
-              <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 hover:text-ink">
-                {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
-            </span>
-            <span className="text-[12px] text-ink-2">At least 10 characters. A short sentence is easy to remember and hard to guess.</span>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold">Type it again</span>
-            <input className={inputCls} type={show ? 'text' : 'password'} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
-          </label>
-          {err && (
-            <p role="alert" className="flex items-start gap-2 rounded-2xl bg-bad-50 px-4 py-3 text-[13px] font-medium text-bad">
-              <CircleAlert className="mt-0.5 size-4 shrink-0" /> {err}
-            </p>
-          )}
-          <button type="submit" disabled={busy} className="swas-gloss mt-1 flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-[15px] font-semibold text-white disabled:opacity-60">
-            {busy && <Loader2 className="size-4 animate-spin" />}
-            {busy ? 'Saving…' : 'Save password'}
-          </button>
-        </form>
-      )}
+        ) : !info ? (
+          <p className="flex items-center gap-2 text-[15px] text-white/65">
+            <Loader2 className="size-4 animate-spin" /> Checking the link…
+          </p>
+        ) : (
+          <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+            {/* Lets password managers save the username with the password */}
+            <input type="text" name="username" autoComplete="username" value={info.username} readOnly hidden />
+            <label className="flex flex-col gap-2">
+              <span className="text-[14px] font-semibold">New password</span>
+              <span className="relative">
+                <input className={cx(nightField, 'pr-14')} type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" autoFocus />
+                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white">
+                  {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                </button>
+              </span>
+              <span aria-hidden className="mt-1 flex gap-1.5">
+                {[1, 2, 3, 4].map((n) => (
+                  <i key={n} className="h-1.5 flex-1 rounded-full bg-white/10 transition-colors" style={n <= bars ? { background: barColour } : undefined} />
+                ))}
+              </span>
+              <span className="text-[13px] text-white/55">At least 10 characters. A short sentence is easy to remember and hard to guess.</span>
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className="text-[14px] font-semibold">Type it again</span>
+              <input className={nightField} type={show ? 'text' : 'password'} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
+            </label>
+            {err && (
+              <p role="alert" className="flex items-start gap-2 rounded-2xl bg-[#ff6b6b]/12 px-4 py-3 text-[14px] font-medium text-[#ff9d9d]">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" /> {err}
+              </p>
+            )}
+            <button type="submit" disabled={busy} className={cx(goBtn, 'mt-2')}>
+              {busy && <Loader2 className="size-5 animate-spin" />}
+              {busy ? 'Saving…' : 'Save password'}
+            </button>
+          </form>
+        )}
+      </div>
     </AuthLayout>
   )
 }

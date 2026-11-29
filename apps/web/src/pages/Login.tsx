@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { Eye, EyeOff, CircleAlert, CircleCheck, Loader2, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, CircleAlert, CircleCheck, Loader2, Route } from 'lucide-react'
 import { cx } from '../components/ui'
 import { signIn, useSession, lockRemaining, clearSignedOutFlag } from '../auth/auth'
-import { AuthLayout } from '../auth/AuthLayout'
+import { AuthLayout, BigTitle, FloatCard, OfficeBadge, TopLink, goBtn, nightField } from '../auth/AuthLayout'
+import { greeting } from '../auth/greeting'
 
 /* ------------------------------------------------------------------
    Sign-in page. The whole dashboard is behind this (see RequireAuth).
@@ -62,84 +63,104 @@ export function Login() {
     passRef.current?.focus()
   }
 
-  const inputCls = 'h-12 w-full rounded-full bg-sunken px-5 text-[15px] text-ink outline-none ring-brand/20 transition-shadow placeholder:text-ink-3 focus:bg-surface focus:ring-2 focus:shadow-[inset_0_0_0_1px_var(--color-brand)] disabled:opacity-60'
+  /* Decorative bars on the card: no numbers, the page can't read the dashboard before sign-in */
+  const bars = [38, 62, 48, 80, 56, 92, 70]
 
   return (
-    <AuthLayout eyebrow="Smart Waste Administration System" title={<>Sign in to the<br />SWAS dashboard</>} subtitle="For AEPB and Urbanice admins on the waste pilot.">
-      {passwordSet && !error && (
-        <div role="status" className="mb-4 flex items-center justify-center gap-2 rounded-full bg-good-50 px-4 py-2.5 text-[13px] font-medium text-good">
-          <CircleCheck className="size-4 shrink-0" />
-          Password saved. Sign in with it now.
-        </div>
-      )}
-      {signedOut && !error && (
-        <div role="status" className="mb-4 flex items-center justify-center gap-2 rounded-full bg-good-50 px-4 py-2.5 text-[13px] font-medium text-good">
-          <CircleCheck className="size-4 shrink-0" />
-          You’ve signed out.
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="mb-4 flex items-start gap-2 rounded-2xl bg-bad-50 px-4 py-3 text-[13px] font-medium text-bad">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {error}
-            {locked && <> ({Math.ceil(lockMs / 1000)} s)</>}
+    <AuthLayout
+      photo="truck"
+      focus="55% 50%"
+      card={
+        <FloatCard icon={<Route className="size-5" />} pulse label="SWAS" when="Live" title="Today’s rounds" text="Live from the collectors’ phones">
+          <span aria-hidden className="mt-3.5 hidden h-12 items-end gap-1.5 sm:flex">
+            {bars.map((h, i) => (
+              <span key={i} className={cx('swas-auth-bar flex-1 rounded-md', i === bars.length - 1 ? 'bg-accent' : 'bg-brand/80')} style={{ height: `${h}%`, animationDelay: `${0.7 + i * 0.06}s` }} />
+            ))}
           </span>
-        </div>
-      )}
+        </FloatCard>
+      }
+      caption="Every round, every gate, every report. In one place."
+      top={<TopLink href="https://swaswaste.com">swaswaste.com</TopLink>}
+      foot="Forgot your password? Ask a super admin to reset it."
+    >
+      <OfficeBadge />
+      <BigTitle sub="Today’s rounds are waiting.">{greeting(new Date().getHours())}</BigTitle>
 
-      <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-        <label htmlFor="login-user" className="sr-only">
-          Username
-        </label>
-        <input
-          id="login-user"
-          ref={userRef}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          disabled={locked}
-          placeholder="Username"
-          className={inputCls}
-        />
-        <label htmlFor="login-pass" className="sr-only">
-          Password
-        </label>
-        <div className="relative">
+      <div className="mt-8">
+        {passwordSet && !error && (
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-[#7dffa8]/10 px-4 py-3 text-[14px] font-medium text-[#7dffa8]">
+            <CircleCheck className="size-4 shrink-0" />
+            Password saved. Sign in with it now.
+          </div>
+        )}
+        {signedOut && !error && (
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-[#7dffa8]/10 px-4 py-3 text-[14px] font-medium text-[#7dffa8]">
+            <CircleCheck className="size-4 shrink-0" />
+            You’ve signed out.
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-2xl bg-[#ff6b6b]/12 px-4 py-3 text-[14px] font-medium text-[#ff9d9d]">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {error}
+              {locked && <> ({Math.ceil(lockMs / 1000)} s)</>}
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+          <label htmlFor="login-user" className="sr-only">
+            Username
+          </label>
           <input
-            id="login-pass"
-            ref={passRef}
-            type={show ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
+            id="login-user"
+            ref={userRef}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             disabled={locked}
-            placeholder="Password"
-            className={cx(inputCls, 'pr-14')}
+            placeholder="Username"
+            className={nightField}
           />
-          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full text-ink-2 hover:bg-line/60">
-            {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+          <label htmlFor="login-pass" className="sr-only">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id="login-pass"
+              ref={passRef}
+              type={show ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              disabled={locked}
+              placeholder="Password"
+              className={cx(nightField, 'pr-14')}
+            />
+            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white">
+              {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+            </button>
+          </div>
+
+          {/* "Keep me signed in" as a switch */}
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center justify-between gap-4 text-[14px] text-white/70 select-none">
+            <span>Keep me signed in on this computer for 7 days</span>
+            <span className="relative shrink-0">
+              <input type="checkbox" role="switch" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" />
+              <span className="block h-7 w-12 rounded-full bg-white/15 transition-colors peer-checked:bg-[#1d8a4a] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#7dffa8]" />
+              <span className="pointer-events-none absolute top-1 left-1 size-5 rounded-full bg-white transition-transform peer-checked:translate-x-5" />
+            </span>
+          </label>
+
+          <button type="submit" disabled={busy || locked} className={cx(goBtn, 'mt-3')}>
+            {busy && <Loader2 className="size-5 animate-spin" />}
+            {busy ? 'Checking…' : locked ? 'Locked for a moment' : 'Sign in'}
           </button>
-        </div>
-
-        <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 text-[13px] text-ink-2 select-none">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[#063B19]" />
-          Keep me signed in on this device for 7 days
-        </label>
-
-        <button
-          type="submit"
-          disabled={busy || locked}
-          className={cx('mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-ink pr-2 pl-6 text-[14px] font-medium text-white transition-colors hover:bg-brand', (busy || locked) && 'cursor-not-allowed opacity-70')}
-        >
-          <span className="flex-1 text-center">{busy ? 'Checking…' : locked ? 'Locked for a moment' : 'Sign in'}</span>
-          <span className="grid size-9 place-items-center rounded-full bg-white/15">{busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}</span>
-        </button>
-      </form>
-
-      <p className="mt-5 text-center text-[12px] text-ink-2">Forgot your password? Ask a super admin to reset it.</p>
+        </form>
+      </div>
     </AuthLayout>
   )
 }

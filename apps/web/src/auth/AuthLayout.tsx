@@ -1,106 +1,152 @@
 import type { ReactNode } from 'react'
-import { MapPin, ShieldCheck } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
+import { cx } from '../components/ui'
 
 /* ------------------------------------------------------------------
-   Layout for the sign-in and registration pages ONLY (login, and later
-   accept-invite / set-password). The rest of the dashboard keeps its
-   own look.
-   One white card on a soft grey page: content on the left, a picture
-   panel (a photo of Abuja) on the right. On phones the photo becomes
-   a short strip above the content.
+   Layout for the sign-in pages ONLY (Login, SetPassword), in the public
+   website's style, night version: the form on a deep green-black on the
+   left, a tall rounded photo on the right with a caption and one floating
+   white card. Phones and tablets: the photo on top, the form slides up
+   over it. The rest of the dashboard keeps its own look.
+   Pictures: public/auth/ (the website's own, see public/auth/CREDITS.md).
 ------------------------------------------------------------------- */
 
-function Mark({ className, light }: { className?: string; light?: boolean }) {
+export type Photo = 'truck' | 'office'
+const ALT: Record<Photo, string> = {
+  truck: 'A SWAS collection truck on an Abuja street in the early morning',
+  office: 'A quiet office desk by a window, a laptop showing a map of pickups',
+}
+const src = (p: Photo, w: 800 | 1600) => `/auth/${p}-${w}.jpg`
+
+export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="10" fill={light ? '#fff' : '#063B19'} />
-      <path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill={light ? '#063B19' : '#fff'} />
+      <rect width="32" height="32" rx="10" fill="#fff" />
+      <path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#063B19" />
       <circle cx="21.5" cy="21.5" r="3" fill="#D34E15" />
     </svg>
   )
 }
 
-/* The picture panel: a tree-lined Abuja road at golden hour.
-   Photo: Macdavis Johnson on Unsplash (free Unsplash License), served from Unsplash's image CDN. */
-const PHOTO = 'https://images.unsplash.com/photo-1637288099468-93ae6e3124e7?auto=format&fit=crop&w=1400&q=75'
-const PHOTO_PAGE = 'https://unsplash.com/photos/a-car-driving-down-a-street-next-to-trees-hzx5kpvmgco'
-
-function PhotoPanel() {
+function Brand() {
   return (
-    <div className="relative h-44 overflow-hidden rounded-[22px] bg-[linear-gradient(160deg,#13602f,#063b19_55%,#b8410f)] sm:h-56 md:h-full">
-      <img src={PHOTO} alt="" className="absolute inset-0 h-full w-full object-cover object-[58%_center]" />
-      {/* Soft shade at the top and bottom so the white text stays readable */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(10_20_14/0.55)_0%,rgb(10_20_14/0.12)_30%,rgb(10_20_14/0)_55%,rgb(10_20_14/0.35)_100%)]" />
+    <span className="flex items-center gap-2.5 text-white">
+      <Mark className="size-9" />
+      <span className="leading-none">
+        <b className="block text-[19px] font-extrabold tracking-[-0.02em]">SWAS</b>
+        <small className="mt-0.5 block text-[11px] font-medium text-white/60">by Urbanice</small>
+      </span>
+    </span>
+  )
+}
 
-      {/* Top: two short facts, and a secure badge */}
-      <div className="absolute inset-x-0 top-0 flex items-start gap-6 p-5 text-white sm:p-6">
-        <p className="max-w-[170px] text-[12px] leading-snug text-white/95 sm:text-[13px]">Every pickup checked by QR scan and GPS</p>
-        <p className="hidden max-w-[170px] text-[13px] leading-snug text-white/95 sm:block">Live across Garki, for the AEPB pilot</p>
-        <span className="ml-auto grid size-9 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/40 backdrop-blur-sm" title="Secure sign-in">
-          <ShieldCheck className="size-[17px]" strokeWidth={1.8} />
-        </span>
-      </div>
-
-      {/* Bottom right: where this is */}
-      <div className="absolute right-4 bottom-4 hidden items-center gap-3 rounded-2xl bg-white/95 py-2.5 pr-3 pl-4 shadow-pop backdrop-blur sm:flex">
-        <div className="leading-tight">
-          <p className="text-[12px] font-semibold text-ink">Garki pilot</p>
-          <p className="text-[11px] text-ink-2">Abuja, Nigeria</p>
+export function AuthLayout({
+  photo,
+  focus,
+  card,
+  caption,
+  top,
+  foot,
+  children,
+}: {
+  photo: Photo
+  focus?: string
+  card: ReactNode
+  caption?: string
+  /** A small link at the top of the form side */
+  top?: ReactNode
+  foot?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="min-h-dvh bg-[#07120c] text-white lg:grid lg:grid-cols-[minmax(440px,46%)_1fr]">
+      {/* The photo: on top on phones, the right-hand side on a computer */}
+      <div className="relative lg:order-2 lg:p-4 lg:pl-0">
+        <div className="relative h-[34svh] min-h-[220px] max-h-[400px] overflow-hidden bg-[#0e1c14] lg:sticky lg:top-4 lg:h-[calc(100dvh-32px)] lg:max-h-none lg:min-h-[560px] lg:rounded-[30px]">
+          <img
+            key={photo}
+            src={src(photo, 1600)}
+            srcSet={`${src(photo, 800)} 800w, ${src(photo, 1600)} 1600w`}
+            sizes="(min-width: 1024px) 54vw, 100vw"
+            alt={ALT[photo]}
+            fetchPriority="high"
+            className="swas-auth-img absolute inset-0 size-full object-cover"
+            style={focus ? { objectPosition: focus } : undefined}
+          />
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(7_18_12/0.5)_0%,rgb(7_18_12/0)_32%,rgb(7_18_12/0)_50%,rgb(7_18_12/0.85)_100%)]" />
+          <div className="absolute top-[max(18px,env(safe-area-inset-top))] left-5 lg:hidden">
+            <Brand />
+          </div>
+          <div className="swas-auth-card absolute bottom-12 left-4 z-10 w-[min(330px,calc(100%-32px))] lg:top-9 lg:right-9 lg:bottom-auto lg:left-auto lg:w-[min(340px,calc(100%-72px))]">{card}</div>
+          {caption && <p className="absolute inset-x-9 bottom-8 z-10 hidden max-w-[520px] text-[clamp(26px,2.5vw,38px)] leading-[1.05] font-semibold tracking-[-0.04em] text-white lg:block">{caption}</p>}
         </div>
-        <span className="grid size-8 place-items-center rounded-full bg-sunken text-brand">
-          <MapPin className="size-4" strokeWidth={1.9} />
-        </span>
       </div>
 
-      {/* Photo credit */}
-      <a href={PHOTO_PAGE} target="_blank" rel="noreferrer" className="absolute bottom-2 left-3 text-[10px] text-white/75 hover:text-white hover:underline">
-        Photo: Macdavis Johnson / Unsplash
-      </a>
+      {/* The form */}
+      <section className="relative z-10 -mt-7 flex min-h-[calc(100svh-34svh+28px)] flex-col rounded-t-[28px] bg-[#07120c] px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-[clamp(28px,5vw,72px)] lg:pt-9 lg:pb-8">
+        <div className="mx-auto flex w-full max-w-[480px] items-center justify-between gap-4 lg:mx-0 lg:max-w-none">
+          <span className="hidden lg:block">
+            <Brand />
+          </span>
+          {top}
+        </div>
+        <div className="swas-auth-body mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-8 lg:mx-0 lg:max-w-[430px] lg:py-12">{children}</div>
+        {foot && <p className="mx-auto w-full max-w-[480px] text-[13px] leading-relaxed text-white/45 lg:mx-0 lg:max-w-none">{foot}</p>}
+      </section>
     </div>
   )
 }
 
-export function AuthLayout({ eyebrow, title, subtitle, children }: { eyebrow: string; title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
+/** The mint "SWAS office" badge above the heading */
+export function OfficeBadge() {
   return (
-    <div className="flex min-h-screen items-stretch justify-center bg-[#e9ebe7] p-3 sm:p-5 lg:p-8">
-      <div className="grid w-full max-w-[1280px] grid-cols-1 gap-2.5 rounded-[28px] bg-surface p-2.5 shadow-[0_30px_80px_-40px_rgb(18_23_20/0.35)] md:grid-cols-2">
-        {/* Picture first on phones, right-hand side from tablet up */}
-        <div className="min-h-0 md:order-2">
-          <PhotoPanel />
-        </div>
+    <span className="inline-flex items-center gap-2 self-start rounded-full bg-[#7dffa8]/10 px-3 py-1.5 text-[13px] font-semibold text-[#7dffa8]">
+      <span className="size-1.5 rounded-full bg-[#7dffa8]" /> SWAS office
+    </span>
+  )
+}
 
-        {/* Content */}
-        <section className="flex min-h-0 flex-col px-3 pt-3 pb-3 sm:px-6 sm:pt-5 md:min-h-[min(820px,calc(100vh-88px))]">
-          <header className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Mark className="size-8" />
-              <div className="leading-none">
-                <p className="text-[13px] font-bold tracking-[0.18em] text-brand">SWAS</p>
-                <p className="mt-1 text-[9px] font-medium tracking-[0.16em] text-ink-3 uppercase">by Urbanice · AEPB</p>
-              </div>
-            </div>
-          </header>
+/** The two-tone heading, night version */
+export function BigTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return (
+    <h1 className="mt-5 text-[clamp(36px,4.2vw,56px)] leading-[0.98] font-semibold tracking-[-0.05em] text-white">
+      {children}
+      {sub && <span className="block text-white/40">{sub}</span>}
+    </h1>
+  )
+}
 
-          <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-10 md:py-12">
-            <p className="text-center text-[12px] font-medium text-ink-2">{eyebrow}</p>
-            <h1 className="mt-3 text-center text-[32px] leading-[1.12] font-normal tracking-[-0.03em] text-ink sm:text-[40px]">{title}</h1>
-            {subtitle && <p className="mt-3 text-center text-[14px] text-ink-2">{subtitle}</p>}
-            <div className="mt-8">{children}</div>
-          </div>
-
-          <footer className="flex items-end justify-between gap-4">
-            <span className="rounded-full bg-ink px-4 py-2.5 text-[12px] font-medium text-white">Admins only</span>
-            <div className="flex items-center gap-3">
-              <p className="text-right text-[11px] leading-tight text-ink-2">
-                Abuja Environmental
-                <br />
-                Protection Board
-              </p>
-              <Mark className="size-9" light={false} />
-            </div>
-          </footer>
-        </section>
+/** The floating white card on the photo */
+export function FloatCard({ icon, label, when, title, text, pulse, children }: { icon: ReactNode; label: string; when: string; title: string; text: string; pulse?: boolean; children?: ReactNode }) {
+  return (
+    <div className="rounded-[22px] bg-white px-4 py-3.5 text-ink shadow-[0_40px_80px_-30px_rgb(0_0_0/0.6)] lg:px-[18px] lg:py-[15px]">
+      <div className="grid grid-cols-[auto_1fr] items-center gap-3.5">
+        <span className={cx('relative grid size-10 place-items-center rounded-[13px] bg-brand text-white lg:size-[46px] lg:rounded-[15px]', pulse && 'swas-auth-pulse')}>{icon}</span>
+        <span className="min-w-0">
+          <span className="flex justify-between gap-2.5 text-[12px] text-ink-3">
+            <span>{label}</span>
+            <span>{when}</span>
+          </span>
+          <b className="mt-0.5 block text-[15px] font-bold tracking-[-0.01em] lg:text-[16px]">{title}</b>
+          <span className="block text-[13px] text-ink-2">{text}</span>
+        </span>
       </div>
+      {children}
     </div>
+  )
+}
+
+/** A flat field on the night background: no border line, a thin mint line while typing */
+export const nightField = 'h-14 w-full rounded-2xl border-[1.5px] border-transparent bg-white/[0.06] px-[18px] text-[16px] text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#7dffa8] disabled:opacity-50'
+
+/** The orange main button */
+export const goBtn = 'flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[16px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(211_78_21/0.9)] transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
+
+/** The small back link at the top */
+export function TopLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-white/60 hover:text-white">
+      <ArrowLeft className="size-4" /> {children}
+    </a>
   )
 }
