@@ -5,7 +5,7 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 
 ## Decisions (Innocent's)
 - Four pages: **Home, About, How it works, Contact**. Home and About have at least 6 sections each; each page tells a story: problem → steps → solution → impact.
-- **Only residents** register and log in on the website. Collectors and admins are not linked or mentioned as logins (collect.swaswaste.com and admin.swaswaste.com stay as they are).
+- **Only residents** register on the website and use their dashboard there. The header also has an **"Admin login"** link to admin.swaswaste.com and a **"Resident login"** link to /login (Innocent, 29 Nov 2026). The collector app is not linked.
 - The residents' dashboard moves into swaswaste.com: **/register**, **/login**, **/home** (plus /pickups and /reports). resident.swaswaste.com forwards there.
 - **No mention of the pilot** anywhere on the website.
 - **Live counters**, each hidden until it reaches its level, then showing the real number with a count-up when it scrolls into view: households registered ≥ 500; pickups recorded ≥ 10,000; reports answered ≥ 200; verified at the gate (scan + location) shown once ≥ 1,000 pickups exist and only if ≥ 90%; average time to an office reply shown once ≥ 100 reports exist and only if under 24 h. Until then, that spot shows a confident true line (no invented numbers).
@@ -32,7 +32,7 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 
 ## Pages and sections
 
-**Header (all pages):** logo, Home / About / How it works / Contact, "Log in", "Register" button. On a phone: a menu button. If the visitor is signed in, "Log in" becomes "My dashboard".
+**Header (all pages):** the same logo as the admin dashboard and collector app (green square with a white leaf and an orange dot, "SWAS", "by Urbanice · AEPB"), Home / About / How it works / Contact, "Admin login", "Resident login", "Register" button. On a phone: a menu button. If the resident is signed in, "Resident login" becomes "My dashboard".
 
 **Footer (all pages):** short description, page links, Register / Log in / Privacy, office contact details, © line, big SWAS wordmark.
 
@@ -51,8 +51,17 @@ swaswaste.com today is an old NairaHost test site ("Clean Abuja") with no real d
 - Non-goal: a dashboard page for website messages (notifications + email for now); a blog or news; languages other than English.
 - Anti-goal: any word about the pilot; any number SWAS hasn't reached; any face or brand in a picture; breaking the company email; a link to the collector or admin sites.
 
-## Still needed from Innocent before going live (placeholders until then)
-Office phone/WhatsApp, office email (also where contact messages go), office address and hours; is registering free; which areas can register; may we name AEPB and use its logo; any of his own photos.
+## Office details (from Innocent, 29 Nov 2026)
+- Phone and WhatsApp: +234 702 551 5771
+- Email: info@urbanice.com (also where contact messages go)
+- Address: Garima Plaza, Arab Road, Kubwa, Abuja, Nigeria
+- Hours: open 24 hours, 7 days a week
+- Registering is free; anyone can register, wherever they live
+- Details are kept for as long as the person is registered; deleted when they leave or ask
+- AEPB may be named and its logo used
+
+## Still needed from Innocent
+The AEPB logo file (the website shows the name in text until then). His own photos later; the AI and free pictures are used until then.
 
 ## Going live (only after Innocent says "publish")
 Database copy and Hostinger snapshot → update the server (build site, move the dashboard, Caddy blocks for swaswaste.com, www and resident) → check with the server's address directly before DNS → Innocent changes the NairaHost `@` and `www` A records to 189.105.32.173 → certificates issue automatically → check the site, register a test household, check email still arrives at the company mailbox.
