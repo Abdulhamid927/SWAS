@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact SWAS | SWAS mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css">
+<link rel="stylesheet" href="../shared/inner.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="leaf" viewBox="0 0 24 24"><path fill="#fff" d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zm0 0 7-7" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<!-- 1. HERO + WAYS TO REACH US -->
+<header class="hero inner" style="height:72vh;min-height:560px">
+  <img class="cover" src="https://images.pexels.com/photos/18396802/pexels-photo-18396802.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Two waste bins beside a white wall under a blue sky" style="object-position:60% 60%">
+  <nav class="topnav"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><ul><li><a href="../home-v2/index.html">Home</a></li><li><a href="../about/index.html">About</a></li><li><a href="../how-it-works/index.html">How it works</a></li><li><a class=on href="../contact/index.html">Contact</a></li></ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>
+  <div class="copy" style="bottom:140px">
+    <span class="crumb glass">Contact</span>
+    <h1>Talk to a real person at the office.</h1>
+    <p class="sub">A question about registering, a missed pickup, or something else? We read every message and reply.</p>
+  </div>
+</header>
+<div class="wrap">
+  <div class="ways">
+    <div class="way rv"><span class="ic">☏</span><small>Call or WhatsApp</small><b>[office phone]</b><a class="go" href="#">Call now →</a></div>
+    <div class="way rv"><span class="ic">✉</span><small>Email</small><b>[office email]</b><a class="go" href="#">Write to us →</a></div>
+    <div class="way rv"><span class="ic">⌖</span><small>Visit</small><b>[office address]</b><a class="go" href="#map">See the map →</a></div>
+    <div class="way rv"><span class="ic">◷</span><small>Opening hours</small><b>[office hours]</b><a class="go" href="#form">Or send a message →</a></div>
+  </div>
+</div>
+
+<!-- 2. FORM + WHAT HAPPENS NEXT -->
+<section class="sec" id="form"><div class="wrap">
+  <div class="headrow rv"><div><div class="eyebrow">Send a message</div><p class="statement"><span>Tell us what you need.</span> We’ll reply by email.</p></div></div>
+  <div class="formgrid">
+    <form class="card rv" novalidate>
+      <div class="f2">
+        <div class="field"><label for="n">Your name</label><input id="n" autocomplete="name" placeholder="Amaka Obi"></div>
+        <div class="field"><label for="e">Email</label><input id="e" type="email" autocomplete="email" placeholder="you@example.com"></div>
+      </div>
+      <div class="f2">
+        <div class="field"><label for="ph">Phone <span>(optional)</span></label><input id="ph" type="tel" autocomplete="tel" placeholder="0803 000 0000"></div>
+        <div class="field"><label for="t">What’s it about?</label><select id="t"><option>Help with registering</option><option>A missed pickup</option><option>My bin or label</option><option>Something else</option></select></div>
+      </div>
+      <div class="field"><label for="m">Your message</label><textarea id="m" placeholder="Tell us what happened, and your street or estate if it helps."></textarea></div>
+      <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="send"><small>Already registered? Reports about your bins are quicker from your dashboard.</small><button class="btn btn-dark" type="submit">Send message <svg><use href="#arrow"/></svg></button></div>
+    </form>
+    <div class="sent"><b>Thanks, your message is with the office.</b><p style="opacity:.85;line-height:1.6">We’ll reply by email. If it’s urgent, call or WhatsApp us.</p></div>
+    <div class="next rv">
+      <img class="cover" src="https://images.pexels.com/photos/18311825/pexels-photo-18311825.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Two bins against a plain wall">
+      <div class="in"><h3>What happens next</h3>
+        <ol><li><i>1</i>Your message lands with the office straight away.</li><li><i>2</i>Someone reads it and replies to your email.</li><li><i>3</i>If a collector is needed, we send one and let you know.</li></ol></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 3. MAP -->
+<section class="sec" id="map" style="padding-top:0"><div class="wrap">
+  <div class="headrow rv"><div><div class="eyebrow">Find us</div><p class="statement"><span>Our office,</span> in the heart of Abuja.</p></div></div>
+  <div class="mapbox rv">
+    <iframe title="Map of the SWAS office" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=7.44%2C9.03%2C7.52%2C9.09&amp;layer=mapnik"></iframe>
+    <div class="addr"><b>SWAS office</b><p>[office address]<br>[office hours]</p><a class="btn btn-dark" style="height:42px;margin-top:14px;font-size:14px" href="#">Get directions <svg><use href="#arrow"/></svg></a></div>
+  </div>
+</div></section>
+
+<!-- 4. QUICK QUESTIONS -->
+<section class="sec" style="background:var(--canvas)"><div class="wrap">
+  <div class="faq" style="margin-top:0">
+    <div class="rv"><div class="eyebrow">Before you write</div><p class="statement" style="font-size:clamp(28px,3vw,40px)"><span>Quick answers</span> to what people ask us most.</p></div>
+    <div class="rv">
+      <details open><summary>I registered. How do I log in?</summary><p>Go to Log in, enter your email, and type the 6-digit code we email you. No password to remember.</p></details>
+      <details><summary>My bin was missed. Should I write here?</summary><p>If you’re registered, report it from your dashboard. It reaches the office faster and you can follow it there.</p></details>
+      <details><summary>How long does a reply take?</summary><p>We reply to every message as soon as we can, usually the same working day.</p></details>
+      <details><summary>Can I ask for my details to be removed?</summary><p>Yes. Send a message choosing “Something else”, and the office will remove them.</p></details>
+    </div>
+  </div>
+</div></section>
+
+<!-- 5. REGISTER BANNER -->
+<section class="sec" style="padding:28px 0 0">
+  <div class="ctaban">
+    <img class="cover" src="https://images.pexels.com/photos/37352207/pexels-photo-37352207.jpeg?auto=compress&cs=tinysrgb&w=2000" alt="Aerial view of an Abuja neighbourhood">
+    <div class="in"><div><h2>Not registered yet?</h2><p>It takes about two minutes, and then every pickup at your home is on the record.</p></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-accent" href="#">Register your household <svg><use href="#arrow"/></svg></a></div></div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <div class="top">
+    <div><a class="logo" href="#"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a><p>Smart Waste Administration System. Every bin known, every pickup recorded. Built by Urbanice Firm Ltd. for AEPB, Abuja.</p></div>
+    <div><h5>Website</h5><a href="../home-v2/index.html">Home</a><a href="../about/index.html">About</a><a href="../how-it-works/index.html">How it works</a><a href="../contact/index.html">Contact</a></div>
+    <div><h5>Residents</h5><a href="#">Register</a><a href="#">Log in</a><a href="../privacy/index.html">Privacy</a></div>
+    <div><h5>Talk to us</h5><a href="#">[office email]</a><a href="#">[office phone]</a><a href="#">[office hours]</a></div>
+  </div>
+  <div class="big">SWAS</div>
+  <div class="base"><span>© 2026 SWAS</span><span>Photos: Pexels (placeholders)</span></div>
+</div></footer>
+<script src="../shared/site.js"></script>
+<script src="../shared/inner.js"></script>
+</body>
+</html>
