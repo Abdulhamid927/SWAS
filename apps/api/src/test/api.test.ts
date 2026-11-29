@@ -1788,11 +1788,45 @@ describe('residents: data requests cover the resident account', () => {
     assert.equal(a.reports[0].kind, 'Illegal dumping')
     assert.equal(a.reports[0].note, 'Rubbish dumped by the gate')
   })
+  test('a removal that fails part-way leaves nothing half-erased', async () => {
+    const acc = await db.one<any>(`select id from resident_accounts where lower(email) = 'kemi.test@example.com'`)
+    const audits = async () => (await db.one<any>(`select count(*)::int as n from audit_log where action = 'resident.erase'`)).n
+    const before = await audits()
+    // Make the last step (signing the resident out) fail, as a broken database would
+    await db.query(`create function test_no_session_delete() returns trigger language plpgsql as $$ begin raise exception 'sessions locked for the test'; end $$`)
+    await db.query(`create trigger test_no_session_delete before delete on sessions for each row execute function test_no_session_delete()`)
+    const err = console.error
+    console.error = () => {}
+    try {
+      assert.equal((await call(`/api/residents/${rid}/erase`, { cookie, body: { reason: 'Asked in the app' } })).status, 500)
+    } finally {
+      console.error = err
+      await db.query('drop trigger test_no_session_delete on sessions')
+      await db.query('drop function test_no_session_delete()')
+    }
+    const r = await db.one<any>('select full_name, erased_at from residents where id = $1', [rid])
+    assert.deepEqual([r.full_name, r.erased_at], ['Kemi Test', null])
+    const a = await db.one<any>('select email, name, closed_at from resident_accounts where id = $1', [acc.id])
+    assert.deepEqual([a.email, a.name, a.closed_at], ['kemi.test@example.com', 'Kemi Test', null])
+    assert.equal(await audits(), before)
+    assert.equal((await call('/res/me', { token })).status, 200)
+  })
   test('removing the resident’s details closes their account and signs them out', async () => {
+    const id = (await db.one<any>(`select id from resident_accounts where lower(email) = 'kemi.test@example.com'`)).id
     assert.equal((await call(`/api/residents/${rid}/erase`, { cookie, body: { reason: 'Asked in the app' } })).status, 200)
-    const a = await db.one<any>(`select id, name, phone, signup, closed_at from resident_accounts where lower(email) = 'kemi.test@example.com'`)
-    assert.deepEqual([a.name, a.phone, a.signup], ['', '', null])
+    const a = await db.one<any>(`select id, email, name, phone, signup, closed_at from resident_accounts where id = $1`, [id])
+    assert.deepEqual([a.email, a.name, a.phone, a.signup], [`removed-${id}@invalid`, '', '', null])
     assert.ok(a.closed_at)
+    assert.equal((await db.one<any>(`select count(*)::int as n from resident_accounts where lower(email) = 'kemi.test@example.com'`)).n, 0)
+    // Neither the old email nor the placeholder can get a code or sign in
+    const sent = mailer.sent.length
+    for (const email of ['kemi.test@example.com', a.email]) {
+      assert.ok([400, 404].includes((await call('/res/auth/request-code', { body: { email } })).status), email)
+      assert.notEqual((await call('/res/auth/verify', { body: { email, code: '123456' } })).status, 200, email)
+    }
+    assert.equal((await call(`/api/households/${hid}/resident-account/instructions`, { method: 'POST', cookie })).status, 404)
+    assert.equal(mailer.sent.length, sent)
+    assert.equal(mailer.sent.some((m) => m.to.endsWith('@invalid')), false)
     assert.equal((await db.one<any>(`select count(*)::int as n from sessions where kind = 'resident' and user_id = $1`, [a.id])).n, 0)
     assert.equal((await call('/res/me', { token })).status, 401)
     assert.equal((await call(`/api/households/${hid}`, { cookie })).data.residentAccount, null)

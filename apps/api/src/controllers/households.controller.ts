@@ -230,22 +230,31 @@ export class HouseholdsController {
   async erase(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
     parse(Id, id)
     const b = parse(Erase, body)
-    const r = await this.db.one(
-      `update residents set full_name = null, phone = null, erased_at = now(), erased_by = $2, erase_reason = $3
-        where id = $1 and erased_at is null returning property_id`,
-      [id, adminOf(req).id, b.reason],
-    )
-    if (!r) throw new NotFoundException('Resident not found, or already erased.')
-    // Their residents' dashboard account goes too: details blanked, closed and signed out everywhere.
-    // That is the account made for this resident, or one with no resident of its own once nobody named is left.
-    const { rows: closed } = await this.db.query<{ id: string }>(
-      `update resident_accounts a set name = '', phone = '', signup = null, closed_at = coalesce(a.closed_at, now())
-        where a.property_id = $1
-          and (a.resident_row_id = $2 or (a.resident_row_id is null and not exists (select 1 from residents x where x.property_id = $1 and x.erased_at is null)))
-        returning a.id`,
-      [r.property_id, id],
-    )
-    if (closed.length) await this.db.query(`delete from sessions where kind = 'resident' and user_id = any($1::uuid[])`, [closed.map((c) => c.id)])
+    // All of it or none of it: the resident row, their account and its sign-ins.
+    // The audit entry (written by the recorder after this returns) and the event come only after the commit.
+    const r = await this.db.tx(async (q) => {
+      const r = (
+        await q.query<{ property_id: string }>(
+          `update residents set full_name = null, phone = null, erased_at = now(), erased_by = $2, erase_reason = $3
+            where id = $1 and erased_at is null returning property_id`,
+          [id, adminOf(req).id, b.reason],
+        )
+      ).rows[0]
+      if (!r) throw new NotFoundException('Resident not found, or already erased.')
+      // Their residents' dashboard account goes too: name, phone, sign-up details and email removed, closed and signed out everywhere.
+      // The email becomes a placeholder on the reserved .invalid domain (the column can't be empty). A closed account is never
+      // looked up for sign-in, sign-up or instructions, so nothing is ever sent to it.
+      // The account is the one made for this resident, or one with no resident of its own once nobody named is left.
+      const { rows: closed } = await q.query<{ id: string }>(
+        `update resident_accounts a set email = 'removed-' || a.id || '@invalid', name = '', phone = '', signup = null, closed_at = coalesce(a.closed_at, now())
+          where a.property_id = $1
+            and (a.resident_row_id = $2 or (a.resident_row_id is null and not exists (select 1 from residents x where x.property_id = $1 and x.erased_at is null)))
+          returning a.id`,
+        [r.property_id, id],
+      )
+      if (closed.length) await q.query(`delete from sessions where kind = 'resident' and user_id = any($1::uuid[])`, [closed.map((c) => c.id)])
+      return r
+    })
     await addEvent(this.db, 'resident_erased', 'Resident details erased', { detail: `On request · ${b.reason}`, link: `/households/${r.property_id}` })
     return { ok: true }
   }
