@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { residentDashboard } from './dev-dashboard'
 
 // The public website at swaswaste.com: plain HTML pages, one small script each.
 // <!-- include:NAME --> pulls in partials/NAME.html (header, header-light, footer, icons, register-banner).
@@ -34,7 +35,8 @@ function partials(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [partials()],
+  // residentDashboard: on this PC, Resident login / Register open the residents' dashboard like on the live site
+  plugins: [partials(), residentDashboard()],
   build: {
     rollupOptions: { input: Object.fromEntries(PAGES.filter((p) => existsSync(here(p))).map((p) => [p.replace(/\/?index\.html$|\.html$/, '') || 'home', here(p)])) },
   },

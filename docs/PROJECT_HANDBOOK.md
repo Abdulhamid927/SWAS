@@ -53,7 +53,7 @@ HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt)
 
 **Running it on the development PC (fictional demo data only)**
 - Dashboard: port 5173. API: port 3001. Collector app: port 5174. Residents' app: port 5175 (the `site` launch entry also uses 5175, so run one at a time).
-- Public website: port 5176 (`swas-site`); start `swas-api-demo` too for the counters and the contact form.
+- Public website: port 5176 (`swas-site`); start `swas-api-demo` too for the counters and the contact form. Resident login / Register on the preview open the residents' dashboard from `apps/resident/dist` (like the live site); after changing the dashboard, rebuild it with `pnpm --filter ./apps/resident build`.
 - Launch settings: `C:\Users\DELL\Desktop\urbanice-landing\.claude\launch.json` (`swas-web`, `swas-api-demo`, `swas-collector`, `swas-resident`, `swas-site`).
 - Demo sign-in codes are written to `apps/api/data/demo/OUTBOX.txt`. Demo emails look like `demo1@swas-demo.example`.
 - `npm run seed:demo` **resets** the demo database.
