@@ -145,6 +145,7 @@ Leave the other records (`@`, `www`, `mail`, `ftp`, MX, TXT) alone. They run the
 | Price | ₦1,500 per quarter. **Next due 6 Feb 2027.** |
 | Server | server3.nairahost.ng, IP 82.38.4.100 |
 | Holds | the website and email for swaswaste.com |
+| Copy of the old website | Browsable copy of its public pages saved 29 Nov 2026 on the development PC: `C:\Users\DELL\Desktop\swaswaste-old-website-2026-11-29` (open `index.html`). Pages only, not its code or database; a full copy comes from DirectAdmin → Create/Restore Backups. |
 
 ## 7. Outside services
 
