@@ -790,7 +790,11 @@ form.card .send small{color:var(--ink-3);font-size:13px;max-width:300px}
 }
 
 /* ===== website only: header buttons, phone menu, footer extras ===== */
-.topnav .right .quiet{opacity:.78;font-weight:500}
+/* Admin login and Resident login: outline buttons, same height as Register */
+.topnav .right{gap:12px}
+.topnav .right .quiet{display:inline-flex;align-items:center;height:50px;padding:0 22px;border:1.5px solid currentColor;border-radius:999px;font-weight:600;white-space:nowrap;transition:background .2s}
+.topnav .right .quiet:hover{background:rgba(255,255,255,.14)}
+.topnav.dark .right .quiet:hover{background:rgba(18,23,20,.06)}
 .topnav .right a:hover,.topnav ul a:hover{opacity:1}
 .topnav a[aria-current="page"]{opacity:1;border-bottom:2px solid currentColor;padding-bottom:4px}
 .topnav a:focus-visible,.menu a:focus-visible,.menubtn:focus-visible,.menu .close:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
