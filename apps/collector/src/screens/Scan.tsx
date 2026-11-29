@@ -232,7 +232,7 @@ export function ScanResult({ code, expect, onScanAgain, onDone }: { code: string
 
   const head = stop && v !== 'otherStop' ? `Stop ${idx} of ${stops.length}` : 'Scanned label'
   return (
-    <div className="swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas px-4 pt-[max(12px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]">
+    <div className="swas-screen mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col bg-canvas px-4 pt-[max(12px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onScanAgain} aria-label="Scan again" className="-ml-1 grid size-11 place-items-center rounded-full hover:bg-sunken">
           <ArrowLeft className="size-5" />

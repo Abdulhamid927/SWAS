@@ -141,3 +141,15 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 }
 .swas-fab { background: linear-gradient(160deg, #ff8a4f, var(--color-accent)); box-shadow: 0 14px 24px -8px rgb(211 78 21 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.25); }
 .swas-fab:active { transform: translate(-50%, -50%) scale(0.95); }
+
+/* Full-screen heights that also work on older phone browsers. "dvh" only exists from Chrome 108 /
+   Safari 15.4; without it the height is ignored and a screen shrinks to half, with white below.
+   So: 100vh first (every browser), then dvh where the browser has it. Use these, not h-dvh / min-h-dvh. */
+.swas-h-screen { height: 100vh; }
+.swas-min-h-screen { min-height: 100vh; }
+.swas-max-h-sheet { max-height: 88vh; }
+@supports (height: 100dvh) {
+  .swas-h-screen { height: 100dvh; }
+  .swas-min-h-screen { min-height: 100dvh; }
+  .swas-max-h-sheet { max-height: 88dvh; }
+}

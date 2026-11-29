@@ -69,7 +69,7 @@ export function SwipePages({ pages, onDone, doneLabel = 'Continue' }: { pages: P
   const p = pages[i]
 
   return (
-    <div className="relative mx-auto flex h-dvh w-full max-w-[440px] touch-pan-y flex-col overflow-hidden bg-[#07120c] text-white select-none" onPointerDown={onDown} onPointerUp={onUp}>
+    <div className="relative mx-auto flex swas-h-screen w-full max-w-[440px] touch-pan-y flex-col overflow-hidden bg-[#07120c] text-white select-none" onPointerDown={onDown} onPointerUp={onUp}>
       <Photos photos={pages.map((x) => ({ src: x.photo, pos: x.pos }))} at={i} />
 
       <div className="relative z-10 flex items-center justify-between px-5 pt-[max(14px,env(safe-area-inset-top))]">
@@ -121,7 +121,7 @@ function Dots({ n, at, onPick }: { n: number; at: number; onPick: (i: number) =>
 /** One still page on a photo: the sign-in choices */
 export function PhotoPage({ photo, pos, children }: { photo: string; pos?: string; children: ReactNode }) {
   return (
-    <div className="swas-screen relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col overflow-hidden bg-[#07120c] text-white">
+    <div className="swas-screen relative mx-auto flex min-swas-h-screen w-full max-w-[440px] flex-col overflow-hidden bg-[#07120c] text-white">
       <Photos photos={[{ src: photo, pos }]} at={0} />
       <div className="relative z-10 px-5 pt-[max(14px,env(safe-area-inset-top))]">
         <Brand />

@@ -21,7 +21,7 @@ export function useStatusBar(color: string) {
 /** One phone-width column with room for the notch and the home bar */
 export function Screen({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx('swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]', className)}>
+    <div className={cx('swas-screen mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]', className)}>
       {children}
     </div>
   )
@@ -93,7 +93,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" onClick={onClose} className="swas-fade absolute inset-0 bg-ink/45" />
-      <div className="swas-sheet relative max-h-[88dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-2.5 pb-[max(20px,env(safe-area-inset-bottom))]">
+      <div className="swas-sheet relative swas-max-h-sheet w-full max-w-[440px] overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-2.5 pb-[max(20px,env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
         <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h2>
         {children}

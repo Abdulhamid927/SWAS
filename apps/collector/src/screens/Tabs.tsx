@@ -66,7 +66,7 @@ export function SignedIn({ collector }: { collector: Collector }) {
   if (flow?.kind === 'result') return <ScanResult code={flow.code} expect={flow.expect} onScanAgain={() => setFlow({ kind: 'scan', expect: flow.expect })} onDone={finish} />
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-canvas pb-[calc(104px+env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col bg-canvas pb-[calc(104px+env(safe-area-inset-bottom))]">
       {(tab === 'home' || tab === 'map') && <Home map={tab === 'map'} onMap={(open) => setTab(open ? 'map' : 'home')} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
       {tab === 'activity' && <Activity onSaved={(m) => setToast({ m, tone: 'good' })} />}
       {tab === 'profile' && <Profile collector={collector} />}
