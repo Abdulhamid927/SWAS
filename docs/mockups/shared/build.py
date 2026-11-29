@@ -6,13 +6,14 @@ import re, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = {  # output folder: (source file, menu item, title)
+    'home-v3': ('home.html', 'Home', 'SWAS: every pickup, on the record'),
     'about': ('about.html', 'About', 'About SWAS'),
     'how-it-works': ('how-it-works.html', 'How it works', 'How SWAS works'),
     'contact': ('contact.html', 'Contact', 'Contact SWAS'),
     'privacy': ('privacy.html', '', 'Privacy'),
     'not-found': ('not-found.html', '', 'Page not found'),
 }
-LINKS = [('Home', '../home-v2/index.html'), ('About', '../about/index.html'),
+LINKS = [('Home', '../home-v3/index.html'), ('About', '../about/index.html'),
          ('How it works', '../how-it-works/index.html'), ('Contact', '../contact/index.html')]
 parts = (ROOT / 'shared' / 'parts.txt').read_text(encoding='utf-8')
 SVG, FOOTER = [x.strip() for x in parts.split('=====')]
@@ -30,7 +31,7 @@ def pic(m):
 def nav(active, dark):
     items = ''.join(f'<li><a{" class=on" if n == active else ""} href="{h}">{n}</a></li>' for n, h in LINKS)
     cls = 'topnav dark' if dark else 'topnav'
-    return (f'<nav class="{cls}"><a class="logo" href="../home-v2/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a>'
+    return (f'<nav class="{cls}"><a class="logo" href="../home-v3/index.html"><span class="mark"><svg><use href="#leaf"/></svg></span>SWAS</a>'
             f'<ul>{items}</ul><div class="right"><a href="#">Log in</a><a class="btn btn-white" href="#">Register</a></div></nav>')
 
 

@@ -1,0 +1,169 @@
+<link rel="stylesheet" href="../shared/home.css">
+
+<!-- 1. HERO: the photo drifts, the headline rises, the phone pings, an alert arrives -->
+<header class="h-hero">
+  <div class="h-pic"><div class="h-kb">
+    <img src="../home-v2/hero.jpg" alt="A waste collector scanning the label on a green bin outside a house in a quiet estate">
+    <span class="h-ring" aria-hidden="true"><i></i><i></i><b></b></span>
+  </div></div>
+  {{nav}}
+  <div class="h-copy">
+    <h1><span class="w"><span style="--i:0">Did</span></span> <span class="w"><span style="--i:1">the</span></span> <span class="w"><span style="--i:2">truck</span></span> <span class="w"><span style="--i:3">come</span></span> <span class="w"><span style="--i:4">today?</span></span><br><span class="l2"><span class="w"><span style="--i:6">Now</span></span> <span class="w"><span style="--i:7">you’ll</span></span> <span class="w"><span style="--i:8">know.</span></span></span></h1>
+    <p class="sub">SWAS records every household waste pickup in Abuja: when your bin was collected, at your gate, and what happens when something goes wrong.</p>
+    <div class="ctas"><a class="btn btn-accent h-mag" href="#">Register your household <svg><use href="#arrow"/></svg></a><a class="btn btn-ghost" href="#scan">Watch a pickup happen</a></div>
+  </div>
+  <div class="h-note" role="status">
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg></span>
+    <div><small><span>SWAS</span><span>now</span></small><b>Bin SW-0412 collected</b><span>7:42 am, verified at your gate</span></div>
+  </div>
+  <div class="h-cue"><i></i>Scroll</div>
+</header>
+
+<!-- 2. ONE SENTENCE THAT LIGHTS UP AS YOU READ -->
+<section class="h-lit">
+  <p data-lit>Every week, thousands of bins wait at gates across Abuja. Some get collected. Some don’t. And until now, nobody could say which.</p>
+  <a class="more" href="../about/index.html">Why we built SWAS <svg><use href="#arrow"/></svg></a>
+</section>
+
+<!-- 3. THE MISSED WEEK: scroll through five days, then see the fix -->
+<section class="h-week" data-week>
+  <div class="h-stage">
+    <div class="left">
+      <span class="lbl" data-wlbl>A missed pickup, without SWAS</span>
+      <div>
+        <div class="daybox"><div class="h-days" data-days><div>Monday</div><div>Tuesday</div><div>Wednesday</div><div>Thursday</div><div>Friday</div><div>With SWAS</div></div></div>
+        <p class="say" data-say>The bin is full and waiting at the gate.</p>
+        <div class="meter" data-meter><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="meta"><span data-wait>Waiting 0 days</span><span>Keep scrolling</span></div>
+      </div>
+    </div>
+    <div class="right">
+      <img class="cover on" src="{{p:36086364:1400}}" alt="Bins lined up at the kerb">
+      <img class="cover" src="{{p:4651148:1400}}" alt="Bags piling up beside a bin">
+      <img class="cover" src="{{p:12788174:1400}}" alt="Uncollected waste spreading at a roadside">
+      <img class="cover" src="{{p:30093910:1400}}" alt="A second pile of waste down the road">
+      <img class="cover" src="{{p:33621870:1400}}" alt="Waste being burned at a roadside">
+      <img class="cover" src="{{i:truck}}" alt="A collection truck on a clean estate road at sunrise">
+      <span class="stamp glass" data-stamp>No record. No one knows.</span>
+      <div class="ok" data-ok><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Missed pickup flagged, Monday 9:15 am</b><small>Collector sent back. Collected at 2:31 pm the same day.</small></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. SOURCED NUMBERS, ROLLING LIKE AN ODOMETER -->
+<section class="h-facts">
+  <img class="cover" src="{{i:estate}}" alt="">
+  <div class="wrap">
+    <h2>A growing city throws away more every year. Most of it starts to rot within days if nobody collects it.</h2>
+    <div class="h-odos">
+      <div class="h-odo"><div class="n" data-odo="0.63" data-unit="kg">0</div><p>of waste from each person in an Abuja home, every day</p><cite>Ogwueleka (2013), Resources, Conservation and Recycling</cite></div>
+      <div class="h-odo"><div class="n" data-odo="63.6" data-unit="%">0</div><p>of household waste is food and other organic matter</p><cite>Ogwueleka (2013)</cite></div>
+      <div class="h-odo"><div class="n" data-odo="973,557" data-unit="t">0</div><p>of waste across Abuja in a single year</p><cite>Ondachi et al. (2023), Nigerian Journal of Technology</cite></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. ONE SCAN, UP CLOSE: scroll zooms into the label -->
+<section class="h-scan" id="scan" data-scan>
+  <div class="h-stage">
+    <div class="pic"><img src="{{i:bin}}" alt="A green bin with a square label, standing at a gate"><span class="beam"></span></div>
+    <div class="shade"></div>
+    <div class="intro"><div><h2>Watch one scan.</h2><p>Keep scrolling. It takes about a second in real life.</p></div></div>
+    <div class="h-chip c1" data-chip="1"><small>Which bin</small><b>SW-0412</b><span>Its own code, nobody else’s</span></div>
+    <div class="h-chip c2" data-chip="2"><small>Where</small><b>At your gate, 6 m</b><span>The phone checks the place</span></div>
+    <div class="h-chip c3" data-chip="3"><small>When</small><b>7:42:18 am</b><span>Stamped on the spot, for good</span></div>
+    <div class="end" data-end><b>That’s the whole idea.</b><p>One scan, and a pickup becomes a fact you can see on your phone.</p></div>
+  </div>
+</section>
+
+<!-- 6. FOUR STEPS: each card slides over the last -->
+<section class="h-steps"><div class="wrap">
+  <div class="head"><h2>Four steps.<br>Then it just works.</h2><a class="btn" style="border-color:var(--line)" href="../how-it-works/index.html">The full journey <svg><use href="#arrow"/></svg></a></div>
+  <div class="h-stack" data-stack>
+    <article class="scard s1" style="--i:0"><div class="im"><img class="cover" src="{{i:porch}}" alt="A hand holding a phone on a porch at dusk, a green tick on the screen"></div>
+      <div class="tx"><span class="no">01</span><div><h3>Register online</h3><p>Your name, email, phone and address, and a pin on the map. We email you a code to confirm it’s you.</p><span class="tag">About 2 minutes, any phone</span></div></div></article>
+    <article class="scard s2" style="--i:1"><div class="im"><img class="cover" src="{{i:office}}" alt="A quiet office desk with a laptop showing a map"></div>
+      <div class="tx"><span class="no">02</span><div><h3>We approve your home</h3><p>The office checks your address, sets your pickup days and emails you when it’s done.</p><span class="tag">Nothing for you to do</span></div></div></article>
+    <article class="scard s3" style="--i:2"><div class="im"><img class="cover" src="{{i:label}}" alt="Hands pressing a label onto a green bin"></div>
+      <div class="tx"><span class="no">03</span><div><h3>Your bins get labels</h3><p>One tough label on every bin, made to last through sun and rain.</p><span class="tag">One code per bin</span></div></div></article>
+    <article class="scard s4" style="--i:3"><div class="im"><img class="cover" src="{{i:scan}}" alt="A collector’s hands scanning a bin label with a phone"></div>
+      <div class="tx"><span class="no">04</span><div><h3>Every pickup is recorded</h3><p>Put your bins out on your days. Each scan shows up on your phone, with the time and place.</p><span class="tag">Report anything wrong in a few taps</span></div></div></article>
+  </div>
+</div></section>
+
+<!-- 7. YOUR DASHBOARD: move the mouse, the phone tilts -->
+<section class="h-dash">
+  <div class="wrap"><div class="head"><h2>Your waste, in your pocket.</h2><p>Works on any phone or computer. Nothing to install, nothing to remember.</p></div></div>
+  <div class="h-3d" data-tilt>
+    <div class="rig">
+      <div class="h-phone"><span class="notch"></span><div class="scr">
+        <div class="hi"><span class="av">AO</span><div>Good morning<b>14 Palm Close, Gwarinpa</b></div></div>
+        <div class="pc dark"><small>Next pickup</small><b>Thursday, 4 Dec</b></div>
+        <div class="pc"><small>This month</small>
+          <div class="li">Mon 1 Dec<span class="ok">✓ 7:42 am</span></div><div class="li">Thu 27 Nov<span class="ok">✓ 8:05 am</span></div><div class="li">Mon 24 Nov<span class="ok">✓ 7:51 am</span></div><div class="li">Thu 20 Nov<span class="bad">Missed, fixed 2:31 pm</span></div></div>
+        <div class="rep">Report a problem</div>
+      </div></div>
+      <div class="fl f1"><span class="ic" style="background:var(--brand)">📅</span><div><b>Your pickup days</b><small>Know when to put the bins out</small></div></div>
+      <div class="fl f2"><span class="ic" style="background:var(--good)">✓</span><div><b>Every pickup, timed</b><small>Your full history, to the minute</small></div></div>
+      <div class="fl f3"><span class="ic" style="background:var(--accent)">!</span><div><b>Report and get a reply</b><small>Straight to the office, no phone calls</small></div></div>
+      <div class="fl f4"><span class="ic" style="background:#0d1a12">7</span><div><b>Disagree within 7 days</b><small>If it says collected and it wasn’t</small></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. WHAT YOU CAN REPORT: hover a line to see it -->
+<section class="h-rep"><div class="wrap">
+  <div class="head"><h2>Something wrong?<br>Say it in a few taps.</h2><p>Every report goes straight to the office, and you can follow it until it’s fixed.</p></div>
+  <div class="h-list" data-peeklist>
+    <div class="h-item" data-img="{{p:36086364:700}}"><span class="th"><img src="{{p:36086364:300}}" alt=""></span><b>Missed pickup</b><span>The truck didn’t come on your day.</span></div>
+    <div class="h-item" data-img="{{p:4651148:700}}"><span class="th"><img src="{{p:4651148:300}}" alt=""></span><b>Full bin</b><span>It needs emptying before the next round.</span></div>
+    <div class="h-item" data-img="{{p:31435398:700}}"><span class="th"><img src="{{p:31435398:300}}" alt=""></span><b>Bin damaged or stolen</b><span>We’ll sort out a replacement.</span></div>
+    <div class="h-item" data-img="{{p:30093910:700}}"><span class="th"><img src="{{p:30093910:300}}" alt=""></span><b>Illegal dumping</b><span>A pile where there shouldn’t be one.</span></div>
+    <div class="h-item" data-img="{{i:truck}}"><span class="th"><img src="{{i:truck}}" alt=""></span><b>Problem with the collector</b><span>Goes privately to the office.</span></div>
+    <div class="h-item" data-img="{{i:label}}"><span class="th"><img src="{{i:label}}" alt=""></span><b>Label torn or missing</b><span>We’ll fix you a new one.</span></div>
+  </div>
+</div>
+<div class="h-peek" aria-hidden="true"><img alt=""></div>
+</section>
+
+<!-- 9. A ROUND, LIVE: what the office sees (sample) -->
+<section class="h-live"><div class="wrap">
+  <div class="grid">
+    <div class="side">
+      <h2>Every street, on one live map.</h2>
+      <p>Each house lights up the moment its bin is scanned. A missed one stands out straight away, so the office can send someone back the same day.</p>
+      <div class="h-panel">
+        <div class="top"><span>Round 7, Gwarinpa (sample)</span><button class="h-replay" type="button" data-replay>Replay</button></div>
+        <div class="count"><span data-done>0</span><small> of <span data-total>0</span> collected</small></div>
+        <div class="prog"><i data-prog></i></div>
+        <ul class="h-feed" data-feed></ul>
+      </div>
+    </div>
+    <div class="h-map" data-map>
+      <svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-label="Sample map of a collection round"></svg>
+      <div class="h-bubble" data-bubble><small>Report from 22 Palm Close</small>The truck missed my bin.</div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Collected</span><span><i style="background:var(--bad)"></i>Missed</span><span><i style="background:#2a4434"></i>Still to come</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 10. IMPACT: counted, not estimated -->
+<section class="h-impact"><div class="wrap">
+  <div class="head"><h2>Counted, not estimated.</h2><p>Each number comes straight from SWAS and appears only once it passes its level.</p></div>
+  <div class="h-rings">
+    <div class="h-rg"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.62"/></svg><b data-count="500" data-suf="+">0</b><p>households registered</p></div>
+    <div class="h-rg"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.78"/></svg><b data-count="10000" data-suf="+">0</b><p>pickups recorded</p></div>
+    <div class="h-rg"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.9"/></svg><b data-count="90" data-suf="%">0</b><p>verified at the gate by scan and place</p></div>
+    <div class="h-rg"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-ring="0.7"/></svg><b data-count="24" data-pre="&lt;" data-suf="h">0</b><p>average time to an office reply</p></div>
+  </div>
+  <span class="h-fine">Mockup only: these show the agreed levels. On the real site each number is the true live count, and stays hidden until it passes its level.</span>
+</div></section>
+
+<!-- 11. CLOSING LINE, FILLED WITH THE CITY -->
+<section class="h-end"><div class="wrap">
+  <div class="h-big" aria-label="Your street, on the record.">Your street,<br>on the record.</div>
+  <p>Register your household in about two minutes and never wonder about collection day again.</p>
+  <div class="ctas"><a class="btn btn-accent h-mag" href="#">Register your household <svg><use href="#arrow"/></svg></a><a class="btn" style="border-color:var(--line)" href="../contact/index.html">Talk to us</a></div>
+</div></section>
+
+<script src="../shared/home.js" defer></script>
