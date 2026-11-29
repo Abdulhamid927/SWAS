@@ -1,4 +1,4 @@
-/* First-time screens: welcome, get started, email (or sign-up form), check your email, enter the code, verifying.
+/* Sign-in screens: welcome (first time) or welcome back, get started, email (or sign-up form), check your email, enter the code, verifying.
    - Log in: type your email, then the 6-digit code sent to it.
    - Create an account: name, phone and your own email, then the code to confirm the email.
      The account then waits until an admin approves it; after that they log in like everyone else. */
@@ -7,13 +7,15 @@ import { Mail, Check, Loader2, Inbox, User, Phone, Hourglass } from 'lucide-reac
 import { ApiError, requestCode, session, signUp, verifyCode } from '../api'
 import { BackBar, Button, ErrorNote, Screen, Title, cx } from '../ui'
 import { codeFrom } from '../code'
-import { Start, Welcome } from './Onboarding'
+import { Start, Welcome, WelcomeBack } from './Onboarding'
+import { markDailySeen } from '../daily'
+import { todayAbuja } from '../store'
 
 type Mode = 'create' | 'login'
-type Step = { s: 'welcome' } | { s: 'start' } | { s: 'email'; mode: Mode; email?: string } | { s: 'sent'; mode: Mode; email: string; resendAt: number } | { s: 'code'; mode: Mode; email: string; resendAt: number; error?: string } | { s: 'verify'; mode: Mode; email: string; code: string; resendAt: number } | { s: 'pending'; email: string; name?: string }
+type Step = { s: 'welcome' } | { s: 'start' } | { s: 'back' } | { s: 'email'; mode: Mode; email?: string } | { s: 'sent'; mode: Mode; email: string; resendAt: number } | { s: 'code'; mode: Mode; email: string; resendAt: number; error?: string } | { s: 'verify'; mode: Mode; email: string; code: string; resendAt: number } | { s: 'pending'; email: string; name?: string }
 
-const SEEN = 'swas.welcomed'
-const seen = () => {
+export const SEEN = 'swas.welcomed'
+export const seen = () => {
   try {
     return localStorage.getItem(SEEN) === '1'
   } catch {
@@ -22,7 +24,7 @@ const seen = () => {
 }
 
 export function AuthFlow() {
-  const [step, setStep] = useState<Step>(seen() ? { s: 'start' } : { s: 'welcome' })
+  const [step, setStep] = useState<Step>(seen() ? { s: 'back' } : { s: 'welcome' })
   // Phone back button / swipe goes back a screen instead of leaving the app
   const stack = useRef<Step[]>([])
   const go = (next: Step) => {
@@ -50,12 +52,16 @@ export function AuthFlow() {
             } catch {
               /* fine */
             }
+            // The welcome pages count as today's daily pages too (no double screens on day one)
+            markDailySeen(todayAbuja())
             go({ s: 'start' })
           }}
         />
       )
     case 'start':
       return <Start onPick={(mode) => go({ s: 'email', mode })} />
+    case 'back':
+      return <WelcomeBack onPick={(mode) => go({ s: 'email', mode })} />
     case 'email':
       return (
         <EmailStep

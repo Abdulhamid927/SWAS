@@ -2,9 +2,9 @@
    - The app's own files: served from cache first, so the app opens with no network.
    - /app/ (the server): always the network, never cached here. Records waiting to send
      are kept by the app itself, not by this file. */
-const CACHE = 'swas-collector-v2'
+const CACHE = 'swas-collector-v3'
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/onboarding/route.jpg', '/onboarding/scan.jpg', '/onboarding/abuja.jpg', '/onboarding/street.jpg'])))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/onboarding/gate.jpg', '/onboarding/scan-close.jpg', '/onboarding/road.jpg', '/onboarding/team.jpg'])))
   self.skipWaiting()
 })
 self.addEventListener('activate', (e) => {

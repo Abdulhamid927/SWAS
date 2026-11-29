@@ -1,17 +1,20 @@
 /* Home: today's round. Sync status, the map (when there's network: stops, my path today, my area, bins reported full), the next stop, the rest in visiting order, and what's done. */
 import { useMemo, useState } from 'react'
-import { Briefcase, CloudOff, CloudUpload, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
+import { Briefcase, CloudOff, RefreshCw, Check, ScanLine, Info, Maximize2, X, MapPin, Navigation, CircleSlash, ChevronRight, ChevronDown, PartyPopper, CalendarX, TriangleAlert, Tag } from 'lucide-react'
 import { useStore, todaysStops, routeOrder, distanceM, fmtDistance, fmtTime, ago, syncNow, waitingCount, fullBinsNearMe, myAreas, openJobs, addJobDone, type Stop, type OfficeJob } from '../store'
 import { useLocation, useTrail } from '../geo'
 import { useOnline } from '../online'
 import { RoundMap } from '../RoundMap'
-import { Button, Chip, Logo, cx } from '../ui'
+import { Button, Chip, cx } from '../ui'
+import { leftLine, progressPct, routeLength, syncNote } from '../homeTop'
 
-export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDetails: (s: Stop) => void }) {
+export function Home({ onScan, onDetails, map = false, onMap }: { onScan: (s?: Stop) => void; onDetails: (s: Stop) => void; map?: boolean; onMap: (open: boolean) => void }) {
   const st = useStore()
   const { fix } = useLocation()
   const online = useOnline()
-  const [full, setFull] = useState(false)
+  // The Map tab shows the full-screen map; the tab bar stays on top of it
+  const full = map
+  const setFull = onMap
   const [showDone, setShowDone] = useState(false)
   const stops = useMemo(() => todaysStops(st), [st])
   const pending = stops.filter((s) => s.status === 'pending')
@@ -29,7 +32,16 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
   const areas = useMemo(() => myAreas(st), [st.day]) // eslint-disable-line react-hooks/exhaustive-deps
   const jobs = useMemo(() => openJobs(st), [st.day, st.jobsDone]) // eslint-disable-line react-hooks/exhaustive-deps
   const mapExtras = { trail, alerts, areas }
-
+  const waiting = waitingCount(st)
+  const note = syncNote(online, waiting)
+  const line = leftLine(total, pending.length)
+  const routeM = routeLength(fix ? [fix.lat, fix.lng] : null, ordered.map((s) => [s.household.lat, s.household.lng] as [number, number]), distanceM)
+  const initials = (st.day?.me.name ?? '')
+    .split(/\s+/)
+    .filter((w) => w && !/^(demo|collector|mr|mrs|ms|dr)\.?$/i.test(w))
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('')
   if (!st.day) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -41,33 +53,54 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
   }
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6">
-      {/* Greeting: room above it so it doesn't sit tight against the status bar */}
-      <div className="flex items-center justify-between px-1 pb-2">
-        <div>
-          <p className="text-[14px] text-ink-2">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
-          <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.03em]">{greeting()}, {first}</h1>
-        </div>
-        <Logo size={34} />
-      </div>
-
-      <SyncStrip />
-
-      {/* Today's progress */}
-      <section className="rounded-card bg-surface p-4 shadow-card">
-        <div className="flex items-end justify-between">
+    <div className="flex flex-col gap-4 px-4 pb-6">
+      {/* The calm top: greeting, how many stops are left, one progress line. Nothing else unless something needs attention. */}
+      <section className="swas-hero relative -mx-4 overflow-hidden rounded-b-[30px] px-5 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6 text-white">
+        <div className="relative z-[1] flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Today’s stops</h2>
-            <p className="text-[13px] text-ink-2">{total ? (pending.length ? `${pending.length} left to collect` : 'All done for today') : 'Nothing on your round today'}</p>
+            <p className="text-[13px] text-white/65">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</p>
+            <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.03em]">
+              {greeting()}, {first}
+            </h1>
           </div>
-          <p className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-            {doneN}
-            <span className="text-[16px] text-ink-3">/{total}</span>
-          </p>
+          <span className="relative grid size-10 shrink-0 place-items-center rounded-2xl bg-white/12 text-[14px] font-semibold ring-1 ring-white/15" aria-label={note ?? 'Everything sent'} title={note ?? 'Everything sent'}>
+            {initials}
+            <span className={cx('absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-brand', !online ? 'bg-[#ffd27a]' : waiting ? 'bg-[#ff8a4f]' : 'bg-[#7dffa8]')} />
+          </span>
         </div>
-        <div className="mt-3 flex h-2 gap-1 overflow-hidden rounded-full">
-          {total ? stops.map((_, i) => <span key={i} className={cx('flex-1 rounded-full transition-colors', i < doneN ? 'bg-brand' : 'bg-line')} />) : <span className="flex-1 rounded-full bg-line" />}
+
+        <div className="relative z-[1] mt-6 flex items-end gap-3">
+          {line.big != null ? (
+            <>
+              <b className="text-[64px] leading-[0.82] font-semibold tracking-[-0.05em] tabular-nums">{line.big}</b>
+              <span className="pb-0.5 text-[17px] leading-tight font-medium">
+                {line.label}
+                {routeM != null && <span className="block text-[13px] font-normal text-white/60">about {fmtDistance(routeM)}</span>}
+              </span>
+            </>
+          ) : (
+            <span className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{line.label}</span>
+          )}
         </div>
+
+        {total > 0 && (
+          <>
+            <div className="relative z-[1] mt-5 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneN} aria-label="Stops done">
+              <span className="block h-full rounded-full bg-[#7dffa8] transition-[width] duration-500" style={{ width: `${progressPct(doneN, total)}%` }} />
+            </div>
+            <p className="relative z-[1] mt-2 text-[12.5px] text-white/65">
+              {doneN} of {total} done
+            </p>
+          </>
+        )}
+
+        {note && (
+          <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="relative z-[1] mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] text-white/85 disabled:opacity-100">
+            {online ? <RefreshCw className={cx('size-3.5', st.syncing && 'animate-spin')} /> : <CloudOff className="size-3.5" />}
+            {note}
+            {online && <span className="font-semibold text-white">{st.syncing ? 'Sending' : 'Send now'}</span>}
+          </button>
+        )}
       </section>
 
       {/* Map: always there, even on a day with no stops. It stays put when the network blinks
@@ -242,13 +275,13 @@ export function Home({ onScan, onDetails }: { onScan: (s?: Stop) => void; onDeta
       )}
 
       {full && (
-        <div className="fixed inset-0 z-40 bg-surface">
+        <div className="fixed inset-0 z-20 bg-surface">
           <RoundMap ordered={ordered} done={done} me={fix} className="absolute inset-0" onPick={(s) => (setFull(false), onDetails(s))} {...mapExtras} />
           <button type="button" onClick={() => setFull(false)} aria-label="Close map" className="absolute top-[max(14px,env(safe-area-inset-top))] right-4 z-[500] grid size-11 place-items-center rounded-full bg-white shadow-pop">
             <X className="size-5" />
           </button>
           {next && (
-            <div className="absolute inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-[500] flex items-center gap-3 rounded-card bg-white p-3 shadow-pop">
+            <div className="absolute inset-x-4 bottom-[calc(108px+env(safe-area-inset-bottom))] z-[500] flex items-center gap-3 rounded-card bg-white p-3 shadow-pop">
               <span className="grid size-10 place-items-center rounded-2xl bg-accent text-white">
                 <MapPin className="size-5" />
               </span>
@@ -302,28 +335,6 @@ function JobCard({ job }: { job: OfficeJob }) {
 function greeting() {
   const h = Number(new Date().toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Lagos' }))
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
-
-/* What's waiting to send, when the app last heard from the server, and a manual "Sync now" */
-export function SyncStrip() {
-  const st = useStore()
-  const online = useOnline()
-  const waiting = waitingCount(st)
-  return (
-    <section className={cx('flex items-center gap-3 rounded-full py-2 pr-2 pl-3', online ? 'bg-surface shadow-card' : 'bg-warn-50')}>
-      <span className={cx('relative grid size-9 shrink-0 place-items-center rounded-full', online ? 'bg-brand-50 text-brand' : 'bg-white text-warn')}>
-        {online ? <CloudUpload className="size-[18px]" /> : <CloudOff className="size-[18px]" />}
-        {waiting > 0 && <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{waiting}</span>}
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[14px] font-semibold">{!online ? 'Offline' : waiting ? `${waiting} waiting to send` : 'Everything sent'}</span>
-        <span className="block truncate text-[12px] text-ink-2">{!online ? 'Pickups are saved on this phone' : st.lastError ? st.lastError : `Checked ${ago(st.lastCheck)} · automatic`}</span>
-      </span>
-      <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-45">
-        <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> {st.syncing ? 'Syncing' : 'Sync now'}
-      </button>
-    </section>
-  )
 }
 
 /* What's on the map */

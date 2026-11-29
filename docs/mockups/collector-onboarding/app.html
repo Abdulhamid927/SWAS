@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collector app redesign</title>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#063b19;--b7:#0b4d23;--night:#07120c;--accent:#d34e15;--orange:#ff7a3d;--mint:#7dffa8;--bg:#f2f4ef;--card:#fff;--ink:#0e1a12;--ink2:#4f5d54;--ink3:#7c847f;--line:#e3e8e2;--good:#1d8a4a;--bad:#b42335}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Urbanist,system-ui,sans-serif;background:#e4e8e1;color:var(--ink);padding:48px 32px 80px}
+header{max-width:1280px;margin:0 auto 34px}
+header h1{font-size:42px;font-weight:600;letter-spacing:-.04em}
+header p{margin-top:10px;color:var(--ink2);font-size:16.5px;max-width:780px;line-height:1.55}
+.row{max-width:1280px;margin:0 auto;display:flex;gap:28px;overflow-x:auto;padding:6px 6px 20px}
+figure{flex:none}
+figcaption{margin-top:12px;font-size:13.5px;color:var(--ink2);max-width:300px;line-height:1.45}
+figcaption b{color:var(--ink)}
+.ph{position:relative;width:300px;height:650px;border-radius:42px;overflow:hidden;background:var(--bg);box-shadow:0 34px 60px -30px rgba(0,0,0,.45),0 0 0 8px #101410 inset}
+.scr{position:absolute;inset:0;overflow:hidden;padding-bottom:96px}
+.sb{display:flex;justify-content:space-between;padding:15px 26px 0;font-size:12.5px;font-weight:700;color:#fff;position:relative;z-index:3}
+.sb.dark{color:var(--ink)}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- hero: the night card at the top of Home ---------- */
+.hero{position:relative;margin:-40px 0 0;padding:50px 20px 16px;background:radial-gradient(120% 90% at 100% 0%,#145c2f 0%,var(--brand) 45%,var(--night) 100%);color:#fff;border-radius:0 0 30px 30px;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(125,255,168,.18),transparent 65%)}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1}
+.date{font-size:12.5px;color:rgba(255,255,255,.6)}
+.hi{font-size:25px;font-weight:600;letter-spacing:-.03em;margin-top:2px}
+.av{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-weight:600;font-size:14px;border:1px solid rgba(255,255,255,.15)}
+.ring{position:relative;z-index:1;display:flex;align-items:center;gap:16px;margin-top:14px}
+.ring svg{width:84px;height:84px;transform:rotate(-90deg)}
+.ring .t{position:absolute;left:0;width:84px;text-align:center}
+.ring .t b{display:block;font-size:25px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.ring .t small{font-size:11.5px;color:rgba(255,255,255,.6)}
+.arc{stroke-dasharray:283;animation:arc 2s cubic-bezier(.2,.8,.2,1) .3s both}
+@keyframes arc{from{stroke-dashoffset:283}}
+.kv p{font-size:12px;color:rgba(255,255,255,.6)}
+.kv b{font-size:14.5px;font-weight:600;display:block;margin:1px 0 6px}
+.segs{position:relative;z-index:1;display:flex;gap:3px;margin-top:14px}
+.segs i{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.14)}
+.segs i.d{background:var(--mint)}.segs i.n{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+.sync{position:relative;z-index:1;margin-top:14px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:rgba(255,255,255,.75)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(125,255,168,.6);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px rgba(125,255,168,0)}}
+
+/* ---------- Up next ticket ---------- */
+.pad{padding:0 14px}
+.lbl{display:flex;justify-content:space-between;align-items:center;margin:12px 4px 8px;font-size:13px;font-weight:600}
+.lbl span{color:var(--ink3);font-weight:500}
+.ticket{position:relative;background:var(--card);border-radius:26px;padding:16px;box-shadow:0 18px 40px -26px rgba(6,59,25,.45)}
+.ticket::before,.ticket::after{content:"";position:absolute;top:118px;width:18px;height:18px;border-radius:50%;background:var(--bg)}
+.ticket::before{left:-9px}.ticket::after{right:-9px}
+.tt{display:flex;gap:12px;align-items:center}
+.num{width:44px;height:44px;border-radius:15px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;font-size:18px;box-shadow:0 10px 20px -10px var(--accent)}
+.tt small{font-size:11.5px;color:var(--accent);font-weight:600}
+.tt b{display:block;font-size:17px;font-weight:600;letter-spacing:-.02em}
+.tt em{font-style:normal;font-size:12px;color:var(--ink3)}
+.dist{margin-left:auto;text-align:center;color:var(--brand);font-size:12px;font-weight:600}
+.bubble{margin-top:13px;padding:9px 12px;border-radius:14px 14px 14px 4px;background:#f1f6f0;font-size:12.5px;color:var(--ink2);display:flex;gap:7px;align-items:center}
+.dash{margin:14px -16px 12px;border-top:1.5px dashed var(--line)}
+.chips{display:flex;gap:6px}
+.chip{font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:99px;background:#eef3ec;color:var(--brand)}
+.acts{display:flex;gap:8px;margin-top:12px}
+.go{flex:1;height:48px;border-radius:16px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 12px 22px -14px var(--brand)}
+.gh{width:48px;height:48px;border-radius:16px;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2)}
+
+/* ---------- route timeline ---------- */
+.tl{position:relative;margin-top:4px;background:var(--card);border-radius:24px;padding:8px 14px}
+.st{position:relative;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:10px 0}
+.st:not(:last-child)::after{content:"";position:absolute;left:13px;top:38px;bottom:-12px;width:2px;background:repeating-linear-gradient(var(--line) 0 4px,transparent 4px 8px)}
+.st .n{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink2);background:#fff;position:relative;z-index:1}
+.st.ok .n{background:var(--mint);border-color:var(--mint);color:var(--brand)}
+.st.al .n{border-color:var(--bad);color:var(--bad)}
+.st b{font-size:14px;font-weight:600;display:block}
+.st small{font-size:11.5px;color:var(--ink3)}
+.st .tag{font-size:11px;font-weight:600;padding:4px 8px;border-radius:99px;background:#fdecee;color:var(--bad)}
+.st .ch{color:#c3cbc4}
+
+/* ---------- the floating tab bar ---------- */
+.bar{position:absolute;left:12px;right:12px;bottom:14px;height:66px;border-radius:24px;background:rgba(7,18,12,.94);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:space-between;padding:0 8px;z-index:5;box-shadow:0 20px 40px -16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.tb{height:46px;min-width:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:7px;color:rgba(255,255,255,.55);font-size:13px;font-weight:600;position:relative}
+.tb.on{background:rgba(125,255,168,.14);color:var(--mint);padding:0 14px}
+.tb .bd{position:absolute;top:6px;right:6px;min-width:16px;height:16px;border-radius:9px;background:var(--orange);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 4px;border:2px solid var(--night)}
+.scan{width:62px;height:62px;margin-top:-34px;border-radius:22px;background:linear-gradient(160deg,#ff8a4f,var(--accent));display:grid;place-items:center;color:#fff;box-shadow:0 0 0 6px var(--bg),0 18px 30px -10px rgba(211,78,21,.9);position:relative}
+.scan svg{width:26px;height:26px}
+.scan::after{content:"";position:absolute;inset:-6px;border-radius:26px;border:2px solid rgba(255,122,61,.55);animation:halo 2.4s ease-out infinite}
+@keyframes halo{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+.home{position:absolute;bottom:5px;left:50%;width:106px;height:4px;margin-left:-53px;border-radius:9px;background:rgba(0,0,0,.55);z-index:6}
+
+/* ---------- Activity ---------- */
+.top{padding:22px 18px 0}
+.top h2{font-size:27px;font-weight:600;letter-spacing:-.035em}
+.top p{font-size:13px;color:var(--ink3);margin-top:2px}
+.tiles{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto;gap:9px;margin:16px 14px 0}
+.tile{background:var(--card);border-radius:22px;padding:14px}
+.tile.big{grid-row:1/3;background:linear-gradient(160deg,var(--brand),var(--night));color:#fff;display:flex;flex-direction:column;justify-content:space-between}
+.tile small{font-size:11.5px;color:var(--ink3)}
+.tile.big small{color:rgba(255,255,255,.6)}
+.tile b{display:block;font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:4px}
+.tile.big b{font-size:44px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:46px;margin-top:10px}
+.spark i{flex:1;border-radius:4px 4px 2px 2px;background:rgba(125,255,168,.3)}
+.spark i:last-child{background:var(--mint)}
+.feed{margin:12px 14px 0;background:var(--card);border-radius:22px;padding:4px 14px}
+.fr{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.fr:last-child{border:0}
+.fi{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;flex:none}
+.fr b{font-size:13.5px;font-weight:600;display:block}
+.fr small{font-size:11.5px;color:var(--ink3)}
+.fr time{margin-left:auto;font-size:11.5px;color:var(--ink3)}
+.pill{display:inline-flex;align-items:center;gap:6px;margin:14px 14px 0;padding:8px 12px 8px 10px;border-radius:99px;background:var(--card);font-size:12.5px;font-weight:600}
+
+/* ---------- Profile badge ---------- */
+.badge{position:relative;margin:18px 22px 0;border-radius:28px;padding:26px 20px 20px;color:#fff;background:radial-gradient(130% 100% at 0% 0%,#176333,var(--brand) 50%,var(--night));box-shadow:0 30px 50px -28px rgba(6,59,25,.9);overflow:hidden;transform:rotate(-1.5deg)}
+.badge::before{content:"";position:absolute;top:12px;left:50%;width:46px;height:8px;margin-left:-23px;border-radius:9px;background:var(--bg)}
+.badge::after{content:"";position:absolute;right:-50px;bottom:-60px;width:200px;height:200px;border-radius:50%;border:30px solid rgba(125,255,168,.07)}
+.bt{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:rgba(255,255,255,.6)}
+.face{width:74px;height:74px;border-radius:24px;background:linear-gradient(140deg,#7dffa8,#2fbf6a);color:var(--brand);display:grid;place-items:center;font-weight:600;font-size:26px;margin-top:16px;box-shadow:0 0 0 4px rgba(255,255,255,.12)}
+.badge h3{font-size:22px;font-weight:600;letter-spacing:-.03em;margin-top:12px}
+.badge p{font-size:12.5px;color:rgba(255,255,255,.65)}
+.bf{display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px;position:relative;z-index:1}
+.bf small{font-size:11px;color:rgba(255,255,255,.55)}
+.bf b{display:block;font-size:15px;font-weight:600;letter-spacing:.06em}
+.qr{width:58px;height:58px;border-radius:12px;background:#fff;padding:5px}
+.qr i{display:block;width:100%;height:100%;background:conic-gradient(from 90deg at 33% 33%,#0e1a12 25%,transparent 0) 0 0/9.6px 9.6px}
+.list{margin:20px 14px 0;background:var(--card);border-radius:22px;padding:2px 14px}
+.li{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.li:last-child{border:0}
+.li .fi{width:32px;height:32px;border-radius:11px}
+.li span{margin-left:auto;font-size:12.5px;color:var(--ink3);font-weight:600}
+.li span.w{color:var(--bad)}
+.note{max-width:1280px;margin:20px auto 0;padding:22px 26px;border-radius:22px;background:#fff;font-size:15px;line-height:1.6;color:var(--ink2)}
+.note b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></symbol>
+ <symbol id="act" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+ <symbol id="me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+ <symbol id="nav" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z"/></symbol>
+ <symbol id="key" viewBox="0 0 24 24"><path d="M7 15h10M7 11h6"/><rect x="3" y="4" width="18" height="16" rx="4"/></symbol>
+ <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8H7Z"/></symbol>
+ <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+ <symbol id="loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+ <symbol id="sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5l-2 2M4 13a8 8 0 0 0 14 5l2-2M4 4v4h4M20 20v-4h-4"/></symbol>
+</svg>
+
+<header>
+  <h1>Collector app: the new look</h1>
+  <p>It carries the night-green of the new start pages into the app itself. Home opens on a dark card with today's progress. The next stop is a ticket with one big Scan button. The rest of the round is a dotted route line. The tab bar floats, with the orange Scan button lifted in the middle. Same type as before (Urbanist, semibold). The numbers are the demo collector's sample data.</p>
+</header>
+
+<div class="row">
+<!-- HOME -->
+<figure><div class="ph"><div class="scr">
+  <div class="sb">9:41<span>▮▮▮</span></div>
+  <div class="hero">
+    <div class="hrow"><div><p class="date">Sunday 29 November</p><p class="hi">Good evening, Amina</p></div><div class="av">AY</div></div>
+    <div class="ring">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="9"/><circle class="arc" cx="50" cy="50" r="45" fill="none" stroke="#7dffa8" stroke-width="9" stroke-linecap="round" stroke-dashoffset="189"/></svg>
+      <div class="t"><b>5<span style="font-size:17px;color:rgba(255,255,255,.5)">/15</span></b><small>stops done</small></div>
+      <div class="kv"><p>Left to collect</p><b>10 stops · 2.4 km</b><p>Bins reported full</p><b style="color:#ffb08a">2 on your round</b></div>
+    </div>
+    <div class="segs"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="sync"><span class="dot"></span>Everything sent · 2 minutes ago</div>
+  </div>
+  <div class="pad">
+    <p class="lbl">Up next <span>stop 6 of 15</span></p>
+    <div class="ticket">
+      <div class="tt"><span class="num">6</span><div><small>300 m · 4 min walk</small><b>Plot 10, Palm Close</b><em>Garki · 1 bin</em></div></div>
+      <div class="bubble"><svg class="i" style="width:15px;height:15px"><use href="#key"/></svg>Ask the security man at the gate</div>
+      <div class="dash"></div>
+      <div class="chips"><span class="chip">120 L</span><span class="chip">General</span><span class="chip" style="background:#fdecee;color:var(--bad)">Reported full</span></div>
+      <div class="acts"><span class="go"><svg class="i"><use href="#scan"/></svg>Scan the bin</span><span class="gh"><svg class="i"><use href="#nav"/></svg></span></div>
+    </div>
+  </div>
+</div>
+<div class="bar"><span class="tb on"><svg class="i"><use href="#home"/></svg>Home</span><span class="tb"><svg class="i"><use href="#act"/></svg><span class="bd">3</span></span><span class="scan"><svg class="i"><use href="#scan"/></svg></span><span class="tb"><svg class="i"><use href="#pin"/></svg></span><span class="tb"><svg class="i"><use href="#me"/></svg></span></div><div class="home"></div></div>
+<figcaption><b>Home.</b> The night card: a ring fills to today's progress, 15 small segments show each stop (mint done, orange next), and a live dot shows sync. Under it, the next stop as a ticket.</figcaption></figure>
+
+<!-- HOME scrolled -->
+<figure><div class="ph"><div class="scr" style="padding-top:0">
+  <div class="sb dark">9:41<span>▮▮▮</span></div>
+  <div class="pad">
+    <p class="lbl" style="margin-top:14px">Your route <span>10 left</span></p>
+    <div class="tl">
+      <div class="st ok"><span class="n"><svg class="i" style="width:14px;height:14px;stroke-width:3"><use href="#ok"/></svg></span><div><b>Plot 41, Lagos St</b><small>Done 07:42</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+      <div class="st ok"><span class="n"><svg class="i" style="width:14px;height:14px;stroke-width:3"><use href="#ok"/></svg></span><div><b>Plot 7, Unity Close</b><small>Done 07:55</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+      <div class="st" style="background:linear-gradient(90deg,#fff4ee,transparent);margin:0 -14px;padding:10px 14px"><span class="n" style="border-color:var(--accent);color:var(--accent)">6</span><div><b>Plot 10, Palm Close</b><small style="color:var(--accent);font-weight:600">Next · 300 m</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+      <div class="st al"><span class="n">7</span><div><b>Plot 94, Placeholder Rd</b><small>2 bins</small></div><span class="tag">Full</span></div>
+      <div class="st"><span class="n">8</span><div><b>Plot 82, Demo Close</b><small>1 bin</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+      <div class="st"><span class="n">9</span><div><b>Plot 55, Sample St</b><small>1 bin · gate code</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+      <div class="st"><span class="n">10</span><div><b>Plot 70, Test Crescent</b><small>1 bin</small></div><svg class="i ch"><use href="#chev"/></svg></div>
+    </div>
+  </div>
+</div>
+<div class="bar"><span class="tb on"><svg class="i"><use href="#home"/></svg>Home</span><span class="tb"><svg class="i"><use href="#act"/></svg><span class="bd">3</span></span><span class="scan"><svg class="i"><use href="#scan"/></svg></span><span class="tb"><svg class="i"><use href="#pin"/></svg></span><span class="tb"><svg class="i"><use href="#me"/></svg></span></div><div class="home"></div></div>
+<figcaption><b>Home, further down.</b> The rest of the round as a route: a dotted line joins the stops, done stops turn mint, the next one glows orange, full bins are flagged.</figcaption></figure>
+
+<!-- ACTIVITY -->
+<figure><div class="ph"><div class="scr">
+  <div class="sb dark">9:41<span>▮▮▮</span></div>
+  <div class="top"><h2>Activity</h2><p>Today and this week</p></div>
+  <div class="tiles">
+    <div class="tile big"><div><small>Collected this week</small><b>86</b></div><div class="spark"><i style="height:40%"></i><i style="height:62%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:70%"></i><i style="height:90%"></i><i style="height:35%"></i></div></div>
+    <div class="tile"><small>Couldn't collect</small><b style="color:var(--bad)">2</b></div>
+    <div class="tile"><small>Waiting to send</small><b style="color:var(--accent)">3</b></div>
+  </div>
+  <div class="pill"><svg class="i" style="color:var(--accent);width:16px;height:16px"><use href="#cloud"/></svg>3 waiting · they send when you have network</div>
+  <p class="lbl" style="margin:16px 18px 8px">Today</p>
+  <div class="feed">
+    <div class="fr"><span class="fi" style="background:#e6f4ec;color:var(--good)"><svg class="i"><use href="#ok"/></svg></span><div><b>Plot 7, Unity Close</b><small>Collected · sent</small></div><time>07:55</time></div>
+    <div class="fr"><span class="fi" style="background:#e6f4ec;color:var(--good)"><svg class="i"><use href="#ok"/></svg></span><div><b>Plot 41, Lagos St</b><small>Collected · waiting</small></div><time>07:42</time></div>
+    <div class="fr"><span class="fi" style="background:#fdecee;color:var(--bad)"><svg class="i"><use href="#x"/></svg></span><div><b>Plot 3, Hill View</b><small>Gate locked</small></div><time>07:20</time></div>
+  </div>
+</div>
+<div class="bar"><span class="tb"><svg class="i"><use href="#home"/></svg></span><span class="tb on"><svg class="i"><use href="#act"/></svg>Activity</span><span class="scan"><svg class="i"><use href="#scan"/></svg></span><span class="tb"><svg class="i"><use href="#pin"/></svg></span><span class="tb"><svg class="i"><use href="#me"/></svg></span></div><div class="home"></div></div>
+<figcaption><b>Activity.</b> This week's pickups as a big night tile with a small bar chart per day. Today's work is a clean list with green ticks and red crosses.</figcaption></figure>
+
+<!-- PROFILE -->
+<figure><div class="ph"><div class="scr">
+  <div class="sb dark">9:41<span>▮▮▮</span></div>
+  <div class="top" style="padding-top:16px"><h2>Profile</h2></div>
+  <div class="badge">
+    <div class="bt"><span>SWAS · AEPB pilot</span><span>Collector</span></div>
+    <div class="face">AY</div>
+    <h3>Amina Yusuf</h3><p>Urbanice Firm Ltd. · Garki</p>
+    <div class="bf"><div><small>Collector ID</small><b>COL-001</b></div><span class="qr"><i></i></span></div>
+  </div>
+  <div class="list">
+    <div class="li"><span class="fi" style="background:#eef3ec;color:var(--brand)"><svg class="i"><use href="#cam"/></svg></span>Your picture<span>Change</span></div>
+    <div class="li"><span class="fi" style="background:#eef3ec;color:var(--brand)"><svg class="i"><use href="#loc"/></svg></span>Location<span class="w">Blocked</span></div>
+    <div class="li"><span class="fi" style="background:#eef3ec;color:var(--brand)"><svg class="i"><use href="#sync"/></svg></span>Last sync<span>2 min ago</span></div>
+  </div>
+</div>
+<div class="bar"><span class="tb"><svg class="i"><use href="#home"/></svg></span><span class="tb"><svg class="i"><use href="#act"/></svg><span class="bd">3</span></span><span class="scan"><svg class="i"><use href="#scan"/></svg></span><span class="tb"><svg class="i"><use href="#pin"/></svg></span><span class="tb on"><svg class="i"><use href="#me"/></svg>Profile</span></div><div class="home"></div></div>
+<figcaption><b>Profile.</b> Your SWAS badge, like a lanyard ID: picture, name, contractor, collector ID and QR. The phone's details sit below in a tidy list.</figcaption></figure>
+</div>
+
+<div class="note"><b>The tab bar:</b> a dark floating bar. The tab you're on opens into a mint pill with its name; the others show just an icon. Scan is the big orange button lifted in the middle with a soft pulse. It adds a fifth tab, <b>Map</b> (the pin), so the map gets a full screen of its own instead of a box on Home. If you'd rather keep four tabs, the map stays on Home.</div>
+</body>
+</html>

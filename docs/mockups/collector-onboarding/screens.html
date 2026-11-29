@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collector app screens</title>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#063b19;--accent:#d34e15;--ink:#121714;--ink2:#545c57;--ink3:#7c847f;--line:#e2e5df;--bg:#eef1ec;--card:#fff;--mint:#1d8a4a}
+*{box-sizing:border-box;margin:0}
+body{font-family:Urbanist,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:1060px;margin:0 auto;padding:32px 20px 40px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.03em}
+.sub{color:var(--ink2);margin-top:6px;max-width:62ch;line-height:1.5}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:44px;align-items:center;margin-top:28px}
+.phone{width:345px;padding:10px;border-radius:46px;background:#101410;box-shadow:0 40px 70px -40px rgba(0,0,0,.55)}
+.phone img{display:block;width:325px;height:auto;aspect-ratio:319/690;border-radius:36px;background:#000}
+.info .grp{font-size:14px;font-weight:600;color:var(--accent)}
+.info .count{font-size:13px;color:var(--ink3);margin-top:2px}
+.info h2{font-size:34px;line-height:1.1;font-weight:600;letter-spacing:-.035em;margin-top:14px}
+.info p.what{font-size:17px;line-height:1.55;color:var(--ink2);margin-top:12px;max-width:44ch}
+.tag{display:inline-flex;align-items:center;gap:7px;margin-top:18px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}
+.tag i{width:8px;height:8px;border-radius:50%}
+.tag.new{background:#e6f4ec;color:var(--mint)} .tag.new i{background:var(--mint)}
+.tag.old{background:#f1efe9;color:#7a5b16} .tag.old i{background:#c29a3c}
+.note{margin-top:14px;font-size:14px;line-height:1.5;color:var(--ink2);background:var(--card);border-radius:16px;padding:12px 14px;max-width:46ch}
+.note:empty{display:none}
+.nav{display:flex;gap:10px;margin-top:28px}
+.nav button{height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 15px Urbanist,sans-serif;color:var(--ink);cursor:pointer}
+.nav button.go{background:var(--brand);border-color:var(--brand);color:#fff}
+.nav button:disabled{opacity:.4;cursor:default}
+.nav button:focus-visible,.strip button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.strip{display:flex;gap:8px;overflow-x:auto;margin-top:36px;padding:4px 2px 10px}
+.strip button{flex:none;width:52px;border:0;padding:0;background:none;cursor:pointer;opacity:.55;transition:opacity .15s}
+.strip button img{display:block;width:52px;border-radius:9px;border:2px solid transparent}
+.strip button[aria-current="true"]{opacity:1}
+.strip button[aria-current="true"] img{border-color:var(--accent)}
+.strip .sep{flex:none;width:1px;background:var(--line);margin:0 4px}
+.keys{font-size:12.5px;color:var(--ink3);margin-top:10px}
+@media (max-width:760px){.stage{grid-template-columns:1fr;justify-items:center;gap:24px}.info{width:100%}.phone{width:300px}.phone img{width:280px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Collector app, screen by screen</h1>
+  <p class="sub">Every screen as it is built right now on the collector-onboarding branch, in the order a collector meets them. Green tag: the new look we designed together. Yellow tag: still the earlier design, not restyled yet.</p>
+
+  <div class="stage">
+    <div class="phone"><img id="shot" alt=""></div>
+    <div class="info">
+      <p class="grp" id="grp"></p>
+      <p class="count" id="count"></p>
+      <h2 id="title"></h2>
+      <p class="what" id="what"></p>
+      <span class="tag" id="tag"><i></i><span></span></span>
+      <p class="note" id="note"></p>
+      <div class="nav">
+        <button type="button" id="prev">Previous</button>
+        <button type="button" id="next" class="go">Next screen</button>
+      </div>
+      <p class="keys">You can also use the left and right arrow keys.</p>
+    </div>
+  </div>
+
+  <div class="strip" id="strip" aria-label="All screens"></div>
+</main>
+<script>
+const S = [
+  ['First time on a new phone','A cleaner street starts with you','The first of four welcome pages. A card shows what a stop looks like in the app.','new',''],
+  ['First time on a new phone','Scan the bin. That’s the record','Second welcome page: scanning the label is how a pickup gets saved.','new',''],
+  ['First time on a new phone','No network? Keep going','Third welcome page: pickups wait on the phone and send by themselves later.','new',''],
+  ['First time on a new phone','How your account works','Fourth welcome page: the three steps to get an account, shown once.','new',''],
+  ['First time on a new phone','Your next collection starts here','Choose to create an account or log in.','new',''],
+  ['First time on a new phone','Create your account','Name, phone number and email. A 6-digit code confirms the email, then an admin approves the account.','old','Plain white form. It works, but it doesn’t carry the new look yet.'],
+  ['First time on a new phone','Log in','Email only; the app sends a 6-digit code. No password.','old','Same plain form style as Create account.'],
+  ['Coming back, signed out','Welcome back.','What a phone that has used the app before sees when nobody is signed in.','new',''],
+  ['Once a day, before the app','Good evening, Amina.','The first time the app opens each day: a greeting and today’s stop count.','new',''],
+  ['Once a day, before the app','Today’s reminder','The second daily page: one short reminder that changes each day.','new',''],
+  ['Home','Home: the calm top','“15 stops left”, one progress line and “0 of 15 done”. The green dot on the initials means everything is sent. Below it: the map and bins reported full.','new','The distance (“about 2.4 km”) appears under the number when the phone knows where you are. Location is blocked in this preview.'],
+  ['Home','Home: up next','The next stop, with how to get in, the bins, and the Scan QR button.','old','The top and the tab bar are new; these cards below are still the earlier style.'],
+  ['Home','Home: later stops','The rest of today’s stops, in the order to visit them.','old',''],
+  ['Home','Stop details','Opens from Details or from a stop on the map: bins, directions, Scan, and “Couldn’t collect”.','old',''],
+  ['Map','Map','The full-screen map is now its own tab: your stops, bins reported full, your area, and the next stop at the bottom. The tab bar stays on top.','new',''],
+  ['Scanning a bin','Scan the bin’s QR label','The camera screen with the orange frame.','old','The camera is blocked in this preview, so it shows the “Camera is blocked” message. On a phone you see the camera here.'],
+  ['Scanning a bin','Type the code instead','For a label the camera can’t read.','old','I spotted a small glitch here: the box around the number sits slightly off. I’ll fix it.'],
+  ['Scanning a bin','The scan result','Shows which bin was scanned, then Log pickup or Couldn’t collect.','old','Says “No location yet” only because location is blocked in this preview. On a phone it says the label matches.'],
+  ['Scanning a bin','Why couldn’t you collect?','The reasons to choose from when a bin can’t be collected.','old',''],
+  ['Activity','Activity','New dark top: one big number of pickups collected today, and the sending status with Sync now beside it. Below: today’s pickups and fixes you asked for.','new','Restyled to match Home.'],
+  ['Profile','Profile','New dark top with your photo (tap the orange camera to change it), name, email and collector code. Below: four tiles for how this phone is doing, and Sync now.','new','Location shows Blocked only because this preview has no location.'],
+  ['Profile','Profile, lower down','Putting the app on the home screen, a note on privacy, and Sign out in red.','new',''],
+];
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2,'0');
+const src = (k) => `screens/${pad(k+1)}.${k >= 19 ? 'jpg' : 'png'}`;
+let i = 0;
+try { const h = Number(location.hash.slice(1)); if (h >= 1 && h <= S.length) i = h - 1; } catch {}
+const strip = $('strip');
+S.forEach((s, k) => {
+  if (k && S[k-1][0] !== s[0]) { const d = document.createElement('span'); d.className = 'sep'; strip.append(d); }
+  const b = document.createElement('button');
+  b.type = 'button'; b.title = s[1]; b.setAttribute('aria-label', `${k+1}. ${s[1]}`);
+  b.innerHTML = `<img src="${src(k)}" alt="">`;
+  b.onclick = () => show(k);
+  strip.append(b);
+});
+const thumbs = [...strip.querySelectorAll('button')];
+function show(k) {
+  i = Math.max(0, Math.min(S.length - 1, k));
+  const [g, t, w, st, n] = S[i];
+  $('shot').src = src(i); $('shot').alt = t;
+  $('grp').textContent = g; $('count').textContent = `Screen ${i+1} of ${S.length}`;
+  $('title').textContent = t; $('what').textContent = w;
+  $('tag').className = 'tag ' + st;
+  $('tag').lastChild.textContent = st === 'new' ? 'New look' : 'Earlier design, not restyled yet';
+  $('note').textContent = n;
+  $('prev').disabled = i === 0; $('next').disabled = i === S.length - 1;
+  thumbs.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+  strip.scrollLeft = thumbs[i].offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + 26;
+  history.replaceState(null, '', '#' + (i+1));
+}
+$('prev').onclick = () => show(i - 1);
+$('next').onclick = () => show(i + 1);
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); });
+show(i);
+</script>
+</body>
+</html>
