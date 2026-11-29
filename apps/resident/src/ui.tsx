@@ -1,8 +1,22 @@
 /* Shared building blocks: same look as the SWAS dashboard, sized for a phone and a thumb (works from 320 px wide) */
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { ArrowLeft, CircleAlert } from 'lucide-react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+/** The computer layout's width (Tailwind's lg). Phones never cross it, so code that only matters on a computer can wait for it. */
+const WIDE = '(min-width: 1024px)'
+const wideQuery = () => (typeof matchMedia === 'function' ? matchMedia(WIDE) : null)
+/** True on a window 1024 px or wider; updates when the window is resized */
+export const useWide = () =>
+  useSyncExternalStore(
+    (l) => {
+      const q = wideQuery()
+      q?.addEventListener('change', l)
+      return () => q?.removeEventListener('change', l)
+    },
+    () => wideQuery()?.matches ?? false,
+  )
 
 /** Page background behind the cards (same as --color-canvas in index.css) */
 export const CANVAS = '#f1f3ef'

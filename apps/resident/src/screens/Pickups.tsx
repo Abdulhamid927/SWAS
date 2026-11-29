@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { res } from '../api'
 import { useLoad } from '../load'
 import { go } from '../route'
-import { Button, ErrorNote, Title, cx } from '../ui'
+import { Button, ErrorNote, Title, cx, useWide } from '../ui'
 import type { Me, PickupDay } from '../types'
 import { binsWords, dayWords, longDay, pickupLine, resultWords, timeLagos } from '../words'
 import { Loading } from './Shell'
@@ -17,8 +17,7 @@ export function PickupsScreen() {
   const [next, setNext] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  // Only for the Bin column of the computer table
-  const { data: me } = useLoad<Me>('/me')
+  const wide = useWide()
 
   const load = async (before?: string) => {
     setBusy(true)
@@ -67,7 +66,8 @@ export function PickupsScreen() {
           </li>
         ))}
       </ul>
-      {days && days.length > 0 && <PickupTable days={days} bins={me ? binsWords(me.bins) : ''} />}
+      {/* Only mounted on a computer, so a phone never asks for /me here */}
+      {wide && days && days.length > 0 && <PickupTable days={days} />}
       {next && (
         <Button variant="ghost" className="mt-4 lg:w-auto lg:self-start lg:px-6" disabled={busy} onClick={() => void load(next)}>
           {busy ? 'Loading…' : 'Show older'}
@@ -78,7 +78,10 @@ export function PickupsScreen() {
 }
 
 /** The computer table: one row a day, with the report action where it is allowed */
-function PickupTable({ days, bins }: { days: PickupDay[]; bins: string }) {
+function PickupTable({ days }: { days: PickupDay[] }) {
+  // The home's bins, for the Bin column
+  const { data: me } = useLoad<Me>('/me')
+  const bins = me ? binsWords(me.bins) : ''
   const action = 'h-10 rounded-full border border-line bg-surface px-4 text-[14px] font-semibold text-ink whitespace-nowrap hover:bg-sunken'
   return (
     <div className="mt-6 hidden overflow-hidden rounded-[var(--radius-card)] bg-surface lg:block">

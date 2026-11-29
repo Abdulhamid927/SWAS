@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { go } from '../route'
 import { useLoad } from '../load'
-import { Button, Card, Title, cx } from '../ui'
+import { Button, Card, Title, cx, useWide } from '../ui'
 import type { MyReport } from '../types'
 import { dayWords, statusWords } from '../words'
 import { AuthPhoto } from '../AuthPhoto'
@@ -19,24 +19,26 @@ const title = (r: MyReport) => (r.kind === 'Disputed pickup' ? 'Pickup disputed'
 export function ReportsPage({ id }: { id: string | null }) {
   const { data, error, reload } = useLoad<{ reports: MyReport[] }>('/reports')
   // A report opens at the top. Switching between the list and a report also fetches the latest replies (what is on screen stays meanwhile).
+  // On a computer the list stays put beside the report, so only a phone jumps to the top
+  const wide = useWide()
   const shown = useRef(id)
   useEffect(() => {
-    if (id !== null) window.scrollTo(0, 0)
+    if (id !== null && !wide) window.scrollTo(0, 0)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (shown.current === id) return
     shown.current = id
-    window.scrollTo(0, 0)
+    if (!wide) window.scrollTo(0, 0)
     reload()
-  }, [id, reload])
+  }, [id, reload]) // eslint-disable-line react-hooks/exhaustive-deps
   if (id === null) {
     if (error && !data) return <LoadFailed message={error} onRetry={reload} />
     if (!data) return <Loading />
   }
   return (
     <div className="flex flex-1 flex-col lg:grid lg:flex-none lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <section aria-label="Your reports" className={cx('flex-col', id === null ? 'flex' : 'hidden', data && 'lg:flex')}>
-        {data && <ReportList reports={data.reports} selected={id} />}
+      <section aria-label="Your reports" className={cx('flex-col', id === null ? 'flex' : 'hidden lg:flex')}>
+        {data ? <ReportList reports={data.reports} selected={id} /> : !error && <Loading />}
       </section>
       <section className={cx('flex-col', id === null ? 'hidden lg:flex' : 'flex', 'lg:col-start-2 lg:min-h-[320px]')}>
         {id === null ? (

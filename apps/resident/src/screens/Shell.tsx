@@ -58,7 +58,7 @@ function SideMenu({ active }: { active: ReturnType<typeof navFor> }) {
   const s = useSession()
   const first = s?.resident.name.trim().split(/\s+/)[0] ?? ''
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col bg-surface px-4 py-6 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col overflow-y-auto bg-surface px-4 py-6 lg:flex">
       <div className="flex items-center gap-2.5 px-3">
         <Logo size={34} />
         <span className="text-[17px] font-semibold tracking-[-0.02em]">SWAS</span>
