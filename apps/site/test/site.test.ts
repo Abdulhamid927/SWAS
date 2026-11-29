@@ -1,0 +1,72 @@
+// Checks every page and partial of the public website for things that must never ship:
+// pilot wording, links to the collector app, placeholders, AEPB, missing pictures or credits.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const SKIP = new Set(['node_modules', 'dist', 'public'])
+
+function htmlFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const name of readdirSync(dir)) {
+    if (SKIP.has(name)) continue
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) out.push(...htmlFiles(p))
+    else if (name.endsWith('.html')) out.push(p)
+  }
+  return out
+}
+const rel = (p: string) => relative(ROOT, p).split(sep).join('/')
+const files = htmlFiles(ROOT)
+const pages = files.map((p) => ({ name: rel(p), text: readFileSync(p, 'utf8') }))
+const IMAGES = join(ROOT, 'public', 'images')
+const credits = existsSync(join(IMAGES, 'CREDITS.md')) ? readFileSync(join(IMAGES, 'CREDITS.md'), 'utf8') : ''
+
+test('at least one page exists', () => {
+  assert.ok(pages.some((p) => p.name === 'index.html'), 'index.html is missing')
+})
+
+test('no forbidden words or links on any page', () => {
+  for (const { name, text } of pages) {
+    assert.doesNotMatch(text, /pilot/i, `${name} mentions the pilot`)
+    assert.doesNotMatch(text, /collect\.swaswaste\.com/, `${name} links the collector app`)
+    assert.doesNotMatch(text, /\[(office|WhatsApp|is registering|areas that|how long|AEPB)[^\]]*\]/, `${name} has a placeholder`)
+    assert.doesNotMatch(text, /AEPB|Environmental Protection Board/, `${name} mentions AEPB`)
+    assert.doesNotMatch(text, /@urbanice\.com/, `${name} shows an urbanice email`)
+    assert.doesNotMatch(text, /pexels\.com/, `${name} loads a picture from Pexels`)
+    assert.doesNotMatch(text, /Mockup only/i, `${name} has mockup text`)
+  }
+})
+
+test('the admin link lives only in the header and footer', () => {
+  for (const { name, text } of pages) {
+    if (name === 'partials/header.html' || name === 'partials/footer.html') continue
+    assert.doesNotMatch(text, /admin\.swaswaste\.com/, `${name} links the admin site`)
+  }
+  const header = pages.find((p) => p.name === 'partials/header.html')
+  assert.ok(header, 'partials/header.html is missing')
+  assert.match(header.text, /href="https:\/\/admin\.swaswaste\.com"[^>]*rel="noopener"/)
+  assert.match(header.text, /Resident login/)
+})
+
+test('the footer shows the office phone and address', () => {
+  const footer = pages.find((p) => p.name === 'partials/footer.html')
+  assert.ok(footer, 'partials/footer.html is missing')
+  assert.match(footer.text, /\+234 702 551 5771/)
+  assert.match(footer.text, /Garima Plaza/)
+})
+
+test('every picture has alt text, exists, and is credited', () => {
+  for (const { name, text } of pages) {
+    for (const tag of text.match(/<img\b[^>]*>/g) ?? []) assert.match(tag, /\balt="/, `${name}: ${tag} has no alt`)
+    for (const m of text.matchAll(/\/images\/([\w.-]+\.(?:jpg|png|webp|svg))/g)) {
+      assert.ok(existsSync(join(IMAGES, m[1])), `${name} uses /images/${m[1]}, which does not exist`)
+    }
+  }
+  const imgs = existsSync(IMAGES) ? readdirSync(IMAGES).filter((f) => f !== 'CREDITS.md') : []
+  assert.ok(imgs.length > 0, 'public/images is empty')
+  for (const f of imgs) assert.ok(credits.includes(f), `${f} is not listed in CREDITS.md`)
+})
