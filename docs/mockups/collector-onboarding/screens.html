@@ -85,12 +85,13 @@ const S = [
   ['Scanning a bin','Type the code instead','For a label the camera can’t read.','old','I spotted a small glitch here: the box around the number sits slightly off. I’ll fix it.'],
   ['Scanning a bin','The scan result','Shows which bin was scanned, then Log pickup or Couldn’t collect.','old','Says “No location yet” only because location is blocked in this preview. On a phone it says the label matches.'],
   ['Scanning a bin','Why couldn’t you collect?','The reasons to choose from when a bin can’t be collected.','old',''],
-  ['Activity','Activity','Everything this phone has recorded, whether it has been sent, today’s totals, and fixes you asked for. The full “Sync now” is here.','old',''],
-  ['Profile','Profile','Your details, your picture, and how this phone is doing: network, waiting to send, location.','old',''],
-  ['Profile','Profile, lower down','Putting the app on the home screen, a note on privacy, and Sign out.','old',''],
+  ['Activity','Activity','New dark top: one big number of pickups collected today, and the sending status with Sync now beside it. Below: today’s pickups and fixes you asked for.','new','Restyled to match Home.'],
+  ['Profile','Profile','New dark top with your photo (tap the orange camera to change it), name, email and collector code. Below: four tiles for how this phone is doing, and Sync now.','new','Location shows Blocked only because this preview has no location.'],
+  ['Profile','Profile, lower down','Putting the app on the home screen, a note on privacy, and Sign out in red.','new',''],
 ];
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2,'0');
+const src = (k) => `screens/${pad(k+1)}.${k >= 19 ? 'jpg' : 'png'}`;
 let i = 0;
 try { const h = Number(location.hash.slice(1)); if (h >= 1 && h <= S.length) i = h - 1; } catch {}
 const strip = $('strip');
@@ -98,7 +99,7 @@ S.forEach((s, k) => {
   if (k && S[k-1][0] !== s[0]) { const d = document.createElement('span'); d.className = 'sep'; strip.append(d); }
   const b = document.createElement('button');
   b.type = 'button'; b.title = s[1]; b.setAttribute('aria-label', `${k+1}. ${s[1]}`);
-  b.innerHTML = `<img src="screens/${pad(k+1)}.png" alt="">`;
+  b.innerHTML = `<img src="${src(k)}" alt="">`;
   b.onclick = () => show(k);
   strip.append(b);
 });
@@ -106,7 +107,7 @@ const thumbs = [...strip.querySelectorAll('button')];
 function show(k) {
   i = Math.max(0, Math.min(S.length - 1, k));
   const [g, t, w, st, n] = S[i];
-  $('shot').src = `screens/${pad(i+1)}.png`; $('shot').alt = t;
+  $('shot').src = src(i); $('shot').alt = t;
   $('grp').textContent = g; $('count').textContent = `Screen ${i+1} of ${S.length}`;
   $('title').textContent = t; $('what').textContent = w;
   $('tag').className = 'tag ' + st;
