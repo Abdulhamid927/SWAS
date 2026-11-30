@@ -1,7 +1,7 @@
 /* The signed-in app: bottom tabs (Home, Activity, Scan, Map, Profile) and the scan flow on top */
 import { useEffect, useRef, useState } from 'react'
 import { House, ScanLine, ListChecks, CircleUser, MapPin, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck, Camera, Wifi, WifiOff, Radio } from 'lucide-react'
-import { sendPosition, signOut, fetchMyPicture, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
+import { sendPosition, signOut, fetchHistory, fetchMyPicture, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
 import { squarePicture } from '../square'
 import { useStore, startAutoSync, waitingCount, syncNow, clearStore, fmtTime, ago, todayAbujaOf, todayAbuja, APP_VERSION, getState, type Stop, type PickupRecord } from '../store'
 import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '../geo'
@@ -10,6 +10,7 @@ import { Home } from './Home'
 import { Scanner, ScanResult, StopDetails } from './Scan'
 import { FixChip, FixPickupSheet, MyFixes } from './Fix'
 import { todaysPickups } from '../today'
+import { PERIODS, groupByDay, pickupsInPeriod, type HistoryScan, type Period } from '../history'
 
 /** Same words the server uses for a pickup logged before the bin's label arrived */
 const NO_LABEL_REASON = 'Label not up yet'
@@ -111,9 +112,18 @@ function TabBtn({ icon: Icon, label, on, onClick, badge }: { icon: typeof House;
 /* ---------------- Activity: what this phone recorded, and whether it reached the server ---------------- */
 function Activity({ onSaved }: { onSaved: (m: string) => void }) {
   const st = useStore()
+  const online = useOnline()
   const [fixing, setFixing] = useState<PickupRecord | null>(null)
+  const [days, setDays] = useState<Period>(readPeriod)
+  const choose = (p: Period) => {
+    setDays(p)
+    try {
+      localStorage.setItem(PERIOD_KEY, String(p))
+    } catch {
+      /* not saved: the choice still works until the app closes */
+    }
+  }
   const today = todayAbuja()
-  const mine = [...st.records].sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))
   // Today: this phone's pickups plus the ones the server already has (signing out clears the phone)
   const d = st.day
   const todays = todaysPickups({
@@ -128,13 +138,45 @@ function Activity({ onSaved }: { onSaved: (m: string) => void }) {
     },
     noLabelReason: NO_LABEL_REASON,
   })
-  const earlier = mine.filter((r) => todayAbujaOf(r.scannedAt) !== today).slice(0, 30)
-  const collected = todays.filter((r) => !r.notCollectedReason).length
-  const skipped = todays.length - collected
+  // 7 and 30 days: the phone keeps only about a week, so ask the server (again after each sync)
+  const [history, setHistory] = useState<{ days: Period; scans: HistoryScan[] } | null>(null)
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (days === 1 || !online) return
+    let live = true
+    setLoading(true)
+    fetchHistory(days)
+      .then((r) => live && setHistory({ days, scans: r.scans }))
+      .catch(() => {})
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
+    }
+  }, [days, online, st.lastCheck])
+  const server = history && history.days === days ? history.scans : null
+  const rows = days === 1 ? todays : pickupsInPeriod({ records: st.records, server, today, days, dayOf: todayAbujaOf, noLabelReason: NO_LABEL_REASON })
+  const groups = days === 1 ? [] : groupByDay(rows, today, todayAbujaOf)
+  const collected = rows.filter((r) => !r.notCollectedReason).length
+  const skipped = rows.length - collected
   const waiting = waitingCount(st)
+  const period = PERIODS.find((p) => p.days === days)!
   return (
     <div className="flex flex-col gap-5 px-4 pb-6">
-      <DarkTop eyebrow="Today" title="Activity">
+      <DarkTop eyebrow={period.eyebrow} title="Activity">
+        <div role="tablist" aria-label="Show pickups from" className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-white/10 p-1 ring-1 ring-white/10">
+          {PERIODS.map((p) => (
+            <button
+              key={p.days}
+              type="button"
+              role="tab"
+              aria-selected={p.days === days}
+              onClick={() => choose(p.days)}
+              className={cx('h-9 rounded-full text-[13px] font-semibold transition-colors', p.days === days ? 'bg-white text-brand' : 'text-white/75')}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
         <div className="mt-5 flex items-end gap-3">
           <b className="text-[56px] leading-[0.85] font-semibold tracking-[-0.05em] tabular-nums">{collected}</b>
           <span className="pb-0.5 text-[16px] leading-tight font-medium">
@@ -144,12 +186,33 @@ function Activity({ onSaved }: { onSaved: (m: string) => void }) {
         </div>
         <SyncPill waiting={waiting} />
       </DarkTop>
-      <List title="Today" rows={todays} onFix={setFixing} empty="Nothing recorded today yet. Pickups you log show here." />
-      {earlier.length > 0 && <List title="Earlier this week" rows={earlier} onFix={setFixing} />}
+      {days !== 1 && !server && (
+        <p className="-mb-2 px-1 text-[13px] text-ink-2">
+          {online ? (loading ? 'Loading your pickups…' : 'Couldn’t load older pickups. Showing what this phone has.') : `Offline. Showing pickups saved on this phone; connect to see all ${days} days.`}
+        </p>
+      )}
+      {days === 1 ? (
+        <List title="Today" rows={todays} onFix={setFixing} empty="Nothing recorded today yet. Pickups you log show here." />
+      ) : groups.length ? (
+        groups.map((g) => <List key={g.date} title={`${g.title} · ${g.rows.length}`} rows={g.rows} onFix={setFixing} />)
+      ) : (
+        <List title={period.eyebrow} rows={[]} onFix={setFixing} empty={loading ? 'Loading…' : `No pickups in the ${period.eyebrow.toLowerCase()}.`} />
+      )}
       <MyFixes />
       <FixPickupSheet record={fixing} onClose={() => setFixing(null)} onSaved={onSaved} />
     </div>
   )
+}
+
+/** The Activity filter the collector chose last (Today if none) */
+const PERIOD_KEY = 'swas.activityPeriod'
+function readPeriod(): Period {
+  try {
+    const v = Number(localStorage.getItem(PERIOD_KEY))
+    return v === 7 || v === 30 ? v : 1
+  } catch {
+    return 1
+  }
 }
 
 /* The dark green top shared by Activity (same as Home's) */

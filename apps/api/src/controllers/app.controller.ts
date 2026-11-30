@@ -3,7 +3,7 @@
    Sign in → download what's needed for the day → work offline →
    send everything back with /app/sync → upload photos last.
 ------------------------------------------------------------------- */
-import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request, Response } from 'express'
 import { createReadStream } from 'node:fs'
@@ -120,6 +120,27 @@ export class AppController {
       )
     ).rows
     return { me, today: localDate(Date.now()), serverTime: new Date().toISOString(), areas, households, bins, openReports, jobs, todayScans, myCorrections, rules: { verifyRadiusM: this.cfg.verifyRadiusM, duplicateRadiusM: this.cfg.duplicateRadiusM } }
+  }
+
+  /** My own pickups for the Activity filter (Today, last 7 days, last 30 days). Addresses only, no resident details. */
+  @Get('history')
+  @UseGuards(CollectorGuard)
+  async history(@Req() req: Request, @Query('days') daysQ?: string) {
+    const me = collectorOf(req)
+    const days = daysQ === '30' ? 30 : daysQ === '7' ? 7 : 1
+    // From the start of the Abuja day (days - 1) days ago, so "7 days" is today plus the 6 days before
+    const today = localDate(Date.now())
+    const from = new Date(startOfLocal(today).getTime() - (days - 1) * 86400_000) // Abuja has no daylight saving
+    const scans = (
+      await this.db.query(
+        `select s.id, s.bin_id, b.property_id, p.address, s.result,
+               case when starts_with(coalesce(s.reason, ''), $3) then 'Corrected by the office' else s.reason end as reason, s.scanned_at, s.distance_m
+           from scans s left join bins b on b.id = s.bin_id left join properties p on p.id = b.property_id
+          where s.collector_id = $1 and s.scanned_at >= $2 order by s.scanned_at desc limit 2000`,
+        [me.id, from, DISPUTE_UPHELD],
+      )
+    ).rows
+    return { today, from: localDate(from), days, scans }
   }
 
   @Post('sync')

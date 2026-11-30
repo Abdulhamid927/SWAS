@@ -1676,6 +1676,25 @@ describe('residents: collector jobs', () => {
     assert.equal(JSON.stringify(b.data.jobs).includes('Chidi'), false)
     assert.equal(JSON.stringify(b.data.jobs).includes('Overflowing since Monday'), false)
   })
+  test('a collector’s history covers today, 7 days or 30 days, only their own pickups', async () => {
+    const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400_000).toISOString()
+    const ids = { d0: randomUUID(), d5: randomUUID(), d20: randomUUID(), d40: randomUUID(), other: randomUUID() }
+    await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, now(), 'collected')`, [ids.d0, B1, collectorId])
+    for (const [id, ago] of [[ids.d5, 5], [ids.d20, 20], [ids.d40, 40]] as const) await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, $4, 'collected')`, [id, B1, collectorId, at(ago)])
+    const other = await db.one<{ id: string }>(`select id from collectors where id <> $1 limit 1`, [collectorId])
+    if (other) await db.query(`insert into scans (id, bin_id, collector_id, scanned_at, result) values ($1, $2, $3, now(), 'collected')`, [ids.other, B1, other.id])
+    const got = async (days?: string) => ((await call(`/app/history${days ? `?days=${days}` : ''}`, { token: collectorToken })).data.scans as any[]).map((x) => x.id)
+    const today = await got()
+    assert.ok(today.includes(ids.d0) && !today.includes(ids.d5))
+    const week = await got('7')
+    assert.ok(week.includes(ids.d0) && week.includes(ids.d5) && !week.includes(ids.d20))
+    const month = await got('30')
+    assert.ok(month.includes(ids.d20) && !month.includes(ids.d40))
+    assert.equal(month.includes(ids.other), false)
+    const one = (await call('/app/history?days=30', { token: collectorToken })).data.scans.find((x: any) => x.id === ids.d5)
+    assert.ok(one.address)
+    assert.equal((await call('/app/history?days=30')).status, 401)
+  })
   test('the office’s dispute note never reaches the collector’s scan list', async () => {
     // Today's pickup, disputed by the resident and upheld by the office through the real route
     const id = randomUUID()

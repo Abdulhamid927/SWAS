@@ -147,3 +147,6 @@ export function uploadMyPicture(blob: Blob) {
   return pictureCall('POST', form)
 }
 export const removeMyPicture = () => pictureCall('DELETE')
+
+/** My own pickups for the Activity filter: 1 (today), 7 or 30 days */
+export const fetchHistory = (days: 1 | 7 | 30) => api<{ today: string; from: string; days: number; scans: import('./history').HistoryScan[] }>(`/history?days=${days}`)
