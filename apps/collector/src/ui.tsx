@@ -18,11 +18,21 @@ export function useStatusBar(color: string) {
   }, [color])
 }
 
-/** One phone-width column with room for the notch and the home bar */
-export function Screen({ children, className }: { children: ReactNode; className?: string }) {
+/** The sign-in pages (Create account, Log in, codes). Fills the whole window on every screen:
+    on a phone, one column edge to edge; from tablet width a photo fills the left half and the form sits on the right,
+    so there are never empty white strips beside a narrow column. */
+export function Screen({ children, className, photo = '/onboarding/team.jpg' }: { children: ReactNode; className?: string; photo?: string }) {
   return (
-    <div className={cx('swas-screen mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]', className)}>
-      {children}
+    <div className="swas-screen flex swas-min-h-screen w-full bg-canvas">
+      <div aria-hidden className="relative hidden w-1/2 shrink-0 overflow-hidden md:block">
+        <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(4_33_15/0.1)_40%,rgb(4_25_12/0.85))]" />
+        <div className="absolute inset-x-10 bottom-10 text-white">
+          <Logo size={36} />
+          <p className="mt-4 max-w-[16ch] text-[34px] leading-[1.08] font-medium tracking-[-0.03em]">Cleaner streets, one bin at a time.</p>
+        </div>
+      </div>
+      <div className={cx('mx-auto flex w-full max-w-[440px] flex-col px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] md:max-w-[480px] md:justify-center md:px-10 md:py-12', className)}>{children}</div>
     </div>
   )
 }

@@ -399,4 +399,40 @@ create table contact_messages (
 );--;
 create index contact_messages_time on contact_messages (created_at)
 `,
+  /* 14: "Track your collector": each resident's "Notify me when collected" switch (on unless turned off),
+     and the household's quick rating of a day's collection (one per household per day, changeable that day) */ `
+alter table resident_accounts add column notify_collected boolean not null default true;--;
+create table pickup_ratings (
+  property_id uuid not null references properties(id),
+  date date not null,
+  rating smallint not null check (rating between 1 and 4),
+  resident_id uuid references resident_accounts(id),
+  at timestamptz not null default now(),
+  primary key (property_id, date)
+)
+`,
+  /* 15: alerts on a locked phone (web push) for "Track your collector": each resident phone that allowed alerts,
+     the server's own push keys (made once, never shown), and which alert went to which household on which day (once each) */ `
+create table push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  resident_id uuid not null references resident_accounts(id),
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now(),
+  last_ok_at timestamptz
+);--;
+create index push_subscriptions_resident on push_subscriptions (resident_id);--;
+create table app_settings (
+  key text primary key,
+  value text not null
+);--;
+create table push_sent (
+  property_id uuid not null references properties(id),
+  date date not null,
+  kind text not null check (kind in ('nearly', 'collected')),
+  at timestamptz not null default now(),
+  primary key (property_id, date, kind)
+)
+`,
 ]

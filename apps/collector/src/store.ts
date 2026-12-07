@@ -158,7 +158,7 @@ interface State {
   lastError: string | null
 }
 
-export const APP_VERSION = '0.8.0'
+export const APP_VERSION = '0.9.0'
 const KEY = 'swas.collector.data'
 
 function load(): State {

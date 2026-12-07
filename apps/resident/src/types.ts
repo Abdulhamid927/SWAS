@@ -44,3 +44,25 @@ export interface MyReport {
   photos: string[]
   replies: { at: string; body: string }[]
 }
+
+/** GET /res/track: the collector's trip to this house today (see apps/api/src/tracking.ts) */
+export interface Track {
+  state: 'not_today' | 'not_started' | 'on_the_way' | 'nearly' | 'collected' | 'not_collected'
+  nextDate: string | null
+  home: [number, number]
+  /** Only while the collector is on the way to this house today */
+  collector: { lat: number; lng: number; at: string } | null
+  distanceM: number | null
+  etaMin: number | null
+  stopsBefore: number | null
+  scannedAt: string | null
+  /** "Bin label scanned 4 m from your gate" */
+  scannedM: number | null
+  reason: string | null
+  collectorName: string
+  firstName: string | null
+  round: { done: number; total: number; startedAt: string | null } | null
+  notify: boolean
+  rating: number | null
+  refreshSec: number
+}

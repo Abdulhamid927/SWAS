@@ -21,6 +21,8 @@ import { checkPhoto, savePhoto } from '../photos'
 import { KIND_WORDS, RESIDENT_KINDS, RESIDENT_REPORTS_PER_DAY, canDispute, collectorShown, homeFrom, labelWords, monthStart, nextPickup } from '../residents'
 import { dueBetween } from '../schedule'
 import { recordSignIn } from '../signins'
+import { track as trackFor } from '../tracking'
+import { pushKeys } from '../push'
 
 const Email = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address').max(200) })
 const SignUp = Email.extend({
@@ -36,6 +38,11 @@ const SignUp = Email.extend({
   consent: z.literal(true, { message: 'Please agree so the office can use your details' }),
 })
 const Before = z.object({ before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-01-31').optional() })
+/** A browser's push address: only https addresses from the browser's own push service are taken */
+const PushSub = z.object({
+  endpoint: z.string().url().max(1000).refine((u) => u.startsWith('https://'), 'Not a push address'),
+  keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+})
 const Verify = Email.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') })
 
 /** Multipart fields all arrive as text: an empty one means "not given" */
@@ -215,6 +222,136 @@ export class ResidentController {
       month: { done: month.filter((d) => d.status === 'collected').length, due: month.length },
       recent: days.slice(0, 5),
     }
+  }
+
+  /** "Track your collector": on the household's collection day only, where the collector is and how far,
+      until its bin is collected. Read every ~20 s by the residents' app while the tracking page is open. */
+  @Get('track')
+  @UseGuards(ResidentGuard)
+  async track(@Req() req: Request) {
+    const who = residentOf(req)
+    if (!who.propertyId) throw new NotFoundException('No household linked to this account')
+    const home = await this.db.one<{ lat: number; lng: number; days: number[]; c_name: string | null; c_code: string | null }>(
+      `select p.lat, p.lng, p.collection_days as days, c.name as c_name, c.code as c_code
+         from properties p left join collectors c on c.id = p.collector_id where p.id = $1 and p.removed_at is null`,
+      [who.propertyId],
+    )
+    if (!home) throw new NotFoundException('No household linked to this account')
+    const now = Date.now()
+    const today = localDate(now)
+    const mine = await dueBetween(this.db, today, today, { propertyId: who.propertyId })
+    const collectorId = mine.find((r) => r.collector_id)?.collector_id ?? null
+    // Today's last pickup at this household (a good one wins over "couldn't collect")
+    const scans = (
+      await this.db.query<{ scanned_at: string; result: 'collected' | 'unverified' | 'not_collected'; distance_m: number | null; reason: string | null; c_name: string; c_code: string }>(
+        `select s.scanned_at, s.result, s.distance_m, s.reason, c.name as c_name, c.code as c_code
+           from scans s join bins b on b.id = s.bin_id join collectors c on c.id = s.collector_id
+          where b.property_id = $1 and s.scanned_at >= $2 order by s.scanned_at`,
+        [who.propertyId, startOfLocal(today)],
+      )
+    ).rows
+    const scan = scans.filter((s) => s.result !== 'not_collected').at(-1) ?? scans.at(-1) ?? null
+    const due = mine.length > 0 && mine.some((r) => r.status === 'pending')
+    let position: { lat: number; lng: number; at: string } | null = null
+    let othersPending: [number, number][] = []
+    let round: { done: number; total: number; startedAt: string | null } | null = null
+    if (due && collectorId && !scan) {
+      const p = await this.db.one<{ lat: number; lng: number; at: string }>('select lat, lng, at from positions where collector_id = $1 order by at desc limit 1', [collectorId])
+      position = p ? { lat: p.lat, lng: p.lng, at: new Date(p.at).toISOString() } : null
+      const all = (await dueBetween(this.db, today, today)).filter((r) => r.collector_id === collectorId)
+      const homes = new Map<string, boolean>()
+      for (const r of all) homes.set(r.property_id, (homes.get(r.property_id) ?? true) && r.status === 'collected')
+      const waiting = [...homes].filter(([id, done]) => !done && id !== who.propertyId).map(([id]) => id)
+      if (waiting.length) {
+        othersPending = (await this.db.query<{ lat: number; lng: number }>('select lat, lng from properties where id = any($1::uuid[]) and lat is not null', [waiting])).rows.map((r) => [r.lat, r.lng])
+      }
+      const first = await this.db.one<{ at: string | null }>('select min(scanned_at) as at from scans where collector_id = $1 and scanned_at >= $2', [collectorId, startOfLocal(today)])
+      round = { done: [...homes.values()].filter(Boolean).length, total: homes.size, startedAt: first?.at ? new Date(first.at).toISOString() : null }
+    }
+    const t = trackFor({
+      now,
+      dueToday: mine.length > 0,
+      nextDate: nextPickup(home.days ?? [], today),
+      home: [home.lat, home.lng],
+      scan: scan ? { result: scan.result, at: new Date(scan.scanned_at).toISOString(), distanceM: scan.distance_m, reason: scan.reason } : null,
+      position,
+      othersPending,
+    })
+    // Who: the collector who scanned here today, else the one on this household's round
+    const by = scan ? { name: scan.c_name, code: scan.c_code } : home.c_name && home.c_code ? { name: home.c_name, code: home.c_code } : null
+    const notify = await this.db.one<{ notify_collected: boolean }>('select notify_collected from resident_accounts where id = $1', [who.id])
+    const rated = t.state === 'collected' ? await this.db.one<{ rating: number }>('select rating from pickup_ratings where property_id = $1 and date = $2', [who.propertyId, today]) : null
+    return {
+      ...t,
+      collectorName: collectorShown(by),
+      firstName: by ? by.name.trim().split(/\s+/)[0] : null,
+      round: t.state === 'on_the_way' || t.state === 'nearly' || t.state === 'not_started' ? round : null,
+      notify: notify?.notify_collected ?? true,
+      rating: rated?.rating ?? null,
+      refreshSec: 20,
+    }
+  }
+
+  /** The "Notify me when collected" switch */
+  @Post('track/notify')
+  @UseGuards(ResidentGuard)
+  @HttpCode(200)
+  async setNotify(@Req() req: Request, @Body() body: unknown) {
+    const { on } = parse(z.object({ on: z.boolean() }), body)
+    await this.db.query('update resident_accounts set notify_collected = $2 where id = $1', [residentOf(req).id, on])
+    return { ok: true, notify: on }
+  }
+
+  /** The server's public push key, so this phone can sign up for alerts when it is locked */
+  @Get('push/key')
+  @UseGuards(ResidentGuard)
+  async pushKey() {
+    return { key: (await pushKeys(this.db)).publicKey }
+  }
+
+  /** Save this phone's push address (one row per phone; a phone that moves to another account moves with it) */
+  @Post('push/subscribe')
+  @UseGuards(ResidentGuard)
+  @HttpCode(200)
+  async pushSubscribe(@Req() req: Request, @Body() body: unknown) {
+    const b = parse(PushSub, body)
+    await this.db.query(
+      `insert into push_subscriptions (resident_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)
+       on conflict (endpoint) do update set resident_id = excluded.resident_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+      [residentOf(req).id, b.endpoint, b.keys.p256dh, b.keys.auth],
+    )
+    return { ok: true }
+  }
+
+  @Post('push/unsubscribe')
+  @UseGuards(ResidentGuard)
+  @HttpCode(200)
+  async pushUnsubscribe(@Req() req: Request, @Body() body: unknown) {
+    const { endpoint } = parse(PushSub.pick({ endpoint: true }), body)
+    await this.db.query('delete from push_subscriptions where endpoint = $1 and resident_id = $2', [endpoint, residentOf(req).id])
+    return { ok: true }
+  }
+
+  /** "How was today's collection?" 1 to 4, for today's collected pickup only; a second tap changes it */
+  @Post('track/rating')
+  @UseGuards(ResidentGuard)
+  @HttpCode(200)
+  async rate(@Req() req: Request, @Body() body: unknown) {
+    const who = residentOf(req)
+    if (!who.propertyId) throw new NotFoundException('No household linked to this account')
+    const { rating } = parse(z.object({ rating: z.number().int().min(1).max(4) }), body)
+    const today = localDate(Date.now())
+    const got = await this.db.one(
+      `select 1 from scans s join bins b on b.id = s.bin_id where b.property_id = $1 and s.scanned_at >= $2 and s.result <> 'not_collected' limit 1`,
+      [who.propertyId, startOfLocal(today)],
+    )
+    if (!got) throw new BadRequestException('You can rate a collection once your bin has been collected today.')
+    await this.db.query(
+      `insert into pickup_ratings (property_id, date, rating, resident_id) values ($1, $2, $3, $4)
+       on conflict (property_id, date) do update set rating = excluded.rating, resident_id = excluded.resident_id, at = now()`,
+      [who.propertyId, today, rating, who.id],
+    )
+    return { ok: true, rating }
   }
 
   /** Pickup history, 30 days a page, newest first. `before` is the oldest date already shown. */

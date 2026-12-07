@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 export type Route =
   | { page: 'home' }
   | { page: 'pickups' }
+  | { page: 'track' }
   | { page: 'reports' }
   | { page: 'report'; id: string }
   | { page: 'new-report'; kind?: string; scanId?: string; missedDate?: string; binId?: string }
@@ -16,6 +17,7 @@ export function parseRoute(pathname: string, search: string): Route {
   const [first, second] = parts
   if (parts.length === 1 && first === 'pickups') return { page: 'pickups' }
   if (parts.length === 1 && first === 'home') return { page: 'home' }
+  if (parts.length === 1 && first === 'track') return { page: 'track' }
   // swaswaste.com/login and /register; the old /sign-in and /sign-up still work (bookmarks, in-app history)
   if (parts.length === 1 && (first === 'login' || first === 'sign-in')) return { page: 'sign-in' }
   if (parts.length === 1 && (first === 'register' || first === 'sign-up')) return { page: 'sign-up' }
@@ -52,6 +54,7 @@ export function pathFor(r: Route): string {
       return '/register'
     case 'pickups':
     case 'reports':
+    case 'track':
       return `/${r.page}`
     case 'report':
       return `/reports/${encodeURIComponent(r.id)}`
@@ -114,5 +117,6 @@ export function afterSignIn(next: string): Route {
 export function navFor(r: Route): 'home' | 'pickups' | 'reports' | null {
   if (r.page === 'home' || r.page === 'pickups' || r.page === 'reports') return r.page
   if (r.page === 'report') return 'reports'
+  if (r.page === 'track') return 'home'
   return null
 }

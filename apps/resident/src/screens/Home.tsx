@@ -10,12 +10,17 @@ import { Button, Card, cx } from '../ui'
 import type { Me } from '../types'
 import { monthLine, nextPickupLine, pickupLine, dayWords, todayLagos } from '../words'
 import { LoadFailed, Loading } from './Shell'
+import { TrackCard } from './Track'
+import { useTrack } from '../useTrack'
 
 const LABEL_TONE: Record<string, string> = { 'On the bin': 'bg-good-50 text-good', 'On the gate or wall': 'bg-good-50 text-good', 'On the way': 'bg-info-50 text-info', 'Waiting to print': 'bg-warn-50 text-warn', 'No label yet': 'bg-idle-50 text-idle' }
 const DAY_TONE: Record<string, string> = { collected: 'text-good', missed: 'text-bad', not_collected: 'text-warn', pending: 'text-ink-2' }
 
 export function HomeScreen() {
   const { data: me, error, reload } = useLoad<Me>('/me')
+  // On collection day the tracking card takes the place of "Next pickup"
+  const { track } = useTrack()
+  const collectionDay = !!track && track.state !== 'not_today'
   if (error && !me) return <LoadFailed message={error} onRetry={reload} />
   if (!me) return <Loading />
   const today = todayLagos()
@@ -38,12 +43,16 @@ export function HomeScreen() {
       </header>
 
       <div className="flex flex-col lg:col-start-1 lg:row-start-2 lg:mt-6 lg:grid lg:gap-4 xl:grid-cols-2">
-        <Card tone="brand" className="mt-4 lg:mt-0 lg:p-6">
-          <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
-          <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
-        </Card>
+        {collectionDay ? (
+          <TrackCard />
+        ) : (
+          <Card tone="brand" className="mt-4 lg:mt-0 lg:p-6">
+            <p className="text-[13px] font-semibold text-white/75">Next pickup</p>
+            <p className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{nextPickupLine(me.nextPickup, today)}</p>
+          </Card>
+        )}
 
-        <Button className="mt-3 lg:mt-0 lg:h-auto lg:min-h-14 lg:rounded-[var(--radius-card)] lg:text-[18px]" onClick={() => go({ page: 'new-report' })}>
+        <Button className={cx('mt-3 lg:mt-0 lg:h-auto lg:min-h-14 lg:rounded-[var(--radius-card)] lg:text-[18px]', collectionDay && 'xl:col-span-2')} onClick={() => go({ page: 'new-report' })}>
           Report a problem
         </Button>
       </div>

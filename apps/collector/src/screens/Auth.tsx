@@ -115,12 +115,12 @@ export function AuthFlow() {
 }
 
 /* ---------------- 3. Email (log in) or sign-up form (create an account) ---------------- */
-const fieldCls = (bad: boolean) => cx('h-14 w-full rounded-2xl border bg-surface pr-4 pl-12 text-[16px] outline-none transition-colors placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/15', bad ? 'border-bad' : 'border-line')
+const fieldCls = (bad: boolean) => cx('h-14 w-full rounded-full border bg-canvas pr-4 pl-12 text-[16px] outline-none transition-colors placeholder:text-ink-3 focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/15', bad ? 'border-bad' : 'border-transparent')
 
 function Field({ label, icon: Icon, children }: { label: string; icon: typeof Mail; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-2">
-      <span className="text-[14px] font-semibold">{label}</span>
+      <span className="px-1 text-[13px] font-semibold text-ink-2">{label}</span>
       <span className="relative">
         <Icon className="pointer-events-none absolute inset-y-0 left-4 my-auto size-5 text-ink-3" />
         {children}
@@ -162,10 +162,25 @@ function EmailStep({ mode, email: initial = '', onBack, onSent, onSwitch, onPend
   const clear = () => setErr(null)
   return (
     <Screen>
-      <BackBar onBack={onBack} />
-      <form onSubmit={send} className="flex flex-1 flex-col">
-        <Title sub={create ? 'Use your own email. We’ll send a 6-digit code to confirm it, then an admin approves your account.' : 'Enter your email and we’ll send you a 6-digit code.'}>{create ? 'Create your account' : 'Welcome back'}</Title>
-        <div className="mt-8 flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <BackBar onBack={onBack} />
+        {create && (
+          <span className="flex flex-1 items-center gap-3" aria-label="Step 1 of 3">
+            <span className="flex flex-1 gap-1.5">
+              <i className="h-[5px] flex-1 rounded-full bg-brand" />
+              <i className="h-[5px] flex-1 rounded-full bg-line" />
+              <i className="h-[5px] flex-1 rounded-full bg-line" />
+            </span>
+            <span className="text-[12px] font-bold text-ink-3">1 of 3</span>
+          </span>
+        )}
+      </div>
+      <form onSubmit={send} className="flex flex-1 flex-col md:flex-none">
+        <h1 className="mt-4 text-[30px] leading-[1.1] font-medium tracking-[-0.03em]">
+          {create ? 'Join the team.' : 'Welcome back.'}
+          <span className="block text-ink-3">{create ? 'Start collecting.' : 'Log in to your round.'}</span>
+        </h1>
+        <div className="mt-6 flex flex-col gap-4 rounded-[22px] bg-surface p-3.5">
           {create && (
             <>
               <Field label="Full name" icon={User}>
@@ -192,6 +207,7 @@ function EmailStep({ mode, email: initial = '', onBack, onSent, onSwitch, onPend
             />
           </Field>
         </div>
+        <p className="mt-3 px-1 text-[13px] leading-relaxed text-ink-2">{create ? 'We’ll email a 6-digit code to confirm it. Then an admin approves your account.' : 'We’ll email you a 6-digit code.'}</p>
         <ErrorNote>{err?.msg}</ErrorNote>
         {(err?.code === 'exists' || err?.code === 'not_on_team') && (
           <p className="mt-1 text-[14px]">

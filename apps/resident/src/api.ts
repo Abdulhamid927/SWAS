@@ -135,6 +135,8 @@ export async function res<T>(path: string, opts: { method?: string; body?: unkno
 }
 
 export async function signOut() {
+  // This phone stops getting this account's alerts (before the sign-in is gone)
+  await import('./push').then((m) => m.disablePush()).catch(() => undefined)
   await res('/auth/sign-out', { method: 'POST', body: {} }).catch(() => {})
   session.set(null)
 }

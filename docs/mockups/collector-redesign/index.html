@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWAS app redesign · 3 options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#063B19;--g2:#13602f;--o:#D34E15;--ink:#121714;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Urbanist,system-ui,sans-serif;background:#d9dbd6;color:var(--ink);-webkit-font-smoothing:antialiased}
+.page-head{max-width:1280px;margin:0 auto;padding:48px 24px 8px}
+.page-head h1{font-size:40px;font-weight:600;letter-spacing:-.02em}
+.page-head p{max-width:760px;margin-top:10px;font-size:17px;line-height:1.5;color:#444}
+.fix{margin-top:16px;display:inline-flex;gap:10px;align-items:flex-start;background:#fff;border-radius:16px;padding:14px 18px;font-size:15px;line-height:1.45;max-width:820px}
+.fix b{color:var(--o)}
+.var{max-width:1280px;margin:36px auto 0;padding:36px 24px 48px;border-radius:36px}
+.var-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:28px}
+.var-head .tag{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.var-head h2{font-size:34px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
+.var-head p{max-width:520px;font-size:15px;line-height:1.5;opacity:.75}
+.row{display:flex;gap:26px;overflow-x:auto;padding:6px 4px 18px;scroll-snap-type:x mandatory}
+.cap{font-size:13px;font-weight:600;opacity:.6;margin:12px 0 0 6px}
+.cell{flex:0 0 auto;scroll-snap-align:start}
+
+/* phone shell */
+.ph{width:300px;height:640px;border-radius:46px;position:relative;overflow:hidden;flex:0 0 auto}
+.sb{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:700;z-index:5}
+.sb .isl{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:92px;height:27px;border-radius:20px;background:#000}
+.sb .ic{display:flex;gap:5px;align-items:center}
+.sb .bat{width:22px;height:11px;border-radius:3px;border:1.5px solid currentColor;position:relative}
+.sb .bat:after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1px}
+.hb{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:110px;height:4px;border-radius:4px;z-index:6}
+.scr{position:absolute;inset:0;padding:52px 18px 0;display:flex;flex-direction:column}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+
+/* wide frame */
+.wide{width:620px;height:400px;border-radius:22px;overflow:hidden;position:relative;flex:0 0 auto;display:flex}
+.wide .bar{position:absolute;top:0;left:0;right:0;height:26px;display:flex;gap:6px;align-items:center;padding:0 12px;z-index:3}
+.wide .bar i{width:9px;height:9px;border-radius:50%;background:#0002}
+
+/* ============ A · SOFT ROUTE (ref 1: light grey, pastel accent, black pill nav) ============ */
+.va{background:#c9ccc6}
+.va .ph{background:#F1F1EE;color:#161616;box-shadow:0 30px 60px -30px #0005,inset 0 0 0 6px #fafaf8}
+.va .hb{background:#111}
+.a-circ{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.a-card{background:#fff;border-radius:22px;padding:14px}
+.a-h1{font-size:27px;font-weight:500;letter-spacing:-.02em;line-height:1.12}
+.a-h1 span{color:#8a8d88}
+.a-lbl{font-size:12.5px;font-weight:500;color:#555;margin:10px 2px 6px}
+.a-in{height:46px;border-radius:23px;background:#F1F1EE;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:13.5px;color:#7a7d78}
+.a-in.on{background:#fff;box-shadow:0 0 0 1.5px #161616}
+.a-btn{height:50px;border-radius:25px;background:#F6D9C6;color:#3b1b08;font-weight:600;font-size:15px;display:grid;place-items:center;border:1.5px solid #E9B38F}
+.a-btn.dark{background:#111;color:#fff;border:0}
+.a-pill{font-size:11px;font-weight:600;padding:5px 10px;border-radius:20px;border:1px solid #e3e3df;display:inline-flex;gap:4px;align-items:center;background:#fff}
+.a-nav{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#111;border-radius:40px;padding:6px;display:flex;gap:6px;z-index:4}
+.a-nav b{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid #333}
+.a-nav b.on{background:#fff;color:#111;border:0}
+.a-tl{position:relative;padding-left:30px}
+.a-tl .st{position:relative;padding-bottom:14px}
+.a-tl .st:before{content:"";position:absolute;left:-23px;top:3px;width:12px;height:12px;border-radius:50%;background:#111}
+.a-tl .st:after{content:"";position:absolute;left:-18px;top:15px;width:3px;bottom:-3px;background:#111}
+.a-tl .st.now:before{background:#fff;box-shadow:0 0 0 3px #111}
+.a-tl .st.now:after{background:#F3CFB6}
+.a-tl .st.next:before{background:#F3CFB6}
+.a-tl .st:last-child:after{display:none}
+.a-tl b{font-size:14px;font-weight:600;display:block}
+.a-tl small{font-size:12px;color:#777}
+
+/* ============ B · GLASS (ref 2: photo-led, frosted glass, translucent) ============ */
+.vb{background:linear-gradient(160deg,#3e4a43,#7f8a82 55%,#a9a39b)}
+.vb .var-head{color:#fff}
+.vb .cap{color:#fff}
+.vb .ph{background:#e6e8e4;color:#111;box-shadow:0 40px 70px -30px #0008,inset 0 0 0 6px #ffffff40}
+.vb .hb{background:#fff}
+.glass{background:rgba(255,255,255,.18);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.35)}
+.glass-l{background:rgba(255,255,255,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.8)}
+.b-photo{position:absolute;inset:0;background-size:cover;background-position:center}
+.b-fade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,59,25,.05) 30%,rgba(6,30,15,.85) 100%)}
+.b-h1{font-size:46px;font-weight:700;line-height:.98;letter-spacing:-.03em;color:#fff}
+.b-in{height:48px;border-radius:24px;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:13.5px;color:#fffd}
+.b-circ{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.b-btn{height:52px;border-radius:26px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 22px;font-size:15px;font-weight:600}
+.b-btn .k{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--o);display:grid;place-items:center}
+
+/* ============ C · PURE (ref 3: soft white, bold black type, black pills, chips) ============ */
+.vc{background:linear-gradient(180deg,#e9ecef,#dfe3e8)}
+.vc .ph{background:linear-gradient(180deg,#f7f8fa,#eef0f3);color:#0c0c0c;box-shadow:0 30px 60px -30px #4a556888,inset 0 0 0 6px #fff}
+.vc .hb{background:#0c0c0c}
+.c-h1{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.c-sub{font-size:13.5px;color:#666;line-height:1.45;margin-top:6px}
+.c-soft{background:#fff;border-radius:22px;box-shadow:0 1px 0 #fff inset,0 10px 24px -14px #4a556866}
+.c-in{height:48px;border-radius:24px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:13.5px;color:#888;box-shadow:0 8px 20px -14px #4a556888}
+.c-btn{height:52px;border-radius:26px;background:#0c0c0c;color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:space-between;padding:0 7px 0 22px}
+.c-btn .k{width:40px;height:40px;border-radius:50%;background:#fff;color:#0c0c0c;display:grid;place-items:center}
+.c-chip{height:38px;border-radius:19px;padding:0 14px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:#fff;box-shadow:0 6px 16px -12px #4a5568}
+.c-chip.on{background:#0c0c0c;color:#fff}
+.c-circ{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 6px 16px -10px #4a5568aa}
+.c-nav{position:absolute;left:14px;right:14px;bottom:20px;height:60px;border-radius:24px;background:#fff;display:flex;justify-content:space-around;align-items:center;box-shadow:0 14px 30px -16px #4a5568}
+.c-nav b{width:46px;height:40px;border-radius:14px;display:grid;place-items:center;color:#555}
+.c-nav b.on{background:#0c0c0c;color:#fff}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+@keyframes pulse{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.4);opacity:0}}
+.pulse{transform-origin:center;transform-box:fill-box;animation:pulse 1.8s ease-out infinite}
+@media (max-width:700px){.page-head h1{font-size:30px}.var{border-radius:24px;padding:24px 16px}}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>SWAS app redesign: 3 options</h1>
+  <p>Each option shows the same screens: <b>Create account</b>, the collector's <b>Home</b> (today's route), <b>Activity</b>, and the new <b>collector tracking</b> a household sees on collection day ("on the way · 350 m · about 6 min"). The last frame shows Create account on a laptop or tablet. All names and numbers are sample data.</p>
+  <div class="fix"><span>🛠</span><span><b>The half-page bug:</b> on a tablet or laptop the app sits in a narrow phone-width column with empty white space on both sides. In every option the screen will fill the whole window: the photo or colour runs edge to edge and the form sits in a card. On phones nothing changes.</span></div>
+</div>
+
+<!-- ================================================================ A ================================================================ -->
+<section class="var va">
+  <div class="var-head">
+    <div><div class="tag">Option A · from reference 1</div><h2>Soft Route</h2></div>
+    <p>Light grey page, white rounded cards, large light headlines with a grey second line, soft peach-orange buttons and a floating black pill tab bar. Calm and very easy to read in the sun.</p>
+  </div>
+  <div class="row">
+    <!-- A1 create account -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+          <div class="a-circ"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+          <div style="font-size:17px;font-weight:500">Create account</div>
+        </div>
+        <div class="a-h1" style="margin-top:22px">Join the team.<br><span>Start collecting.</span></div>
+        <div class="a-card" style="margin-top:18px;padding:12px 12px 14px">
+          <div class="a-lbl" style="margin-top:2px">Full name</div>
+          <div class="a-in on"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span style="color:#161616">Amina Bello</span></div>
+          <div class="a-lbl">Phone number</div>
+          <div class="a-in"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>0803 123 4567</div>
+          <div class="a-lbl">Email</div>
+          <div class="a-in"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>you@example.com</div>
+        </div>
+        <p style="font-size:12px;color:#777;line-height:1.45;margin:12px 4px 0">We'll email a 6-digit code to confirm it. Then an admin approves your account.</p>
+        <div style="margin-top:auto;margin-bottom:34px">
+          <div class="a-btn">Create account</div>
+          <p style="text-align:center;font-size:12.5px;color:#777;margin-top:12px">Have an account? <b style="color:#111">Log in</b></p>
+        </div>
+      </div><i class="hb"></i>
+    </div><div class="cap">Create account</div></div>
+
+    <!-- A2 home -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+          <div style="width:44px;height:44px;border-radius:50%;background:url(gate.jpg) center/cover"></div>
+          <div style="flex:1"><div style="font-size:12px;color:#777">☀ Good morning</div><div style="font-size:20px;font-weight:600;letter-spacing:-.01em">Musa</div></div>
+          <div class="a-circ" style="position:relative"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg><i style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--o)"></i></div>
+        </div>
+        <div class="a-h1" style="margin-top:18px">Today's route<br><span>9 of 18 stops done.</span></div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <div class="a-in" style="flex:1;background:#fff">🔍 Find a house</div>
+          <div style="width:46px;height:46px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <div class="a-card" style="flex:1;padding:12px">
+            <div style="display:flex;justify-content:space-between"><div class="a-circ" style="width:34px;height:34px;background:#F1F1EE">🗑</div><span class="a-pill">Today ⌄</span></div>
+            <div style="font-size:24px;font-weight:500;margin-top:10px">9</div><div style="font-size:11.5px;color:#777">Bins collected</div>
+            <div class="a-pill" style="margin-top:8px;background:#F1F1EE;border:0">↑ 2 vs yesterday</div>
+          </div>
+          <div class="a-card" style="flex:1;padding:12px">
+            <div style="display:flex;justify-content:space-between"><div class="a-circ" style="width:34px;height:34px;background:#F1F1EE">📍</div><span class="a-pill">Live</span></div>
+            <div style="font-size:24px;font-weight:500;margin-top:10px">4.2<small style="font-size:13px"> km</small></div><div style="font-size:11.5px;color:#777">Walked today</div>
+            <div class="a-pill" style="margin-top:8px;background:#F1F1EE;border:0">Sharing location</div>
+          </div>
+        </div>
+        <div class="a-card" style="margin-top:12px;padding:12px;display:flex;gap:12px;align-items:center">
+          <div style="width:40px;height:40px;border-radius:12px;background:#F6D9C6;display:grid;place-items:center;font-weight:700;color:#7a3410">10</div>
+          <div style="flex:1"><div style="font-size:11px;color:#999;font-weight:600">UP NEXT · 120 m</div><div style="font-size:14.5px;font-weight:600">Plot 14, Palm Close</div><div style="font-size:11.5px;color:#777">Gate on the left · ring the bell</div></div>
+          <svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg>
+        </div>
+      </div>
+      <div class="a-nav"><b class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b></div>
+      <i class="hb"></i>
+    </div><div class="cap">Collector · Home</div></div>
+
+    <!-- A3 activity -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div class="a-h1" style="margin-top:8px">Activity<br><span>Your pickups.</span></div>
+        <div style="display:flex;background:#fff;border-radius:24px;padding:4px;margin-top:14px">
+          <div style="flex:1;text-align:center;font-size:13px;font-weight:600;padding:9px;border-radius:20px">Today</div>
+          <div style="flex:1;text-align:center;font-size:13px;font-weight:600;padding:9px;border-radius:20px;background:#111;color:#fff">7 days</div>
+          <div style="flex:1;text-align:center;font-size:13px;font-weight:600;padding:9px;border-radius:20px">30 days</div>
+        </div>
+        <div class="a-card" style="margin-top:12px;padding:14px 14px 10px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>Weekly pickups</span><span style="color:#777">112 bins</span></div>
+          <div style="display:flex;align-items:flex-end;gap:7px;height:96px;margin-top:10px">
+            <i style="flex:1;height:62%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:55%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:78%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:50%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:86%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:70%;background:#F6E3D5;border-radius:8px"></i><i style="flex:1;height:96%;background:#111;border-radius:8px"></i>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#999;margin-top:6px"><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span style="color:#111;font-weight:700">Mon</span></div>
+        </div>
+        <div style="font-size:13px;font-weight:600;margin:14px 4px 8px">Today · 9</div>
+        <div class="a-card" style="padding:4px 12px">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0ec"><span class="dot" style="background:#1d8a4a"></span><div style="flex:1;font-size:13.5px;font-weight:500">Plot 12, Palm Close</div><span style="font-size:11.5px;color:#888">8:41</span></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0ec"><span class="dot" style="background:#1d8a4a"></span><div style="flex:1;font-size:13.5px;font-weight:500">Plot 9, Palm Close</div><span style="font-size:11.5px;color:#888">8:33</span></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0"><span class="dot" style="background:#a16207"></span><div style="flex:1;font-size:13.5px;font-weight:500">House 3, Ikot St.<div style="font-size:11px;color:#a16207">Gate locked</div></div><span style="font-size:11.5px;color:#888">8:20</span></div>
+        </div>
+      </div>
+      <div class="a-nav"><b><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></b><b class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b></div>
+      <i class="hb"></i>
+    </div><div class="cap">Collector · Activity</div></div>
+
+    <!-- A4 tracking -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>9:14</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div data-map="a" style="position:absolute;inset:0;height:300px"></div>
+      <div style="position:absolute;top:52px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:3">
+        <div class="a-circ"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+        <div style="font-size:16px;font-weight:600;background:#ffffffd0;padding:8px 14px;border-radius:20px">Collection today</div>
+        <div class="a-circ">⋯</div>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:0;top:270px;background:#fff;border-radius:28px 28px 0 0;padding:10px 18px 0;z-index:3">
+        <i style="display:block;width:40px;height:4px;border-radius:4px;background:#ddd;margin:0 auto 12px"></i>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div><div style="font-size:24px;font-weight:600;letter-spacing:-.02em">350 m away</div><div style="font-size:12.5px;color:#777;margin-top:2px">Musa · about 6 min · 2 stops before you</div></div>
+          <span style="background:#F6D9C6;color:#7a3410;font-size:12px;font-weight:700;padding:8px 12px;border-radius:18px;white-space:nowrap">On the way</span>
+        </div>
+        <div class="a-tl" style="margin-top:16px">
+          <div class="st"><b>Round started</b><small>7:10 AM · Wuse II</small></div>
+          <div class="st now"><b>On the way to you</b><small>Now on Palm Close</small></div>
+          <div class="st next"><b>Your bin collected</b><small>We'll notify you</small></div>
+        </div>
+        <div style="display:flex;gap:10px;position:absolute;left:18px;right:18px;bottom:26px">
+          <div class="a-btn" style="flex:1;height:46px;font-size:14px">📞 Call office</div>
+          <div class="a-btn" style="flex:1;height:46px;font-size:14px;background:#fff;border-color:#e3e3df">Remind me</div>
+        </div>
+      </div>
+      <i class="hb"></i>
+    </div><div class="cap">Household · Collector tracking</div></div>
+
+    <!-- A wide -->
+    <div class="cell"><div class="wide" style="background:#F1F1EE">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div style="flex:1.1;margin:34px 0 10px 10px;border-radius:16px;background:url(team.jpg) center/cover;position:relative">
+        <div style="position:absolute;left:16px;bottom:16px;right:16px;color:#fff;font-size:24px;font-weight:500;line-height:1.1;text-shadow:0 2px 12px #0008">Your next collection<br>starts here.</div>
+      </div>
+      <div style="flex:1;padding:44px 34px 0">
+        <div class="a-h1" style="font-size:24px">Join the team.<br><span>Start collecting.</span></div>
+        <div class="a-lbl">Full name</div><div class="a-in on" style="height:38px"><span style="color:#111">Amina Bello</span></div>
+        <div class="a-lbl">Phone number</div><div class="a-in" style="height:38px;background:#fff">0803 123 4567</div>
+        <div class="a-lbl">Email</div><div class="a-in" style="height:38px;background:#fff">you@example.com</div>
+        <div class="a-btn" style="margin-top:18px;height:42px">Create account</div>
+      </div>
+    </div><div class="cap">Laptop / tablet · fills the whole window</div></div>
+  </div>
+</section>
+
+<!-- ================================================================ B ================================================================ -->
+<section class="var vb">
+  <div class="var-head">
+    <div><div class="tag">Option B · from reference 2</div><h2>Glass</h2></div>
+    <p>Photo-led. Big bold headlines over real street photos, frosted-glass cards and translucent buttons, with SWAS orange only where you tap. The most striking of the three.</p>
+  </div>
+  <div class="row">
+    <!-- B1 create -->
+    <div class="cell"><div class="ph">
+      <div class="b-photo" style="background-image:url(team.jpg)"></div><div class="b-fade" style="background:linear-gradient(180deg,rgba(6,30,15,.1),rgba(6,30,15,.55) 40%,rgba(6,25,12,.92))"></div>
+      <div class="sb" style="color:#fff"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr" style="color:#fff">
+        <div class="b-circ glass" style="margin-top:6px"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+        <div style="margin-top:auto"></div>
+        <div class="b-h1" style="font-size:38px">Join the<br>team.</div>
+        <p style="font-size:13px;opacity:.8;margin:8px 0 16px">Use your own email. An admin approves your account.</p>
+        <div class="b-in glass" style="border-color:#fff9;background:rgba(255,255,255,.28)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span style="color:#fff">Amina Bello</span></div>
+        <div class="b-in glass" style="margin-top:10px"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>Phone number</div>
+        <div class="b-in glass" style="margin-top:10px"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>Email</div>
+        <div style="display:flex;gap:10px;margin:16px 0 34px">
+          <div class="b-circ glass" style="width:52px;height:52px">🌿</div>
+          <div class="b-btn" style="flex:1;background:var(--o);color:#fff">Create account <span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg></span></div>
+        </div>
+      </div><i class="hb"></i>
+    </div><div class="cap" style="color:#fff">Create account</div></div>
+
+    <!-- B2 home -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div style="position:absolute;left:8px;right:8px;top:8px;height:330px;border-radius:40px;overflow:hidden">
+        <div class="b-photo" style="background-image:url(road.jpg)"></div><div class="b-fade"></div>
+        <div style="position:absolute;top:44px;left:14px;right:14px;display:flex;justify-content:space-between">
+          <div class="b-circ glass" style="color:#fff">☰</div><div class="b-circ glass" style="color:#fff">🔔</div>
+        </div>
+        <div style="position:absolute;left:18px;right:18px;bottom:22px;color:#fff">
+          <div style="font-size:12.5px;opacity:.85">● Good morning, Musa</div>
+          <div class="b-h1" style="font-size:44px;margin-top:4px">9 / 18</div>
+          <div style="font-size:15px;opacity:.9">stops done today</div>
+          <div style="height:5px;border-radius:5px;background:#ffffff40;margin-top:12px"><i style="display:block;width:50%;height:100%;border-radius:5px;background:var(--o)"></i></div>
+        </div>
+      </div>
+      <div class="scr" style="padding-top:350px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:18px;font-weight:700">Up next</div><div style="font-size:12.5px;color:#666">Show all</div></div>
+        <div style="display:flex;gap:10px;margin-top:10px">
+          <div style="flex:0 0 150px;height:150px;border-radius:22px;overflow:hidden;position:relative;color:#fff">
+            <div class="b-photo" style="background-image:url(gate.jpg)"></div><div class="b-fade"></div>
+            <div style="position:absolute;left:12px;bottom:12px;right:12px"><div style="font-size:11px;opacity:.85">Stop 10 · 120 m</div><div style="font-size:15px;font-weight:700;line-height:1.1">Plot 14, Palm Close</div></div>
+          </div>
+          <div style="flex:0 0 150px;height:150px;border-radius:22px;overflow:hidden;position:relative;color:#fff">
+            <div class="b-photo" style="background-image:url(street.jpg)"></div><div class="b-fade"></div>
+            <div style="position:absolute;left:12px;bottom:12px;right:12px"><div style="font-size:11px;opacity:.85">Stop 11 · 260 m</div><div style="font-size:15px;font-weight:700;line-height:1.1">Plot 2, Ikot St.</div></div>
+          </div>
+        </div>
+        <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:24px;display:flex;align-items:center;gap:10px;background:#fff;border-radius:34px;padding:6px 18px 6px 6px;box-shadow:0 14px 30px -14px #0006;z-index:4">
+          <div style="width:52px;height:52px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></div>
+          <span style="font-size:14px;font-weight:600;white-space:nowrap">Scan a bin</span>
+        </div>
+      </div><i class="hb" style="background:#111"></i>
+    </div><div class="cap" style="color:#fff">Collector · Home</div></div>
+
+    <!-- B3 activity -->
+    <div class="cell"><div class="ph" style="background:#dfe3df">
+      <div class="b-photo" style="background-image:url(scan-close.jpg);filter:blur(28px) saturate(120%);transform:scale(1.3);opacity:.55"></div>
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><div class="b-circ glass-l">☰</div><div style="font-size:16px;font-weight:700">Activity</div><div class="b-circ glass-l">⇩</div></div>
+        <div style="display:flex;gap:8px;margin-top:16px">
+          <span class="glass-l" style="padding:9px 16px;border-radius:20px;font-size:13px;font-weight:700">Today</span>
+          <span style="padding:9px 16px;border-radius:20px;font-size:13px;font-weight:700;background:#111;color:#fff">7 days</span>
+          <span class="glass-l" style="padding:9px 16px;border-radius:20px;font-size:13px;font-weight:700">30 days</span>
+        </div>
+        <div class="glass-l" style="border-radius:26px;padding:16px;margin-top:14px">
+          <div style="font-size:12px;color:#555">Last 7 days</div>
+          <div style="font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1">112 <span style="font-size:15px;font-weight:600;color:#555">bins</span></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <span style="font-size:12px;font-weight:600;background:#e6f4ec;color:#1d8a4a;padding:6px 10px;border-radius:14px">106 collected</span>
+            <span style="font-size:12px;font-weight:600;background:#fdf3dc;color:#a16207;padding:6px 10px;border-radius:14px">6 couldn't</span>
+          </div>
+        </div>
+        <div style="font-size:14px;font-weight:700;margin:16px 4px 8px">Today</div>
+        <div class="glass-l" style="border-radius:22px;padding:6px 14px">
+          <div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #0000000d"><div style="width:36px;height:36px;border-radius:12px;background:url(gate.jpg) center/cover"></div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">Plot 12, Palm Close</div><div style="font-size:11.5px;color:#1d8a4a">Collected · 8:41</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #0000000d"><div style="width:36px;height:36px;border-radius:12px;background:url(street.jpg) center/cover"></div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">Plot 9, Palm Close</div><div style="font-size:11.5px;color:#1d8a4a">Collected · 8:33</div></div></div>
+          <div style="display:flex;gap:10px;align-items:center;padding:10px 0"><div style="width:36px;height:36px;border-radius:12px;background:url(road.jpg) center/cover"></div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">House 3, Ikot St.</div><div style="font-size:11.5px;color:#a16207">Gate locked · 8:20</div></div></div>
+        </div>
+      </div><i class="hb" style="background:#111"></i>
+    </div><div class="cap" style="color:#fff">Collector · Activity</div></div>
+
+    <!-- B4 tracking -->
+    <div class="cell"><div class="ph">
+      <div data-map="b" style="position:absolute;inset:0"></div>
+      <div class="sb" style="color:#fff"><span>9:14</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div style="position:absolute;top:52px;left:16px;right:16px;display:flex;justify-content:space-between;z-index:3;color:#fff">
+        <div class="b-circ glass"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+        <div class="b-circ glass">⋯</div>
+      </div>
+      <div class="glass" style="position:absolute;left:10px;right:10px;bottom:10px;border-radius:36px;padding:18px 18px 22px;color:#fff;background:rgba(10,30,18,.45);z-index:3">
+        <div style="font-size:12px;opacity:.8">● Live · collection today</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><div class="b-h1" style="font-size:52px">350<span style="font-size:22px"> m</span></div><div style="font-size:14px;opacity:.85">about 6 min</div></div>
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <i style="flex:1;height:5px;border-radius:5px;background:var(--o)"></i><i style="flex:1;height:5px;border-radius:5px;background:var(--o)"></i><i style="flex:1;height:5px;border-radius:5px;background:#ffffff40;position:relative;overflow:hidden"><b style="position:absolute;inset:0;width:55%;background:var(--o)"></b></i><i style="flex:1;height:5px;border-radius:5px;background:#ffffff40"></i>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;opacity:.75;margin-top:6px"><span>Started</span><span>Your street</span><span>On the way</span><span>Collected</span></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:16px">
+          <div style="width:44px;height:44px;border-radius:50%;background:url(gate.jpg) center/cover;border:2px solid #fff8"></div>
+          <div style="flex:1"><div style="font-size:14px;font-weight:700">Musa</div><div style="font-size:11.5px;opacity:.75">2 stops before you</div></div>
+          <div class="b-circ glass">📞</div>
+        </div>
+      </div>
+      <i class="hb"></i>
+    </div><div class="cap" style="color:#fff">Household · Collector tracking</div></div>
+
+    <!-- B wide -->
+    <div class="cell"><div class="wide">
+      <div class="b-photo" style="background-image:url(team.jpg)"></div><div class="b-fade" style="background:linear-gradient(90deg,rgba(6,30,15,.2),rgba(6,25,12,.85))"></div>
+      <div class="bar"><i style="background:#fff6"></i><i style="background:#fff6"></i><i style="background:#fff6"></i></div>
+      <div style="position:absolute;left:28px;bottom:28px;color:#fff"><div class="b-h1" style="font-size:42px">Join the<br>team.</div></div>
+      <div class="glass" style="position:absolute;right:24px;top:44px;bottom:24px;width:270px;border-radius:26px;padding:22px;color:#fff">
+        <div style="font-size:18px;font-weight:700">Create account</div>
+        <div class="b-in glass" style="margin-top:16px;height:40px;background:rgba(255,255,255,.28)">Amina Bello</div>
+        <div class="b-in glass" style="margin-top:10px;height:40px">Phone number</div>
+        <div class="b-in glass" style="margin-top:10px;height:40px">Email</div>
+        <div class="b-btn" style="margin-top:18px;height:44px;background:var(--o);color:#fff;font-size:14px">Create account <span class="k" style="width:32px;height:32px">↗</span></div>
+      </div>
+    </div><div class="cap" style="color:#fff">Laptop / tablet · fills the whole window</div></div>
+  </div>
+</section>
+
+<!-- ================================================================ C ================================================================ -->
+<section class="var vc">
+  <div class="var-head">
+    <div><div class="tag">Option C · from reference 3</div><h2>Pure</h2></div>
+    <p>Soft white, bold black headlines, black pill buttons with a white arrow, rounded chips and gentle raised cards. Clean and modern; SWAS green and orange appear only as small status signals.</p>
+  </div>
+  <div class="row">
+    <!-- C1 create -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+          <div class="c-circ"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></div>
+          <div style="font-size:15px;font-weight:700">Step 1 of 3</div>
+          <div style="width:42px"></div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:16px"><i style="flex:1;height:5px;border-radius:5px;background:#0c0c0c"></i><i style="flex:1;height:5px;border-radius:5px;background:#dcdfe4"></i><i style="flex:1;height:5px;border-radius:5px;background:#dcdfe4"></i></div>
+        <div class="c-h1" style="margin-top:22px">Create your<br>account</div>
+        <div class="c-sub">Use your own email. We'll send a 6-digit code, then an admin approves you.</div>
+        <div class="c-in" style="margin-top:20px;box-shadow:0 0 0 1.5px #0c0c0c"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span style="color:#0c0c0c">Amina Bello</span></div>
+        <div class="c-in" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>Phone number</div>
+        <div class="c-in" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>Email</div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <span class="c-chip"><span class="dot" style="background:#1d8a4a"></span>Works offline</span>
+          <span class="c-chip"><span class="dot" style="background:var(--o)"></span>Admin approves</span>
+        </div>
+        <div style="margin-top:auto;margin-bottom:34px">
+          <div class="c-btn">Create account <span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+          <p style="text-align:center;font-size:12.5px;color:#777;margin-top:12px">Have an account? <b style="color:#0c0c0c">Log in</b></p>
+        </div>
+      </div><i class="hb"></i>
+    </div><div class="cap">Create account</div></div>
+
+    <!-- C2 home -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <div style="width:42px;height:42px;border-radius:50%;background:var(--g);display:grid;place-items:center"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 13c0-4.5 3.5-8 8.5-8.5C13 9.5 9.5 13 5 13Z" fill="#fff"/><circle cx="16" cy="16" r="2.6" fill="#D34E15"/></svg></div>
+          <span class="c-chip on" style="height:34px">Route</span><span style="font-size:12.5px;font-weight:600;padding:0 8px">Map</span><span style="font-size:12.5px;font-weight:600;padding:0 8px">Bins</span>
+          <div style="margin-left:auto;width:40px;height:40px;border-radius:50%;background:url(gate.jpg) center/cover"></div>
+        </div>
+        <div class="c-h1" style="margin-top:20px">Good morning,<br>Musa</div>
+        <div class="c-sub">18 stops in Wuse II today. 9 done.</div>
+        <div class="c-in" style="margin-top:14px;padding-right:5px">🔍 <span style="flex:1">Find a house or bin…</span><span style="width:38px;height:38px;border-radius:50%;background:#0c0c0c;color:#fff;display:grid;place-items:center"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><div style="font-size:16px;font-weight:700">Up next</div><span>→</span></div>
+        <div style="margin-top:10px;height:158px;border-radius:24px;overflow:hidden;position:relative;background:#2a2f2c;color:#fff">
+          <div class="b-photo" style="background-image:url(gate.jpg);filter:grayscale(.15)"></div>
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,18,16,.88) 20%,rgba(15,18,16,.1))"></div>
+          <div style="position:absolute;left:16px;top:16px;right:110px">
+            <div style="font-size:11.5px;opacity:.75">Stop 10 of 18 · 120 m</div>
+            <div style="font-size:20px;font-weight:700;line-height:1.1;margin-top:4px">Plot 14,<br>Palm Close</div>
+            <div style="font-size:11.5px;opacity:.75;margin-top:4px">Gate on the left</div>
+          </div>
+          <div style="position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600"><span style="width:30px;height:30px;border-radius:50%;background:#fff;color:#0c0c0c;display:grid;place-items:center">➤</span>Directions</div>
+        </div>
+      </div>
+      <div class="c-nav"><b class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></b><b><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b></div>
+      <i class="hb"></i>
+    </div><div class="cap">Collector · Home</div></div>
+
+    <!-- C3 activity -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>7:02</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><div class="c-circ"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></div><div style="font-size:15px;font-weight:700">Activity</div><div class="c-circ">⋯</div></div>
+        <div style="display:flex;gap:8px;margin-top:16px"><span class="c-chip">Today</span><span class="c-chip on">7 days</span><span class="c-chip">30 days</span></div>
+        <div class="c-soft" style="margin-top:14px;padding:16px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>Bins collected</span><span>95%</span></div>
+          <div style="height:8px;border-radius:8px;background:#e6e8ec;margin-top:10px"><i style="display:block;width:95%;height:100%;border-radius:8px;background:#0c0c0c"></i></div>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <div style="flex:1"><div style="font-size:24px;font-weight:700">106</div><div style="font-size:11.5px;color:#777">Collected</div></div>
+            <div style="flex:1"><div style="font-size:24px;font-weight:700">6</div><div style="font-size:11.5px;color:#777">Couldn't</div></div>
+            <div style="flex:1"><div style="font-size:24px;font-weight:700">0</div><div style="font-size:11.5px;color:#777">Waiting</div></div>
+          </div>
+        </div>
+        <div style="font-size:14px;font-weight:700;margin:16px 4px 8px">Today · 9</div>
+        <div class="c-soft" style="padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:8px"><div class="c-circ" style="box-shadow:none;background:#e6f4ec;color:#1d8a4a">✓</div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">Plot 12, Palm Close</div><div style="font-size:11.5px;color:#777">8:41 · 6 m from bin</div></div><span>→</span></div>
+        <div class="c-soft" style="padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:8px"><div class="c-circ" style="box-shadow:none;background:#e6f4ec;color:#1d8a4a">✓</div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">Plot 9, Palm Close</div><div style="font-size:11.5px;color:#777">8:33 · 4 m from bin</div></div><span>→</span></div>
+        <div class="c-soft" style="padding:12px 14px;display:flex;align-items:center;gap:12px"><div class="c-circ" style="box-shadow:none;background:#fdf3dc;color:#a16207">!</div><div style="flex:1"><div style="font-size:13.5px;font-weight:700">House 3, Ikot St.</div><div style="font-size:11.5px;color:#a16207">Gate locked · 8:20</div></div><span>→</span></div>
+      </div><i class="hb"></i>
+    </div><div class="cap">Collector · Activity</div></div>
+
+    <!-- C4 tracking -->
+    <div class="cell"><div class="ph">
+      <div class="sb"><span>9:14</span><i class="isl"></i><span class="ic">▂▄▆ <i class="bat"></i></span></div>
+      <div class="scr">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><div class="c-circ"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></div><div style="font-size:15px;font-weight:700">Collection today</div><div class="c-circ">⋯</div></div>
+        <div style="margin-top:14px;height:210px;border-radius:24px;overflow:hidden;position:relative" data-map="c"></div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px">
+          <div><div class="c-h1" style="font-size:34px">350 m</div><div class="c-sub" style="margin-top:2px">Musa is on the way · about 6 min</div></div>
+          <span class="c-chip" style="background:#e6f4ec;color:#1d8a4a;box-shadow:none"><span class="dot" style="background:#1d8a4a"></span>Live</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <div class="c-soft" style="flex:1;padding:10px;text-align:center"><div style="font-size:16px;font-weight:700">2</div><div style="font-size:10.5px;color:#777">stops before you</div></div>
+          <div class="c-soft" style="flex:1;padding:10px;text-align:center"><div style="font-size:16px;font-weight:700">7:10</div><div style="font-size:10.5px;color:#777">round started</div></div>
+          <div class="c-soft" style="flex:1;padding:10px;text-align:center"><div style="font-size:16px;font-weight:700">~9:20</div><div style="font-size:10.5px;color:#777">expected</div></div>
+        </div>
+        <div class="c-btn" style="margin-top:auto;margin-bottom:30px">Notify me when collected <span class="k">🔔</span></div>
+      </div><i class="hb"></i>
+    </div><div class="cap">Household · Collector tracking</div></div>
+
+    <!-- C wide -->
+    <div class="cell"><div class="wide" style="background:linear-gradient(180deg,#f7f8fa,#eef0f3)">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div style="flex:1;padding:50px 34px 0">
+        <div class="c-h1" style="font-size:34px">Create your<br>account</div>
+        <div class="c-sub" style="max-width:240px">Use your own email. An admin approves you.</div>
+        <div style="display:flex;gap:8px;margin-top:18px"><span class="c-chip"><span class="dot" style="background:#1d8a4a"></span>Works offline</span><span class="c-chip"><span class="dot" style="background:var(--o)"></span>Admin approves</span></div>
+        <div style="margin-top:22px;height:140px;border-radius:20px;background:url(gate.jpg) center/cover"></div>
+      </div>
+      <div class="c-soft" style="flex:1;margin:44px 24px 24px 0;padding:24px">
+        <div class="c-in" style="height:42px;box-shadow:0 0 0 1.5px #0c0c0c">Amina Bello</div>
+        <div class="c-in" style="height:42px;margin-top:10px;background:#f4f5f7;box-shadow:none">Phone number</div>
+        <div class="c-in" style="height:42px;margin-top:10px;background:#f4f5f7;box-shadow:none">Email</div>
+        <div class="c-btn" style="margin-top:22px;height:46px;font-size:14px">Create account <span class="k" style="width:34px;height:34px">→</span></div>
+      </div>
+    </div><div class="cap">Laptop / tablet · fills the whole window</div></div>
+  </div>
+</section>
+
+<div style="height:60px"></div>
+
+<script>
+/* One simple street map, drawn in each option's colours: blocks, roads, the collector's path, the collector (pulsing) and your house. */
+const THEMES = {
+  a: {bg:'#ECECE8', block:'#FFFFFF', blockSide:'#D9D9D4', road:'#F7F7F4', water:'#9FD0E6', path:'#E88A4B', me:'#111', meRing:'#111', home:'#D34E15', iso:true},
+  b: {bg:'#1d2a22', block:'#2a3a30', blockSide:'#16211a', road:'#34463a', water:'#163a40', path:'#D34E15', me:'#fff', meRing:'#D34E15', home:'#fff', iso:true},
+  c: {bg:'#E7EAEE', block:'#FFFFFF', blockSide:'#D3D8DF', road:'#F5F6F8', water:'#cfe0ea', path:'#0c0c0c', me:'#063B19', meRing:'#1d8a4a', home:'#D34E15', iso:false},
+}
+function rnd(s){return()=>{s=(s*9301+49297)%233280;return s/233280}}
+document.querySelectorAll('[data-map]').forEach(el=>{
+  const t=THEMES[el.dataset.map], r=rnd(7), W=300, H=el.clientHeight||640
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="${t.bg}"/>`
+  s+=`<path d="M-10 ${H*0.15} C 40 ${H*0.2}, 30 ${H*0.45}, -10 ${H*0.55} Z" fill="${t.water}"/>`
+  for(let y=-10;y<H;y+=46){for(let x=-10;x<W;x+=52){
+    const w=34+r()*8,h=28+r()*8,dx=x+(r()*6),dy=y+(r()*6),z=t.iso?4+r()*14:0
+    if(z) s+=`<rect x="${dx+3}" y="${dy+3}" width="${w}" height="${h}" rx="5" fill="${t.blockSide}"/>`
+    s+=`<rect x="${dx}" y="${dy-z*0.4}" width="${w}" height="${h}" rx="5" fill="${t.block}"/>`
+  }}
+  const yA=H*(el.dataset.map==='b'?0.3:0.4), yB=H*(el.dataset.map==='b'?0.44:0.72)
+  s+=`<path d="M40 ${yA} L40 ${yB} L ${W*0.62} ${yB} L ${W*0.62} ${yB-30}" fill="none" stroke="${t.path}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+  s+=`<path d="M ${W*0.62} ${yB-30} L ${W*0.62} ${yA-20} L ${W*0.76} ${yA-20}" fill="none" stroke="${t.path}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8"/>`
+  s+=`<circle cx="${W*0.62}" cy="${yB-30}" r="10" fill="${t.meRing}" class="pulse" opacity=".5"/>`
+  s+=`<circle cx="${W*0.62}" cy="${yB-30}" r="9" fill="${t.me}" stroke="${t.bg==='#1d2a22'?'#D34E15':'#fff'}" stroke-width="3"/>`
+  s+=`<g transform="translate(${W*0.76} ${yA-20})"><path d="M0 0 C -14 -16, -12 -32, 0 -32 C 12 -32, 14 -16, 0 0 Z" fill="${t.home}"/><circle cx="0" cy="-20" r="5" fill="${t.bg==='#1d2a22'?'#1d2a22':'#fff'}"/></g>`
+  s+=`<g transform="translate(${W*0.76-28} ${yA-62})"><rect width="56" height="20" rx="10" fill="${t.bg==='#1d2a22'?'#ffffffdd':'#111'}"/><text x="28" y="14" font-family="Urbanist" font-size="10.5" font-weight="700" text-anchor="middle" fill="${t.bg==='#1d2a22'?'#111':'#fff'}">Your house</text></g>`
+  el.innerHTML=s+'</svg>'
+})
+</script>
+</body>
+</html>

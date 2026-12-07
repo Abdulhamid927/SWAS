@@ -117,3 +117,13 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .swas-sheet, .swas-fade, .swas-screen, .swas-pop,
   .swas-auth-img, .swas-auth-card, .swas-tick path, .swas-pulse { animation: none; }
 }
+
+/* The collector on the live map: a green dot with a soft pulse (still for people who ask for less motion) */
+.swas-live { position: relative; width: 44px; height: 44px; }
+.swas-live b { position: absolute; inset: 11px; border-radius: 999px; background: var(--color-brand); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgb(0 0 0 / 0.35); }
+.swas-live span { position: absolute; inset: 0; border-radius: 999px; background: rgb(6 59 25 / 0.25); animation: swas-pulse 2s ease-out infinite; }
+@keyframes swas-pulse { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+/* The little "Live" dot on cards */
+.swas-blink { animation: swas-blink 1.4s ease-in-out infinite; }
+@keyframes swas-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .swas-live span, .swas-blink { animation: none; } }

@@ -43,7 +43,9 @@ function Photos({ photos, at }: { photos: { src?: string; pos?: string }[]; at: 
           <img key={n} src={p.src} alt="" draggable={false} style={{ objectPosition: p.pos ?? '50% 50%' }} className={cx('absolute inset-0 size-full object-cover transition-[opacity,transform] duration-700 ease-out', n === at ? 'scale-100 opacity-100' : 'scale-105 opacity-0')} />
         ) : null,
       )}
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(7_18_12/0.6)_0%,rgb(7_18_12/0.05)_22%,rgb(7_18_12/0.15)_42%,rgb(7_18_12/0.9)_64%,#07120c_80%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(7_18_12/0.6)_0%,rgb(7_18_12/0.05)_22%,rgb(7_18_12/0.15)_42%,rgb(7_18_12/0.9)_64%,#07120c_80%)] md:hidden" />
+      {/* Tablet and laptop: the photo fills the window, darker on the right where the words sit */}
+      <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgb(7_18_12/0.15)_25%,rgb(7_18_12/0.88)_62%),linear-gradient(180deg,rgb(7_18_12/0.5),transparent_25%)] md:block" />
     </div>
   )
 }
@@ -69,10 +71,10 @@ export function SwipePages({ pages, onDone, doneLabel = 'Continue' }: { pages: P
   const p = pages[i]
 
   return (
-    <div className="relative mx-auto flex swas-h-screen w-full max-w-[440px] touch-pan-y flex-col overflow-hidden bg-[#07120c] text-white select-none" onPointerDown={onDown} onPointerUp={onUp}>
+    <div className="relative flex swas-h-screen w-full touch-pan-y flex-col overflow-hidden bg-[#07120c] text-white select-none" onPointerDown={onDown} onPointerUp={onUp}>
       <Photos photos={pages.map((x) => ({ src: x.photo, pos: x.pos }))} at={i} />
 
-      <div className="relative z-10 flex items-center justify-between px-5 pt-[max(14px,env(safe-area-inset-top))]">
+      <div className="relative z-10 flex items-center justify-between px-5 pt-[max(14px,env(safe-area-inset-top))] md:px-10 md:pt-8">
         <Brand />
         <button type="button" onClick={onDone} className="h-10 rounded-full px-4 text-[14px] font-semibold text-white/90 hover:bg-white/10">
           Skip
@@ -80,7 +82,7 @@ export function SwipePages({ pages, onDone, doneLabel = 'Continue' }: { pages: P
       </div>
 
       {/* The app moment for this page, floating on the photo */}
-      <div className="relative z-10 flex flex-1 items-center justify-center px-5">
+      <div className="relative z-10 mx-auto flex w-full max-w-[440px] flex-1 items-center justify-center px-5 md:absolute md:inset-y-0 md:left-[8vw] md:max-w-[380px]">
         {p.card && (
           <div key={i} className="swas-moment w-full max-w-[340px]">
             <div className="swas-float">{p.card}</div>
@@ -88,7 +90,7 @@ export function SwipePages({ pages, onDone, doneLabel = 'Continue' }: { pages: P
         )}
       </div>
 
-      <div className="relative z-10 px-6 pb-[max(22px,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 mx-auto w-full max-w-[440px] px-6 pb-[max(22px,env(safe-area-inset-bottom))] md:mt-auto md:mr-[8vw] md:mb-auto md:max-w-[420px] md:pb-0">
         <div key={i} className="swas-words">
           <p className="text-[14px] font-semibold text-[#ff7a3d]">{p.eyebrow}</p>
           <h1 className="mt-2 text-[30px] leading-[1.08] font-semibold tracking-[-0.035em] text-balance">{p.title}</h1>
@@ -121,12 +123,12 @@ function Dots({ n, at, onPick }: { n: number; at: number; onPick: (i: number) =>
 /** One still page on a photo: the sign-in choices */
 export function PhotoPage({ photo, pos, children }: { photo: string; pos?: string; children: ReactNode }) {
   return (
-    <div className="swas-screen relative mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col overflow-hidden bg-[#07120c] text-white">
+    <div className="swas-screen relative flex swas-min-h-screen w-full flex-col overflow-hidden bg-[#07120c] text-white">
       <Photos photos={[{ src: photo, pos }]} at={0} />
-      <div className="relative z-10 px-5 pt-[max(14px,env(safe-area-inset-top))]">
+      <div className="relative z-10 px-5 pt-[max(14px,env(safe-area-inset-top))] md:px-10 md:pt-8">
         <Brand />
       </div>
-      <div className="relative z-10 mt-auto px-6 pb-[max(22px,env(safe-area-inset-bottom))] text-center">{children}</div>
+      <div className="relative z-10 mx-auto mt-auto w-full max-w-[440px] px-6 pb-[max(22px,env(safe-area-inset-bottom))] text-center md:mr-[8vw] md:mb-auto md:max-w-[400px] md:pb-0 md:text-left">{children}</div>
     </div>
   )
 }

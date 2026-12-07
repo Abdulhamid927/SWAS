@@ -10,6 +10,7 @@ import { ReportsPage } from './screens/Reports'
 import { Shell } from './screens/Shell'
 import { SignIn } from './screens/SignIn'
 import { SignUp } from './screens/SignUp'
+import { TrackPage } from './screens/Track'
 
 /** Check the saved sign-in when the app opens, and keep the name fresh. Offline: keep it as it is. */
 async function checkSession() {
@@ -28,6 +29,8 @@ function Signed({ route }: { route: Route }) {
   switch (route.page) {
     case 'pickups':
       return <PickupsScreen />
+    case 'track':
+      return <TrackPage />
     // One component for both, so on a computer the list stays loaded beside the open report
     case 'reports':
       return <ReportsPage id={null} />

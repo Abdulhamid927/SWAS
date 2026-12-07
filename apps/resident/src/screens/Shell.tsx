@@ -6,6 +6,7 @@ import { signOut, useNoHome, useSession } from '../api'
 import { go, navFor, type Route } from '../route'
 import { Face, PictureActions } from '../MyPicture'
 import { Button, ErrorNote, Logo, cx } from '../ui'
+import { TrackToast } from './Track'
 
 const TABS = [
   { page: 'home', label: 'Home', icon: Home },
@@ -34,11 +35,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   return (
     <>
       <SideMenu active={active} />
+      <TrackToast />
       {/* Clipped sideways: the screen slides in from 14 px to the right, which must not make the page scroll sideways */}
       <div className="lg:overflow-x-clip lg:pl-[248px]">
         <div className="swas-screen mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(92px+env(safe-area-inset-bottom))] min-[360px]:px-5 lg:max-w-[1200px] lg:px-10 lg:pt-10 lg:pb-12">{children}</div>
       </div>
-      {route.page !== 'new-report' && (
+      {route.page !== 'new-report' && route.page !== 'track' && (
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         <div className="mx-auto flex h-[72px] max-w-[440px]">
           {TABS.map(({ page, label, icon: Icon }) => (

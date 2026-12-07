@@ -1,12 +1,13 @@
 /* The signed-in app: bottom tabs (Home, Activity, Scan, Map, Profile) and the scan flow on top */
 import { useEffect, useRef, useState } from 'react'
 import { House, ScanLine, ListChecks, CircleUser, MapPin, CloudUpload, Check, CircleSlash, TriangleAlert, LogOut, Smartphone, RefreshCw, Download, ShieldCheck, Camera, Wifi, WifiOff, Radio } from 'lucide-react'
-import { sendPosition, signOut, fetchHistory, fetchMyPicture, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
+import { sendPosition, signOut, fetchHistory, uploadMyPicture, removeMyPicture, ApiError, type Collector } from '../api'
 import { squarePicture } from '../square'
 import { useStore, startAutoSync, waitingCount, syncNow, clearStore, fmtTime, ago, todayAbujaOf, todayAbuja, APP_VERSION, getState, type Stop, type PickupRecord } from '../store'
 import { watchLocation, useLocation, sharePosition, stopSharingPosition } from '../geo'
 import { useOnline } from '../online'
 import { Home } from './Home'
+import { TopBar, myPictureUrl } from './TopBar'
 import { Scanner, ScanResult, StopDetails } from './Scan'
 import { FixChip, FixPickupSheet, MyFixes } from './Fix'
 import { todaysPickups } from '../today'
@@ -28,8 +29,8 @@ export function SignedIn({ collector }: { collector: Collector }) {
   const [toast, setToast] = useState<{ m: string; tone: 'good' | 'warn' } | null>(null)
   // The status bar takes the page colour, so the app runs right up to the time and battery
   const st = useStore()
-  // The status bar takes the colour of the top of the screen: every tab starts dark green (only Home's loading screen is light)
-  useStatusBar(tab === 'home' && !st.day ? CANVAS : BRAND)
+  // The status bar takes the colour of the top of the screen: light on every tab, dark green on Profile
+  useStatusBar(tab === 'profile' ? BRAND : CANVAS)
 
   useEffect(() => {
     startAutoSync()
@@ -67,30 +68,25 @@ export function SignedIn({ collector }: { collector: Collector }) {
   if (flow?.kind === 'result') return <ScanResult code={flow.code} expect={flow.expect} onScanAgain={() => setFlow({ kind: 'scan', expect: flow.expect })} onDone={finish} />
 
   return (
-    <div className="mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col bg-canvas pb-[calc(104px+env(safe-area-inset-bottom))]">
-      {(tab === 'home' || tab === 'map') && <Home map={tab === 'map'} onMap={(open) => setTab(open ? 'map' : 'home')} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} />}
-      {tab === 'activity' && <Activity onSaved={(m) => setToast({ m, tone: 'good' })} />}
+    <div className="mx-auto flex swas-min-h-screen w-full max-w-[440px] flex-col bg-canvas pb-[calc(104px+env(safe-area-inset-bottom))] md:max-w-[560px]">
+      {(tab === 'home' || tab === 'map') && <Home map={tab === 'map'} onMap={(open) => setTab(open ? 'map' : 'home')} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onDetails={setDetails} onProfile={() => setTab('profile')} />}
+      {tab === 'activity' && <Activity name={collector.name} onProfile={() => setTab('profile')} onSaved={(m) => setToast({ m, tone: 'good' })} />}
       {tab === 'profile' && <Profile collector={collector} />}
 
       <StopDetails stop={details} onClose={() => setDetails(null)} onScan={(s) => (setDetails(null), setFlow({ kind: 'scan', expect: s }))} onSaved={(m) => finish(m, 'warn')} />
       <Toast message={toast?.m ?? null} tone={toast?.tone} onDone={() => setToast(null)} />
 
-      {/* Bottom tabs: a white bar with a notch; Scan sits in the notch, clear of the other icons */}
-      <nav className="swas-tabbar fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[440px]" aria-label="Main">
-        <div className="swas-notch bg-surface pb-[env(safe-area-inset-bottom)]">
-          <div className="grid h-[64px] grid-cols-[1fr_1fr_88px_1fr_1fr] items-stretch px-1">
-            <TabBtn icon={House} label="Home" on={tab === 'home'} onClick={() => setTab('home')} />
-            <TabBtn icon={ListChecks} label="Activity" on={tab === 'activity'} onClick={() => setTab('activity')} badge={waitingCount(st)} />
-            <button type="button" onClick={() => setFlow({ kind: 'scan' })} className="flex flex-col items-center justify-end pb-2 text-[11px] font-bold text-accent">
-              Scan
-            </button>
-            <TabBtn icon={MapPin} label="Map" on={tab === 'map'} onClick={() => setTab('map')} />
-            <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
-          </div>
+      {/* Bottom tabs: a see-through frosted pill. One colour: the green Scan button in the middle; the tab you're on is a green icon with a dot. */}
+      <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-[max(14px,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
+        <div className="swas-glassbar pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
+          <TabBtn icon={House} label="Home" on={tab === 'home'} onClick={() => setTab('home')} />
+          <TabBtn icon={ListChecks} label="Activity" on={tab === 'activity'} onClick={() => setTab('activity')} badge={waitingCount(st)} />
+          <button type="button" onClick={() => setFlow({ kind: 'scan' })} aria-label="Scan a bin" className="mx-1 grid size-14 place-items-center rounded-full bg-brand text-white shadow-[0_8px_18px_-6px_rgb(6_59_25/0.7)] transition-transform active:scale-95">
+            <ScanLine className="size-6" />
+          </button>
+          <TabBtn icon={MapPin} label="Map" on={tab === 'map'} onClick={() => setTab('map')} />
+          <TabBtn icon={CircleUser} label="Profile" on={tab === 'profile'} onClick={() => setTab('profile')} />
         </div>
-        <button type="button" onClick={() => setFlow({ kind: 'scan' })} aria-label="Scan a bin" className="swas-fab swas-fab-center absolute top-0 left-1/2 grid size-[62px] place-items-center rounded-full text-white">
-          <ScanLine className="size-[27px]" />
-        </button>
       </nav>
     </div>
   )
@@ -98,19 +94,16 @@ export function SignedIn({ collector }: { collector: Collector }) {
 
 function TabBtn({ icon: Icon, label, on, onClick, badge }: { icon: typeof House; label: string; on: boolean; onClick: () => void; badge?: number }) {
   return (
-    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} className={cx('relative flex h-full w-full flex-col items-center justify-center gap-1 pt-1 text-[11px] font-semibold transition-colors', on ? 'text-brand' : 'text-ink-3')}>
-      {on && <span className="absolute top-2 h-[3px] w-[18px] rounded-full bg-accent" />}
-      <span className="relative">
-        <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} />
-        {!!badge && <span className="absolute -top-1.5 left-3 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white ring-2 ring-surface">{badge}</span>}
-      </span>
-      {label}
+    <button type="button" onClick={onClick} aria-label={label} aria-current={on ? 'page' : undefined} className={cx('relative grid size-12 place-items-center rounded-full transition-colors', on ? 'text-brand' : 'text-[#7c877f] active:bg-white/60')}>
+      <Icon className="size-[22px]" strokeWidth={on ? 2.3 : 1.8} />
+      {on && <span className="absolute bottom-1 size-[5px] rounded-full bg-brand" />}
+      {!!badge && <span className="absolute top-1.5 right-1 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">{badge}</span>}
     </button>
   )
 }
 
 /* ---------------- Activity: what this phone recorded, and whether it reached the server ---------------- */
-function Activity({ onSaved }: { onSaved: (m: string) => void }) {
+function Activity({ name, onProfile, onSaved }: { name: string; onProfile: () => void; onSaved: (m: string) => void }) {
   const st = useStore()
   const online = useOnline()
   const [fixing, setFixing] = useState<PickupRecord | null>(null)
@@ -162,30 +155,25 @@ function Activity({ onSaved }: { onSaved: (m: string) => void }) {
   const period = PERIODS.find((p) => p.days === days)!
   return (
     <div className="flex flex-col gap-5 px-4 pb-6">
-      <DarkTop eyebrow={period.eyebrow} title="Activity">
-        <div role="tablist" aria-label="Show pickups from" className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-white/10 p-1 ring-1 ring-white/10">
-          {PERIODS.map((p) => (
-            <button
-              key={p.days}
-              type="button"
-              role="tab"
-              aria-selected={p.days === days}
-              onClick={() => choose(p.days)}
-              className={cx('h-9 rounded-full text-[13px] font-semibold transition-colors', p.days === days ? 'bg-white text-brand' : 'text-white/75')}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="mt-5 flex items-end gap-3">
-          <b className="text-[56px] leading-[0.85] font-semibold tracking-[-0.05em] tabular-nums">{collected}</b>
-          <span className="pb-0.5 text-[16px] leading-tight font-medium">
-            {collected === 1 ? 'pickup' : 'pickups'} collected
-            <span className="block text-[13px] font-normal text-white/60">{skipped ? `${skipped} couldn’t collect` : 'none missed'}</span>
-          </span>
-        </div>
-        <SyncPill waiting={waiting} />
-      </DarkTop>
+      <div className="-mb-1 pt-[max(12px,env(safe-area-inset-top))]">
+        <TopBar title="Activity" name={name} onProfile={onProfile} />
+      </div>
+      <h2 className="px-1 text-[28px] leading-[1.12] font-medium tracking-[-0.03em]">
+        <span className="tabular-nums">{collected}</span> {collected === 1 ? 'pickup' : 'pickups'}
+        <span className="block text-ink-3">{days === 1 ? 'collected today.' : `in the ${period.eyebrow.toLowerCase()}.`}</span>
+      </h2>
+      <div role="tablist" aria-label="Show pickups from" className="-mt-1 grid grid-cols-3 gap-1 rounded-full bg-surface p-1">
+        {PERIODS.map((p) => (
+          <button key={p.days} type="button" role="tab" aria-selected={p.days === days} onClick={() => choose(p.days)} className={cx('h-10 rounded-full text-[13px] font-bold transition-colors', p.days === days ? 'bg-brand text-white' : 'text-ink-2')}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="-mt-1 flex gap-2">
+        <span className="rounded-full bg-good-50 px-3 py-1.5 text-[12px] font-bold text-good">{collected} collected</span>
+        <span className={cx('rounded-full px-3 py-1.5 text-[12px] font-bold', skipped ? 'bg-warn-50 text-warn' : 'bg-surface text-ink-2')}>{skipped ? `${skipped} couldn’t collect` : 'none missed'}</span>
+      </div>
+      <SyncPill waiting={waiting} />
       {days !== 1 && !server && (
         <p className="-mb-2 px-1 text-[13px] text-ink-2">
           {online ? (loading ? 'Loading your pickups…' : 'Couldn’t load older pickups. Showing what this phone has.') : `Offline. Showing pickups saved on this phone; connect to see all ${days} days.`}
@@ -215,18 +203,6 @@ function readPeriod(): Period {
   }
 }
 
-/* The dark green top shared by Activity (same as Home's) */
-function DarkTop({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
-  return (
-    <section className="swas-hero relative -mx-4 overflow-hidden rounded-b-[30px] px-5 pt-[max(28px,calc(env(safe-area-inset-top)+20px))] pb-6 text-white">
-      <div className="relative z-[1]">
-        <p className="text-[13px] text-white/65">{eyebrow}</p>
-        <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.03em]">{title}</h1>
-        {children}
-      </div>
-    </section>
-  )
-}
 
 /* Sending status in one line, with Sync now always at hand */
 function SyncPill({ waiting }: { waiting: number }) {
@@ -234,13 +210,13 @@ function SyncPill({ waiting }: { waiting: number }) {
   const online = useOnline()
   const text = !online ? (waiting ? `Offline · ${waiting} saved on this phone` : 'Offline · pickups are saved here') : waiting ? `${waiting} waiting to send` : 'Everything sent'
   return (
-    <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white/10 py-2 pr-2 pl-3 ring-1 ring-white/10">
-      <span className={cx('size-2.5 shrink-0 rounded-full', !online ? 'bg-[#ffd27a]' : waiting ? 'bg-[#ff8a4f]' : 'bg-[#7dffa8]')} />
+    <div className="flex items-center gap-3 rounded-[22px] bg-surface py-2 pr-2 pl-3.5">
+      <span className={cx('size-2.5 shrink-0 rounded-full', !online ? 'bg-[#e0b040]' : waiting ? 'bg-accent' : 'bg-good')} />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block text-[14px] font-semibold">{text}</span>
-        <span className="block truncate text-[12px] text-white/60">{st.lastError ? st.lastError : `Checked ${ago(st.lastCheck).toLowerCase()} · sends by itself`}</span>
+        <span className="block truncate text-[12px] text-ink-2">{st.lastError ? st.lastError : `Checked ${ago(st.lastCheck).toLowerCase()} · sends by itself`}</span>
       </span>
-      <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-brand disabled:opacity-50">
+      <button type="button" onClick={() => void syncNow()} disabled={!online || st.syncing} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white disabled:opacity-50">
         <RefreshCw className={cx('size-4', st.syncing && 'animate-spin')} /> {st.syncing ? 'Syncing' : 'Sync now'}
       </button>
     </div>
@@ -253,7 +229,7 @@ function List({ title, rows, empty, onFix }: { title: string; rows: PickupRecord
     <section>
       <h2 className="px-1 pb-2 text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
       {rows.length ? (
-        <ul className="overflow-hidden rounded-card bg-surface shadow-card">
+        <ul className="overflow-hidden rounded-[22px] bg-surface">
           {rows.map((r) => {
             const skip = !!r.notCollectedReason
             // The server's verdict when it has one; otherwise the phone's best guess
@@ -321,16 +297,13 @@ function Profile({ collector }: { collector: Collector }) {
   const fileRef = useRef<HTMLInputElement>(null)
   // Own picture, fetched with the sign-in token (an <img> can't send it). Offline: initials stay.
   const loadPic = async () => {
-    const b = await fetchMyPicture()
-    setPic((old) => {
-      if (old) URL.revokeObjectURL(old)
-      return b ? URL.createObjectURL(b) : null
-    })
+    // Shared with the small picture in the top bar
+    const u = await myPictureUrl(true)
+    setPic(u)
   }
   useEffect(() => {
     void loadPic()
   }, [])
-  useEffect(() => () => setPic((old) => (old && URL.revokeObjectURL(old), null)), [])
   const change = async (file?: File) => {
     if (fileRef.current) fileRef.current.value = ''
     if (!file) return

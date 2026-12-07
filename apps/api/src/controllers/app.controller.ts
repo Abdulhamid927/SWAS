@@ -17,6 +17,7 @@ import { PictureUpload, removeFace, setFace } from '../faces'
 import { checkPhoto, savePhoto } from '../photos'
 import { recordSignIn } from '../signins'
 import { localDate, parse, startOfLocal } from '../lib'
+import { later, pushAfterPosition, pushAfterScans } from '../push'
 import { NO_LABEL_REASON, SyncBody, runSync } from '../sync'
 import { DISPUTE_UPHELD } from '../residents'
 
@@ -150,6 +151,7 @@ export class AppController {
     const me = collectorOf(req)
     const r = await runSync(this.db, this.cfg, me, parse(SyncBody, body))
     const a = r.accepted
+    later('sync', pushAfterScans(this.db, me, a.scans))
     const parts = [[a.properties.length, 'household'], [a.bins.length, 'bin'], [a.scans.length, 'scan'], [a.reports.length, 'report'], [a.resolutions.length, 'report closed'], [a.jobsDone.length, 'office job done'], [a.corrections.length, 'correction']]
       .filter(([n]) => (n as number) > 0)
       .map(([n, w]) => `${n} ${w}${n === 1 || String(w).endsWith('closed') || String(w).endsWith('done') ? '' : 's'}`)
@@ -226,6 +228,7 @@ export class AppController {
     if (last && Math.abs(at.getTime() - new Date(last.at).getTime()) < 10_000) return { ok: true, skipped: true }
     await this.db.query('insert into positions (collector_id, at, lat, lng, accuracy) values ($1, $2, $3, $4, $5)', [me.id, at, p.lat, p.lng, p.accuracy ?? null])
     await this.db.query('update collectors set last_seen_at = now() where id = $1', [me.id])
+    later('position', pushAfterPosition(this.db, me, [p.lat, p.lng]))
     return { ok: true }
   }
 }
