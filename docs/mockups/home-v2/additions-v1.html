@@ -1,0 +1,459 @@
+<title>SWAS Home Additions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: the live swaswaste.com look (Urbanist, SWAS green, orange accent, pale canvas), one band per new section, stacked in page order. Single light look, like the site. */
+:root{
+  --brand:#063b19; --brand-700:#13602f; --brand-100:#dde9e0; --brand-50:#eef4ef;
+  --accent:#d34e15; --canvas:#f1f3ef; --line:#e3e6e0; --paper:#ffffff;
+  --ink:#121714; --ink-2:#545c57; --ink-3:#8a918c; --night:#07130b; --on-dark:#ffffff; --on-dark-2:rgba(255,255,255,.72);
+  --plastic:#f2b705; --paper-bin:#1f5fd1; --food:#7cc242; --general:#3c4046;
+  --font:'Urbanist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img,video{max-width:100%;display:block}
+h1,h2,h3{margin:0;letter-spacing:-.02em;text-wrap:balance;font-weight:700}
+p{margin:0;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.band{padding-block:88px}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.h2{font-size:clamp(34px,5vw,60px);line-height:1.02}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--ink-2);max-width:60ch}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.btn-accent{background:var(--accent);color:#fff}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.review{background:var(--night);color:var(--on-dark);padding-block:28px}
+.review .wrap{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:flex-end;justify-content:space-between}
+.review h1{font-size:clamp(26px,3.4vw,38px)}
+.review p{color:var(--on-dark-2);max-width:62ch;margin-top:8px;font-size:15px}
+.jump{display:flex;flex-wrap:wrap;gap:8px}
+.jump a{color:var(--on-dark);text-decoration:none;font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.jump a:hover{background:rgba(255,255,255,.1)}
+.where{display:inline-block;margin-bottom:18px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:6px 10px;border-radius:6px;background:var(--canvas)}
+.dark .where{background:rgba(255,255,255,.08);color:var(--on-dark-2)}
+
+.week{background:var(--canvas)}
+.week .where{background:#fff}
+.week-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:44px;align-items:center;margin-top:36px}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:28px}
+.days button{font:inherit;font-size:14px;font-weight:700;padding:8px 13px;border-radius:999px;border:0;background:#fff;color:var(--ink-2);cursor:pointer}
+.days button[aria-selected="true"]{background:var(--brand);color:#fff}
+.dayname{font-size:clamp(54px,7vw,92px);font-weight:800;line-height:.95;letter-spacing:-.04em}
+.daytitle{font-size:clamp(22px,2.4vw,30px);font-weight:700;margin-top:14px}
+.daytext{margin-top:12px;font-size:18px;color:var(--ink-2);max-width:46ch;min-height:4.8em}
+.meter{display:flex;gap:5px;margin-top:22px;max-width:360px}
+.meter i{flex:1;height:8px;border-radius:8px;background:var(--line);transition:background .4s}
+.meter i.on{background:var(--mc,#e0a106)}
+.waitline{margin-top:10px;font-size:14px;font-weight:700;color:var(--ink-3)}
+.week-pic{position:relative;aspect-ratio:4/3;border-radius:28px;overflow:hidden;background:#d9ddd5}
+.week-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);transition:opacity .7s,transform 4s ease-out}
+.week-pic img.on{opacity:1;transform:scale(1)}
+.stamp{position:absolute;left:20px;bottom:20px;padding:10px 16px;border-radius:999px;background:rgba(18,23,20,.72);color:#fff;font-weight:700;font-size:15px;backdrop-filter:blur(6px);transition:opacity .4s}
+.okcard{position:absolute;left:20px;right:20px;bottom:20px;display:flex;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5);transition:opacity .4s,transform .4s}
+.okcard .tick{flex:none;width:40px;height:40px;border-radius:99px;background:#1d8a4a;display:grid;place-items:center}
+.okcard b{display:block;font-size:16px}.okcard small{color:var(--ink-2);font-size:14px}
+.note{margin-top:22px;font-size:14px;color:var(--ink-3)}
+
+.ba-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:30px 0 18px}
+.ba-tabs button{font:inherit;font-weight:700;font-size:15px;padding:10px 16px;border-radius:999px;border:0;background:var(--canvas);color:var(--ink-2);cursor:pointer}
+.ba-tabs button[aria-selected="true"]{background:var(--brand);color:#fff}
+.ba{--p:50%;position:relative;aspect-ratio:1376/768;max-width:100%;border-radius:28px;overflow:hidden;user-select:none;touch-action:pan-y;cursor:ew-resize;background:#ccc}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ba .before{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.ba .rule{position:absolute;top:0;bottom:0;left:var(--p);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.35)}
+.ba .knob{position:absolute;top:50%;left:var(--p);width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:99px;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px -8px rgba(0,0,0,.5);border:0;cursor:ew-resize}
+.ba .tag{position:absolute;top:18px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;color:#fff}
+.ba .tag.l{left:18px;background:rgba(18,23,20,.7)}
+.ba .tag.r{right:18px;background:var(--brand)}
+.ba-cap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:16px;color:var(--ink-2);font-size:16px}
+.ba-cap > span{min-width:0}
+.ba-cap b{color:var(--ink)}
+
+.film{background:var(--night);color:var(--on-dark)}
+.film .lead{color:var(--on-dark-2)}
+.film .eyebrow{color:#7dffa8}
+.screen{position:relative;aspect-ratio:16/9;max-width:100%;border-radius:24px;overflow:hidden;margin-top:40px;background:#000;box-shadow:0 60px 120px -50px rgba(0,0,0,.9)}
+.shot{position:absolute;inset:0;opacity:0;transition:opacity .8s}
+.shot.on{opacity:1}
+.shot img,.shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot.kb.on img{animation:kb 6s ease-out forwards}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.1)}}
+.grade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 28%,transparent 62%,rgba(0,0,0,.55));pointer-events:none}
+.time{position:absolute;left:4%;top:6%;font-weight:700;font-size:clamp(13px,1.5vw,18px);letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.time i{width:9px;height:9px;border-radius:9px;background:#7dffa8;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(125,255,168,.6)}100%{box-shadow:0 0 0 12px rgba(125,255,168,0)}}
+.ui{position:absolute;opacity:0;transform:translateY(14px) scale(.97);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.ui.on{opacity:1;transform:none}
+.track{right:4%;bottom:7%;width:min(340px,42%);background:rgba(6,59,25,.92);border-radius:20px;padding:16px 18px;backdrop-filter:blur(8px)}
+.track small{font-size:12px;font-weight:700;letter-spacing:.06em;color:#7dffa8}
+.track b{display:block;font-size:clamp(20px,2.6vw,32px);margin-top:4px;font-variant-numeric:tabular-nums}
+.track span{font-size:13px;color:var(--on-dark-2)}
+.track .bar{height:5px;border-radius:5px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}
+.track .bar i{display:block;height:100%;width:var(--w,30%);background:var(--accent);border-radius:5px}
+.push{left:50%;top:6%;width:min(420px,56%);transform:translate(-50%,14px) scale(.97);background:rgba(250,250,248,.96);color:var(--ink);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.push.on{transform:translate(-50%,0)}
+.push .ap{flex:none;width:38px;height:38px;border-radius:10px;background:var(--brand);display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+.push small{font-size:11px;color:var(--ink-3);font-weight:700}
+.push b{display:block;font-size:15px}
+.push span{font-size:13px;color:var(--ink-2)}
+.done{left:4%;bottom:7%;background:#fff;color:var(--ink);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center;width:min(380px,48%)}
+.done .tick{flex:none;width:42px;height:42px;border-radius:99px;background:#1d8a4a;display:grid;place-items:center}
+.done b{display:block;font-size:17px}.done span{font-size:13px;color:var(--ink-2)}
+.endcard{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:var(--brand);opacity:0;transition:opacity .8s;padding:16px}
+.endcard.on{opacity:1}
+.endcard h3{font-size:clamp(26px,4.6vw,56px);line-height:1.05}
+.endcard p{color:var(--on-dark-2);margin-top:12px;font-size:clamp(14px,1.5vw,18px)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.step{padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.05);transition:background .4s}
+.step.on{background:rgba(125,255,168,.12)}
+.step b{display:block;font-size:15px}.step span{font-size:13.5px;color:var(--on-dark-2)}
+.step em{font-style:normal;font-size:12px;font-weight:700;color:#7dffa8}
+.progress{height:3px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:14px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:#7dffa8}
+
+.goal-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:48px;align-items:start}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:34px}
+.g{background:var(--canvas);border-radius:22px;padding:24px}
+.g .ic{width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center}
+.g h3{font-size:22px;margin-top:18px}
+.g p{color:var(--ink-2);margin-top:8px;font-size:15.5px}
+.goal-pic{position:relative;border-radius:28px;overflow:hidden;aspect-ratio:3/4;max-width:100%}
+.goal-pic img{width:100%;height:100%;object-fit:cover}
+.goal-pic .cap{position:absolute;left:18px;right:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:18px;padding:16px 18px;font-size:15px;color:var(--ink-2)}
+.goal-pic .cap b{color:var(--ink);display:block;font-size:17px}
+
+.bins{background:var(--canvas)}
+.bins .where{background:#fff}
+.bins-hero{position:relative;border-radius:30px;overflow:hidden;aspect-ratio:1536/1024;max-width:100%;margin-top:36px}
+.bins-hero img{width:100%;height:100%;object-fit:cover}
+.streams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.st{background:#fff;border-radius:20px;padding:18px;border-top:8px solid var(--c)}
+.st b{font-size:18px;display:block}
+.st span{display:block;font-size:14.5px;color:var(--ink-2);margin-top:6px}
+.bins-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:16px;margin-top:16px}
+.panel{background:#fff;border-radius:24px;padding:24px}
+.panel h3{font-size:22px}
+.panel ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.panel li{display:flex;gap:10px;font-size:15.5px;color:var(--ink-2)}
+.panel li::before{content:"";flex:none;width:8px;height:8px;margin-top:8px;border-radius:9px;background:var(--brand-700)}
+.panel.pic{padding:0;overflow:hidden;min-height:240px}
+.panel.pic img{width:100%;height:100%;object-fit:cover}
+
+.ugsi{background:var(--brand);color:var(--on-dark)}
+.ugsi .lead{color:var(--on-dark-2)}
+.ugsi .eyebrow{color:#ffb38e}
+.ugsi-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:end}
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:40px}
+.pl{border-radius:20px;padding:20px;background:rgba(255,255,255,.07)}
+.pl b{font-size:24px;letter-spacing:.02em;display:block}
+.pl span{display:block;color:var(--on-dark-2);margin-top:6px;font-size:15px}
+.pl:nth-child(1) b{color:#7dffa8}.pl:nth-child(2) b{color:#8ec5ff}.pl:nth-child(3) b{color:#ffd166}.pl:nth-child(4) b{color:#ffb38e}
+.mosaic{display:grid;grid-template-columns:1.3fr 1fr 1fr;grid-template-rows:240px 240px;gap:12px;margin-top:40px}
+.mosaic figure{margin:0;border-radius:20px;overflow:hidden;position:relative;min-width:0}
+.mosaic figure:first-child{grid-row:span 2}
+.mosaic img{width:100%;height:100%;object-fit:cover}
+.mosaic figcaption{position:absolute;left:12px;bottom:12px;font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px;background:rgba(7,19,11,.7)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fact{border-radius:20px;padding:20px;background:rgba(255,255,255,.07)}
+.fact b{font-size:44px;font-weight:800;letter-spacing:-.03em;display:block;font-variant-numeric:tabular-nums}
+.fact span{color:var(--on-dark-2);font-size:14.5px}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:40px;padding-top:32px;border-top:1px solid rgba(255,255,255,.14)}
+.mv small{font-size:12px;font-weight:700;letter-spacing:.08em;color:#7dffa8}
+.mv p{font-size:20px;font-weight:600;margin-top:6px}
+
+.ask{background:var(--canvas)}
+.ask .wrap > *{max-width:80ch}
+.ask ol{margin:24px 0 0;padding-left:22px;display:grid;gap:12px;font-size:17px;color:var(--ink-2)}
+.ask b{color:var(--ink)}
+
+@media (max-width:900px){
+  .week-stage,.goal-grid,.ugsi-top{grid-template-columns:minmax(0,1fr)}
+  .streams,.pillars,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bins-row{grid-template-columns:minmax(0,1fr)}
+  .mosaic{grid-template-columns:1fr 1fr;grid-template-rows:220px 160px 160px}
+  .mosaic figure:first-child{grid-column:span 2;grid-row:auto}
+  .mv{grid-template-columns:minmax(0,1fr)}
+  .band{padding-block:64px}
+  .goal-pic{aspect-ratio:4/3}
+}
+@media (max-width:560px){
+  .goals,.facts{grid-template-columns:minmax(0,1fr)}
+  .streams,.pillars{grid-template-columns:minmax(0,1fr)}
+  .track{width:58%;padding:10px 12px}.track b{font-size:17px}.track span{display:none}
+  .done{width:72%;padding:10px 12px}.done span{display:none}
+  .push{width:84%;padding:8px 10px}.push span{display:none}
+  .ba .knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .ba .tag{top:10px;font-size:12px;padding:6px 10px}.ba .tag.l{left:10px}.ba .tag.r{right:10px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<header class="review">
+  <div class="wrap">
+    <div>
+      <h1>New sections for swaswaste.com</h1>
+      <p>Designs for your approval. Nothing is built on the live site yet. Each band below is one new or changed section, in the order it would sit on the home page. Everything moves and can be tried: tap the days, drag the slider, watch the film.</p>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#week">The week</a><a href="#ba">Before and after</a><a href="#film">The film</a><a href="#goal">Our goal</a><a href="#bins">Colour bins</a><a href="#ugsi">UGSI</a><a href="#approve">To approve</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band week" id="week">
+  <div class="wrap">
+    <span class="where">Changed section · replaces "A missed pickup"</span>
+    <div class="eyebrow" data-wlbl>One missed pickup, without SWAS</div>
+    <h2 class="h2" style="margin-top:10px">What one missed pickup<br>does to a street in a week.</h2>
+    <div class="week-stage">
+      <div>
+        <div class="days" role="tablist" aria-label="Day of the week" data-days></div>
+        <div class="dayname" data-dn>Monday</div>
+        <div class="daytitle" data-dt>Bins out, ready.</div>
+        <p class="daytext" data-dx>Collection day. The bins are lined up at the gate with the lids shut, waiting for the truck.</p>
+        <div class="meter" data-meter><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="waitline" data-wait>Collection day</div>
+      </div>
+      <div class="week-pic" data-pics>
+        <img class="on" src="img/bins-kerb-800.jpg" alt="Bins lined up at the kerb, lids shut">
+        <img src="img/bins-row-800.jpg" alt="A row of full bins on a street">
+        <img src="img/bags-piling-800.jpg" alt="Bags piling up beside a bin">
+        <img src="img/waste-roadside-800.jpg" alt="Waste spilling across a roadside">
+        <img src="img/burning-pile-800.jpg" alt="Waste being burned at a roadside">
+        <img src="img/roadside-dump-800.jpg" alt="Waste washed into an open drain">
+        <img src="img/second-pile-800.jpg" alt="A blocked gutter with standing waste">
+        <img src="img/truck-800.jpg" alt="A collection truck on a clean estate road">
+        <span class="stamp" data-stamp style="opacity:0">No record. No one knows.</span>
+        <div class="okcard" data-ok style="opacity:0"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Missed pickup flagged, Tuesday 9:15 am</b><small>Collector sent back. Collected at 2:31 pm the same day.</small></div></div>
+      </div>
+    </div>
+    <p class="note">On the site the days change as you scroll, the way the section works today. Here they also move on by themselves, or tap a day.</p>
+  </div>
+</section>
+
+<section class="band" id="ba">
+  <div class="wrap">
+    <span class="where">New section</span>
+    <div class="eyebrow">Before and after SWAS</div>
+    <h2 class="h2" style="margin-top:10px">Same street. Drag to see the difference.</h2>
+    <div class="ba-tabs" role="tablist" aria-label="Choose a place" data-batabs>
+      <button role="tab" aria-selected="true" data-i="0">The roadside drain</button>
+      <button role="tab" aria-selected="false" data-i="1">Bins at the gate</button>
+      <button role="tab" aria-selected="false" data-i="2">A row on the street</button>
+    </div>
+    <div class="ba" data-ba>
+      <img class="after" data-after src="img/a1-roadside-1200.jpg" alt="After: the verge cleared, with four colour sorting bins">
+      <img class="before" data-before src="img/b1-roadside-1200.jpg" alt="Before: waste heaped beside the road and in the drain">
+      <span class="tag l">Before</span><span class="tag r">After SWAS</span>
+      <span class="rule"></span>
+      <button class="knob" data-knob aria-label="Drag to compare before and after" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="ba-cap"><span data-bacap><b>The roadside drain.</b> Waste dumped where there was no bin, washing into the drain. After: cleared, with sorting bins on a pad.</span><span>The handle starts in the middle. Drag it, or use the arrow keys.</span></div>
+  </div>
+</section>
+
+<section class="band film dark" id="film">
+  <div class="wrap">
+    <span class="where">New section · its own section, separate from UGSI</span>
+    <div class="eyebrow">A collection day</div>
+    <h2 class="h2" style="margin-top:10px">Know when he’s coming.<br>Know when it’s done.</h2>
+    <p class="lead" style="margin-top:16px">Musa starts his round. Amaka sees him on the way, brings her bin out at the right time, and gets a note the moment it’s collected.</p>
+    <div class="screen" data-screen>
+      <div class="shot kb on" data-shot="0"><img src="img/k1-collector-1200.jpg" alt="A collector in green overalls walking down an estate street at sunrise"><video muted playsinline preload="auto" src="film/clip1.mp4"></video></div>
+      <div class="shot kb" data-shot="1"><img src="img/k2-resident-1200.jpg" alt="A woman at her gate reading her phone, hand on her green bin"><video muted playsinline preload="auto" src="film/clip2.mp4"></video></div>
+      <div class="shot kb" data-shot="2"><img src="img/k3-scan-1200.jpg" alt="The collector scanning the label on a green bin at the gate"><video muted playsinline preload="auto" src="film/clip3.mp4"></video></div>
+      <div class="grade"></div>
+      <div class="time"><i></i><span data-clock>6:58 am · Round started</span></div>
+      <div class="ui track" data-ui="track"><small>LIVE · YOUR COLLECTOR</small><b data-dist>900 m away</b><span data-eta>Musa · about 9 min · 4 stops before you</span><div class="bar"><i data-bar></i></div></div>
+      <div class="ui push" data-ui="push"><span class="ap">SW</span><div><small>SWAS · now</small><b>Musa is nearly at your house</b><span>About 2 minutes. Time to bring your bin out.</span></div></div>
+      <div class="ui done" data-ui="done"><span class="tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Collected · 7:42 am</b><span>by Musa · label scanned 4 m from your gate</span></div></div>
+      <div class="endcard" data-end><div><h3>Every pickup, on record.</h3><p>Register your household on swaswaste.com</p></div></div>
+    </div>
+    <div class="progress"><i data-prog></i></div>
+    <div class="steps" data-steps>
+      <div class="step on"><em>6:58 am</em><b>The round starts</b><span>Musa sets off. The app knows his stops.</span></div>
+      <div class="step"><em>7:31 am</em><b>She sees him coming</b><span>How far, how long, stops before hers.</span></div>
+      <div class="step"><em>7:38 am</em><b>Bin out, right on time</b><span>An alert when he’s nearly there.</span></div>
+      <div class="step"><em>7:42 am</em><b>Scanned, on to the next</b><span>Collected, with the time and the place.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="goal">
+  <div class="wrap">
+    <span class="where">New section</span>
+    <div class="goal-grid">
+      <div>
+        <div class="eyebrow">What SWAS is for</div>
+        <h2 class="h2" style="margin-top:10px">A clean city that runs on facts, not guesses.</h2>
+        <p class="lead" style="margin-top:16px">Every scan, report and full bin becomes a record. Together they show where waste builds up, how often it is collected and what goes wrong, so decisions about the city are made on real numbers.</p>
+        <div class="goals">
+          <div class="g"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/></svg></span><h3>Clean streets</h3><p>Every household collected on its day, and a missed pickup fixed the same day.</p></div>
+          <div class="g"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v6M14 11v6"/></svg></span><h3>Waste sorted at source</h3><p>Plastics, paper, food and general waste kept apart, so more of it can be recycled.</p></div>
+          <div class="g"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><h3>Report a full bin</h3><p>Residents flag a full or missed bin from their phone, with a photo and the place.</p></div>
+          <div class="g"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#063b19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><h3>Data for decisions</h3><p>Government sees waste data by area and week, and plans trucks, bins and routes from it.</p></div>
+        </div>
+      </div>
+      <div class="goal-pic"><img src="img/bales-stack-800.jpg" alt="Bales of sorted plastic bottles stacked at a recycling yard"><div class="cap"><b>Sorted waste has a second life.</b>Bales of sorted plastic at a recycling yard in Abuja.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band bins" id="bins">
+  <div class="wrap">
+    <span class="where">New section</span>
+    <div class="eyebrow">The Colour Bin Solution</div>
+    <h2 class="h2" style="margin-top:10px">Sort it right, where people are.</h2>
+    <p class="lead" style="margin-top:16px">Four bins in one station, each with its own colour and opening, placed in schools, markets and estates. People sort their waste as they throw it away, and it stays sorted all the way to collection.</p>
+    <div class="bins-hero"><img src="img/sortbin-school-1600.jpg" alt="Two students using the four-colour sorting station in a school corridor"></div>
+    <div class="streams">
+      <div class="st" style="--c:var(--plastic)"><b>Plastics</b><span>Bottles, sachets and containers. Round opening.</span></div>
+      <div class="st" style="--c:var(--paper-bin)"><b>Paper</b><span>Paper, card and notebooks. Slot opening.</span></div>
+      <div class="st" style="--c:var(--food)"><b>Food and organic</b><span>Food scraps and leaves. Lid with a foot pedal.</span></div>
+      <div class="st" style="--c:var(--general)"><b>General</b><span>Everything else. Push flap.</span></div>
+    </div>
+    <div class="bins-row">
+      <div class="panel"><h3>Built to last outdoors</h3><ul><li>Aluminium frame on lockable castor wheels</li><li>A 60 litre inner bin with handles behind each door</li><li>Non-slip aluminium floor plate</li><li>A QR code on every door</li></ul></div>
+      <div class="panel"><h3>Where it goes</h3><ul><li>Schools, starting with UGSI schools</li><li>Markets and motor parks</li><li>Estates and community centres</li><li>Parks and public offices</li></ul></div>
+      <div class="panel pic"><img src="img/sortbin-detail-800.jpg" alt="Close-ups: the paper door open, the food lid, and a castor wheel"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band ugsi dark" id="ugsi">
+  <div class="wrap">
+    <span class="where">New section</span>
+    <div class="ugsi-top">
+      <div>
+        <div class="eyebrow">UGSI · Urbanice Green Schools Initiative</div>
+        <h2 class="h2" style="margin-top:10px">Clean habits start in school.</h2>
+        <p class="lead" style="margin-top:16px">We visit schools to teach children how waste affects their streets, how to sort it, and why it should never end up on the ground. Our first outreach was at Chalcedony Schools, Kubwa, on 20 November 2026.</p>
+      </div>
+      <div class="facts">
+        <div class="fact"><b>201</b><span>pupils reached</span></div>
+        <div class="fact"><b>2</b><span>schools in Kubwa</span></div>
+        <div class="fact"><b>2</b><span>trees planted</span></div>
+      </div>
+    </div>
+    <div class="pillars">
+      <div class="pl"><b>KNOW</b><span>Understand waste and what it does to the environment.</span></div>
+      <div class="pl"><b>DO</b><span>Sort, reduce, reuse and recycle.</span></div>
+      <div class="pl"><b>OWN</b><span>My waste, my responsibility.</span></div>
+      <div class="pl"><b>SUSTAIN</b><span>A habit for life. Every school plants a tree.</span></div>
+    </div>
+    <div class="mosaic">
+      <figure><img src="img/ugsi-talk-800.jpg" alt="An Urbanice facilitator speaking to rows of students outdoors"><figcaption>Talking waste with the pupils</figcaption></figure>
+      <figure><img src="img/ugsi-class-800.jpg" alt="A full classroom of pupils in orange uniforms listening"><figcaption>A full hall</figcaption></figure>
+      <figure><img src="img/ugsi-pledge-800.jpg" alt="A facilitator holding a sign: UGSI, my waste, my responsibility"><figcaption>My waste, my responsibility</figcaption></figure>
+      <figure><img src="img/ugsi-teach-800.jpg" alt="A facilitator showing pupils how to sort"><figcaption>Learning to sort</figcaption></figure>
+      <figure><img src="img/ugsi-plant-800.jpg" alt="Pupils gathered round as a tree is planted"><figcaption>Planting the school’s tree</figcaption></figure>
+    </div>
+    <div class="mv">
+      <div><small>OUR MISSION</small><p>Reach 100 million students and community members.</p></div>
+      <div><small>OUR VISION</small><p>A generation that keeps every environment clean.</p></div>
+      <a class="btn btn-accent" href="#approve">Bring UGSI to your school</a>
+    </div>
+  </div>
+</section>
+
+<section class="band ask" id="approve">
+  <div class="wrap">
+    <div class="eyebrow">For you to approve</div>
+    <h2 class="h2" style="margin-top:10px">What I need a yes or a change on</h2>
+    <ol>
+      <li><b>Order on the home page:</b> the week, then before and after, the film, our goal, colour bins, UGSI, then the sections that are there today.</li>
+      <li><b>The film:</b> three real-looking shots, about 15 seconds, with the SWAS screens on top. On the site it plays silently when it scrolls into view and loops, with a still showing until it loads.</li>
+      <li><b>The before and after pictures</b> are generated, not photos of real places. Your own photos are used in the week, goal and UGSI sections.</li>
+      <li><b>UGSI facts and wording</b> come from your outreach video. Check the date (20 November 2026), the numbers, and that the school is happy for the children’s photos to be online.</li>
+      <li><b>"A QR code on every door"</b> on the colour bins: tell me if it should say what the code does, for example "scan to report it full".</li>
+      <li><b>Menu:</b> I’d also add "UGSI" to the site menu, linking to that section.</li>
+    </ol>
+  </div>
+</section>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function q(s,r){return (r||document).querySelector(s)}
+  function qa(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+
+  var DAYS=[
+    {d:'Monday',t:'Bins out, ready.',x:'Collection day. The bins are lined up at the gate with the lids shut, waiting for the truck.',mc:'#1d8a4a',w:'Collection day'},
+    {d:'Tuesday',t:'Full, and nobody came.',x:'The truck never turned up. The bins are full to the top and new bags sit on the lids. No one knows it was missed.',mc:'#e0a106',w:'Waiting 1 day'},
+    {d:'Wednesday',t:'The smell and the flies.',x:'The heat gets to it. Flies gather on the bags and the smell reaches the house next door.',mc:'#e07a06',w:'Waiting 2 days'},
+    {d:'Thursday',t:'Spilling into the street.',x:'Bags split and bins tip over. Waste spreads across the kerb and into the road, and dogs pull it further.',mc:'#d34e15',w:'Waiting 3 days'},
+    {d:'Friday',t:'Someone sets it on fire.',x:'To get rid of it, someone burns the pile. The smoke drifts over the street, and children and older neighbours breathe it in.',mc:'#e0473a',w:'Waiting 4 days'},
+    {d:'Saturday',t:'The rain carries it away.',x:'An evening storm washes what is left into the drain. Plastic and ash block it, and the water has nowhere to go.',mc:'#c2372c',w:'Waiting 5 days'},
+    {d:'Sunday',t:'Standing water and mosquitoes.',x:'Water sits behind the blockage. Mosquitoes breed in it, and at the next heavy rain the street floods. It all began with one missed pickup.',mc:'#9e2a20',w:'Waiting 6 days'},
+    {d:'With SWAS',t:'Missed on Tuesday. Fixed on Tuesday.',x:'The missed pickup shows up on the office screen the same morning. The collector is sent back and the bin is emptied that afternoon.',mc:'#1d8a4a',w:'Fixed in about 5 hours',fix:true}
+  ];
+  var days=q('[data-days]'), pics=qa('[data-pics] img'), cur=-1, timer=null;
+  DAYS.forEach(function(D,i){
+    var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=D.fix?'With SWAS':D.d.slice(0,3);
+    b.addEventListener('click',function(){setDay(i);restart()});days.appendChild(b);
+  });
+  function setDay(i){
+    if(i===cur)return;cur=i;var D=DAYS[i];
+    qa('button',days).forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false')});
+    q('[data-dn]').textContent=D.d;q('[data-dt]').textContent=D.t;q('[data-dx]').textContent=D.x;q('[data-wait]').textContent=D.w;
+    q('[data-wlbl]').textContent=D.fix?'The same missed pickup, with SWAS':'One missed pickup, without SWAS';
+    q('[data-meter]').style.setProperty('--mc',D.mc);
+    qa('[data-meter] i').forEach(function(m,k){m.classList.toggle('on',!!D.fix||k<=i)});
+    pics.forEach(function(p,k){p.classList.toggle('on',k===i)});
+    q('[data-stamp]').style.opacity=(i>=1&&i<=6)?1:0;
+    var ok=q('[data-ok]');ok.style.opacity=D.fix?1:0;ok.style.transform=D.fix?'none':'translateY(16px)';
+  }
+  function restart(){clearInterval(timer);if(!reduce)timer=setInterval(function(){setDay((cur+1)%DAYS.length)},4200)}
+  setDay(0);restart();
+
+  var PAIRS=[
+    {b:'img/b1-roadside-1200.jpg',a:'img/a1-roadside-1200.jpg',c:'<b>The roadside drain.</b> Waste dumped where there was no bin, washing into the drain. After: cleared, with sorting bins on a pad.'},
+    {b:'img/b2-gate-1200.jpg',a:'img/a2-gate-1200.jpg',c:'<b>Bins at the gate.</b> Overflowing after a missed pickup. After: emptied on time, lids shut, each bin labelled.'},
+    {b:'img/b3-row-1200.jpg',a:'img/a3-row-1200.jpg',c:'<b>A row on the street.</b> Five bins, all full, rubbish on the road. After: collected and back in a neat row.'}
+  ];
+  var ba=q('[data-ba]'),knob=q('[data-knob]');
+  function setP(p){p=Math.max(0,Math.min(100,p));ba.style.setProperty('--p',p+'%');knob.setAttribute('aria-valuenow',Math.round(p))}
+  function fromEvent(e){var r=ba.getBoundingClientRect();setP((e.clientX-r.left)/r.width*100)}
+  var drag=false;
+  ba.addEventListener('pointerdown',function(e){drag=true;try{ba.setPointerCapture(e.pointerId)}catch(x){}fromEvent(e)});
+  ba.addEventListener('pointermove',function(e){if(drag)fromEvent(e)});
+  ba.addEventListener('pointerup',function(){drag=false});ba.addEventListener('pointercancel',function(){drag=false});
+  knob.addEventListener('keydown',function(e){var v=+knob.getAttribute('aria-valuenow');if(e.key==='ArrowLeft'){setP(v-5);e.preventDefault()}if(e.key==='ArrowRight'){setP(v+5);e.preventDefault()}});
+  qa('[data-batabs] button').forEach(function(b){b.addEventListener('click',function(){
+    var P=PAIRS[+b.dataset.i];qa('[data-batabs] button').forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
+    q('[data-before]').src=P.b;q('[data-after]').src=P.a;q('[data-bacap]').innerHTML=P.c;setP(50);
+  })});
+
+  var shots=qa('[data-shot]'),steps=qa('[data-steps] .step'),T=0,LEN=15,last=performance.now(),lastShot=-1;
+  shots.forEach(function(s){var v=q('video',s);
+    v.addEventListener('error',function(){v.remove()});
+    v.addEventListener('loadeddata',function(){q('img',s).style.visibility='hidden';s.classList.remove('kb')});
+  });
+  function ui(n,on){q('[data-ui="'+n+'"]').classList.toggle('on',on)}
+  function frame(now){
+    var dt=Math.min(.1,(now-last)/1000);last=now;if(!reduce)T=(T+dt)%LEN;
+    var sh=T<5?0:T<8.3?1:T<11.8?2:3;
+    if(sh!==lastShot){lastShot=sh;shots.forEach(function(s,k){s.classList.toggle('on',k===sh);var v=q('video',s);if(v){if(k===sh){try{v.currentTime=0;var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}else{try{v.pause()}catch(e){}}}})}
+    q('[data-end]').classList.toggle('on',sh===3);
+    q('[data-clock]').textContent=sh===0?'6:58 am · Round started':sh===1?'7:38 am · Amaka, Plot 14':sh===2?'7:42 am · At the gate':'';
+    ui('track',T>1.2&&T<7.9);
+    var dist=T<5?Math.round(900-Math.max(0,T-1.2)/3.8*550):Math.round(350-(T-5)/3*230);
+    dist=Math.max(120,dist);
+    q('[data-dist]').textContent=dist+' m away';
+    q('[data-eta]').textContent=T<5?'Musa · about '+Math.max(3,Math.round(dist/100))+' min · '+(dist>600?4:3)+' stops before you':'Musa · about 2 min · your stop is next';
+    q('[data-bar]').style.setProperty('--w',Math.min(95,(T<5?20+T*8:60+(T-5)*10))+'%');
+    ui('push',T>5.5&&T<8.3);
+    ui('done',T>9.6&&T<11.8);
+    var st=T<3.5?0:T<5.5?1:T<8.3?2:3;
+    steps.forEach(function(s,k){s.classList.toggle('on',k===st&&sh!==3)});
+    q('[data-prog]').style.width=(T/LEN*100)+'%';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

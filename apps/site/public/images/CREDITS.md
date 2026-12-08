@@ -29,3 +29,38 @@ Downloaded 29 Nov 2026 and stored here (not hot-linked). Checked: no recognisabl
 | waste-roadside-1600.jpg, waste-roadside-800.jpg | 12788174 | Waste dumped by a roadside |
 | second-pile-1600.jpg, second-pile-800.jpg | 30093910 | A second pile of waste growing |
 | burning-pile-1600.jpg, burning-pile-800.jpg | 33621870 | A waste pile being burned |
+
+## AI-generated for SWAS, round 2
+Made on 7 and 8 Dec 2026 with ElevenLabs (Nano Banana image model). Not real people or places; no brands or logos.
+These are 1376 px wide (thu-spill and fri-burn 1344 px), so their srcset widths are 800w/1376w (800w/1344w).
+
+| Files | What it shows |
+|---|---|
+| ba-street-before-1600.jpg, ba-street-before-800.jpg | Before SWAS: rubbish heaped on a street corner, a tipped bin, a choked drain (HeyGen, Nano Banana 2, Dec 2026) |
+| ba-street-after-1600.jpg, ba-street-after-800.jpg | The same corner with SWAS: swept, drain clear, bins and flowers (HeyGen edit of the picture above) |
+| ba-gate-before-1600.jpg, ba-gate-before-800.jpg | Before SWAS: overflowing bins, bags and burnt rubbish at a family gate (HeyGen, Nano Banana 2) |
+| ba-gate-after-1600.jpg, ba-gate-after-800.jpg | The same gate with SWAS: clean driveway, bins with lids shut, flowers (ElevenLabs, Seedream 4.5 edit of the picture above) |
+| k1-collector-1600.jpg, k1-collector-800.jpg | Film still: a collector starting his morning round |
+| k2-resident-1600.jpg, k2-resident-800.jpg | Film still: a woman wheeling her bin to the gate |
+| k3-scan-1600.jpg, k3-scan-800.jpg | Film still: the collector scanning her bin |
+| thu-spill-1600.jpg, thu-spill-800.jpg | A tipped bin spilling across the street, a stray dog at the bags |
+| fri-burn-1600.jpg, fri-burn-800.jpg | A roadside rubbish heap on fire, smoke over the houses |
+
+The film in `/film/clip1.mp4`, `clip2.mp4` and `clip3.mp4` was animated from the three film stills with ElevenLabs (Kling 2.5 Turbo), silent.
+
+## Urbanice's own photos and video
+Supplied by Urbanice Firm Ltd. in Dec 2026, sharpened for the web. UGSI pictures show pupils at an Urbanice school visit; Urbanice confirmed on 8 Dec 2026 that the school has agreed to these pictures being shown.
+
+| Files | What it shows |
+|---|---|
+| bins-row-1600.jpg, bins-row-800.jpg | A row of full bins at a roadside |
+| roadside-dump-1600.jpg, roadside-dump-800.jpg | Waste washed along a roadside (frame from Urbanice's video) |
+| sortbin-school-1600.jpg, sortbin-school-800.jpg | The four colour sorting bins in a school compound |
+| sortbin-parts-1600.jpg, sortbin-parts-800.jpg | The parts of a sorting bin |
+| sortbin-detail-1600.jpg, sortbin-detail-800.jpg | Close-up of a sorting bin label |
+| ugsi-talk-1600.jpg, ugsi-talk-800.jpg | The UGSI lead speaking to pupils |
+| ugsi-plant-1600.jpg, ugsi-plant-800.jpg | Planting a tree with pupils |
+| ugsi-class-1600.jpg, ugsi-class-800.jpg | Pupils listening in class (video frame) |
+| ugsi-teach-1600.jpg, ugsi-teach-800.jpg | A lesson on sorting waste (video frame) |
+| ugsi-pledge-1600.jpg, ugsi-pledge-800.jpg | Pupils taking the clean school pledge (video frame) |
+| ugsi-tree-1600.jpg, ugsi-tree-800.jpg | The new tree in the school compound (video frame) |

@@ -1,6 +1,7 @@
 // Home page: scroll and mouse effects, ported from the approved mockup (shared/home.js).
 import './main'
 import './home.css'
+import './home-more'
 import type { Stats } from './main'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -24,36 +25,6 @@ if (lit) {
     lit.append(s)
   })
   words = qa('span', lit)
-}
-
-/* 3. The missed week: five days, then the same Monday with SWAS */
-const week = q('[data-week]')
-const DAYS = [
-  { say: 'The bin is full and waiting at the gate.', mc: '#e0a106', bg: '#f1f3ef', fg: '#121714', wait: 'Waiting since this morning' },
-  { say: 'No truck. Bags start to pile up beside it.', mc: '#e07a06', bg: '#ece4d8', fg: '#121714', wait: 'Waiting 1 day' },
-  { say: 'The smell reaches the gate. Nobody knows who to call.', mc: '#d34e15', bg: '#e2cdbb', fg: '#121714', wait: 'Waiting 2 days' },
-  { say: 'Neighbours start a second pile down the road.', mc: '#e0473a', bg: '#3b1a13', fg: '#ffffff', wait: 'Waiting 3 days' },
-  { say: 'Someone burns it. And the complaint goes nowhere.', mc: '#ff5a4f', bg: '#1c0c09', fg: '#ffffff', wait: 'Waiting 4 days' },
-  { say: 'Monday’s missed pickup shows up on Monday, and it’s fixed the same day.', mc: '#7dffa8', bg: '#063b19', fg: '#ffffff', wait: 'Fixed in about 5 hours' },
-]
-let wIdx = -1
-function setWeek(w: HTMLElement, i: number) {
-  if (i === wIdx) return
-  wIdx = i
-  const d = DAYS[i]
-  const st = q('.h-stage', w)!
-  const days = q('[data-days]', w)!
-  st.style.setProperty('--wbg', d.bg)
-  st.style.setProperty('--wfg', d.fg)
-  days.style.transform = `translateY(${-i * (days.firstElementChild as HTMLElement).offsetHeight}px)`
-  q('[data-say]', w)!.textContent = d.say
-  q('[data-wait]', w)!.textContent = d.wait
-  q('[data-wlbl]', w)!.textContent = i === 5 ? 'The same Monday, with SWAS' : 'A missed pickup, without SWAS'
-  q('[data-meter]', w)!.style.setProperty('--mc', d.mc)
-  qa('[data-meter] i', w).forEach((m, k) => m.classList.toggle('on', i === 5 || k <= i))
-  qa('.right img', w).forEach((m, k) => m.classList.toggle('on', k === i))
-  q('[data-stamp]', w)!.classList.toggle('on', i >= 2 && i < 5)
-  q('[data-ok]', w)!.classList.toggle('on', i === 5)
 }
 
 /* 5. One scan, up close: scrolling zooms into the label */
@@ -95,7 +66,6 @@ function frame() {
     const n = Math.round(clamp((vh * 0.85 - r.top) / (r.height + vh * 0.35)) * words.length)
     words.forEach((w, k) => w.classList.toggle('on', k < n))
   }
-  if (week) setWeek(week, Math.min(5, Math.floor(prog(week) * 6)))
   if (scan) setScan(scan, prog(scan))
   if (cards.length) setStack()
 }

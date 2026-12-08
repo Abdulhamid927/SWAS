@@ -16,6 +16,9 @@
 <meta name="theme-color" content="#063b19">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preload" as="image" href="/images/hero-1600.jpg" imagesrcset="/images/hero-800.jpg 800w, /images/hero-1600.jpg 1600w" imagesizes="100vw">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
 <script type="module" src="/src/home.ts"></script>
 </head>
 <body data-page="home">
@@ -45,30 +48,73 @@
   <a class="more" href="/about/">Why we built SWAS <svg aria-hidden="true"><use href="#arrow"/></svg></a>
 </section>
 
-<!-- 3. THE MISSED WEEK: scroll through five days, then see the fix -->
-<section class="h-week" data-week>
-  <div class="h-stage">
-    <div class="left">
-      <span class="lbl" data-wlbl>A missed pickup, without SWAS</span>
-      <div>
-        <div class="daybox"><div class="h-days" data-days><div>Monday</div><div>Tuesday</div><div>Wednesday</div><div>Thursday</div><div>Friday</div><div>With SWAS</div></div></div>
-        <p class="say" data-say>The bin is full and waiting at the gate.</p>
-        <div class="meter" data-meter><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="meta"><span data-wait>Waiting 0 days</span><span>Keep scrolling</span></div>
-      </div>
+<!-- 3. THE WEEK: scroll through seven days of an uncollected bin, then see the fix (home-more.ts) -->
+<section class="h-wk" data-wk aria-label="One week without collection">
+  <div class="stage">
+    <div class="ph on"><img src="/images/bins-kerb-1600.jpg" srcset="/images/bins-kerb-800.jpg 800w, /images/bins-kerb-1600.jpg 1600w" sizes="100vw" loading="lazy" alt="Bins lined up neatly at the kerb"></div>
+    <div class="ph"><img src="/images/bins-row-1600.jpg" srcset="/images/bins-row-800.jpg 800w, /images/bins-row-1600.jpg 1600w" sizes="100vw" loading="lazy" alt="A row of full bins waiting at the roadside"></div>
+    <div class="ph"><img src="/images/bags-piling-1600.jpg" srcset="/images/bags-piling-800.jpg 800w, /images/bags-piling-1600.jpg 1600w" sizes="100vw" loading="lazy" alt="Bags piling up around a bin"></div>
+    <div class="ph"><img src="/images/thu-spill-1600.jpg" srcset="/images/thu-spill-800.jpg 800w, /images/thu-spill-1600.jpg 1344w" sizes="100vw" loading="lazy" alt="A tipped bin with torn bags spilling across the street while a stray dog picks through them"></div>
+    <div class="ph"><img src="/images/fri-burn-1600.jpg" srcset="/images/fri-burn-800.jpg 800w, /images/fri-burn-1600.jpg 1344w" sizes="100vw" loading="lazy" alt="A heap of uncollected rubbish burning at a roadside, smoke drifting over the houses"></div>
+    <div class="ph"><img src="/images/roadside-dump-1600.jpg" srcset="/images/roadside-dump-800.jpg 800w, /images/roadside-dump-1600.jpg 1600w" sizes="100vw" loading="lazy" alt="Waste washed along a roadside"></div>
+    <div class="ph"><img src="/images/second-pile-1600.jpg" srcset="/images/second-pile-800.jpg 451w, /images/second-pile-1600.jpg 902w" sizes="100vw" loading="lazy" alt="An old pile of waste left for days"></div>
+    <div class="tint" data-wk-tint></div>
+    <div class="shade"></div>
+    <canvas data-wk-fx aria-hidden="true"></canvas>
+    <div class="giant" aria-hidden="true"><div class="col" data-wk-giant><span>Monday</span><span>Tuesday</span><span>Wednesday</span><span>Thursday</span><span>Friday</span><span>Saturday</span><span>Sunday</span><span>SWAS</span></div></div>
+    <div class="rail" data-wk-rail aria-hidden="true"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i><i class="sw">✓</i></div>
+    <div class="gauge" aria-hidden="true">
+      <div class="num"><b data-wk-days>0</b><small>days waiting</small></div>
+      <div class="bin"><div class="lid" data-wk-lid></div><div class="body"><div class="fill" data-wk-fill></div></div><div class="over" data-wk-over><b style="left:2px;top:4px"></b><b style="left:22px;top:0;background:#6c705f"></b><b style="left:46px;top:6px"></b><b style="left:64px;top:2px;background:#9a8f71"></b></div></div>
     </div>
-    <div class="right">
-      <img class="cover on" src="/images/bins-kerb-1600.jpg" srcset="/images/bins-kerb-800.jpg 800w, /images/bins-kerb-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="Bins lined up at the kerb">
-      <img class="cover" src="/images/bags-piling-1600.jpg" srcset="/images/bags-piling-800.jpg 800w, /images/bags-piling-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="Bags piling up beside a bin">
-      <img class="cover" src="/images/waste-roadside-1600.jpg" srcset="/images/waste-roadside-800.jpg 533w, /images/waste-roadside-1600.jpg 1067w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="Uncollected waste spreading at a roadside">
-      <img class="cover" src="/images/second-pile-1600.jpg" srcset="/images/second-pile-800.jpg 451w, /images/second-pile-1600.jpg 902w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="A second pile of waste down the road">
-      <img class="cover" src="/images/burning-pile-1600.jpg" srcset="/images/burning-pile-800.jpg 800w, /images/burning-pile-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="Waste being burned at a roadside">
-      <img class="cover" src="/images/truck-1600.jpg" srcset="/images/truck-800.jpg 800w, /images/truck-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="A collection truck on a clean estate road at sunrise">
-      <span class="stamp glass" data-stamp>No record. No one knows.</span>
-      <div class="ok" data-ok><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Missed pickup flagged, Monday 9:15 am</b><small>Collector sent back. Collected at 2:31 pm the same day.</small></div></div>
+    <div class="harm" data-wk-harm aria-hidden="true"><span><i></i>Bad smell</span><span><i></i>Flies</span><span><i></i>Blocked gutter</span><span><i></i>Toxic smoke</span><span><i></i>Flooding</span><span><i></i>Malaria risk</span></div>
+    <div class="copy" data-wk-copy aria-live="polite">
+      <div class="k" data-wk-k>Monday</div>
+      <h2 data-wk-t>Bins out, ready.</h2>
+      <p data-wk-b>Bags tied, lids shut, everything at the gate on time. The household has done its part.</p>
+    </div>
+    <div class="hint"><i></i>Scroll through one week with no collection</div>
+    <div class="clean" data-wk-clean>
+      <img src="/images/truck-1600.jpg" srcset="/images/truck-800.jpg 800w, /images/truck-1600.jpg 1600w" sizes="100vw" loading="lazy" alt="">
+      <div class="in">
+        <h2>With SWAS, Tuesday ends differently.</h2>
+        <p>The missed pickup is on record within hours. A collector is sent back the same day, so the week never reaches Wednesday.</p>
+        <div class="tl">
+          <div><b>7:00 am</b><span>Round starts, your street is on the route</span></div>
+          <div><b>9:15 am</b><span>No scan at your gate, flagged as missed</span></div>
+          <div><b>9:20 am</b><span>The office sends a collector back</span></div>
+          <div><b>2:31 pm</b><span>Bin scanned and emptied, on record</span></div>
+        </div>
+      </div>
+      <div class="ntf"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span><div><small>SWAS, just now</small><b>Missed pickup fixed</b><span>Your bin was collected at 2:31 pm, at your gate.</span></div></div>
     </div>
   </div>
 </section>
+
+<!-- 3b. BEFORE AND AFTER: the same spot, a week without collection and then on a SWAS round (AI-made pictures, see CREDITS.md) -->
+<section class="h-ba"><div class="wrap">
+  <div class="top">
+    <h2>Drag the street<span class="ghost">clean.</span></h2>
+    <p>Same spot, same camera. On the left, a week with no collection. On the right, the same place on a SWAS round. Pull the handle across, or use the arrow keys.</p>
+  </div>
+  <div class="baf" data-ba tabindex="0" role="slider" aria-label="Before and after comparison" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <img data-ba-aft src="/images/ba-street-after-1600.jpg" srcset="/images/ba-street-after-800.jpg 800w, /images/ba-street-after-1600.jpg 1376w" sizes="(max-width: 1280px) 100vw, 1224px" loading="lazy" alt="The street with SWAS: swept, the drain clear, bins standing at the kerb and flowers along it">
+    <img class="bef" data-ba-bef src="/images/ba-street-before-1600.jpg" srcset="/images/ba-street-before-800.jpg 800w, /images/ba-street-before-1600.jpg 1376w" sizes="(max-width: 1280px) 100vw, 1224px" loading="lazy" alt="The same street before SWAS: a heap of rubbish on the kerb, a tipped bin, a choked drain and a goat eating waste">
+    <div class="pins" data-ba-pins aria-hidden="true"></div>
+    <span class="tag l">Before SWAS</span><span class="tag r">With SWAS</span>
+    <div class="bal"><span class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg></span></div>
+  </div>
+  <div class="notes" data-ba-notes aria-hidden="true"></div>
+  <div class="meter" aria-live="polite">
+    <div class="ml"><span>Street score</span><b><span data-ba-score>54</span><small>/100</small></b></div>
+    <div class="mbar"><i data-ba-bar></i></div>
+    <div class="ends"><span>Waste everywhere</span><span>Clean and cared for</span></div>
+  </div>
+  <div class="places">
+    <button type="button" class="place on" data-ba-pl="street"><span class="th"><img src="/images/ba-street-before-800.jpg" loading="lazy" alt=""><img class="r" src="/images/ba-street-after-800.jpg" loading="lazy" alt=""></span><span><b>The street corner</b><small>Where the whole road dumped its waste</small></span></button>
+    <button type="button" class="place" data-ba-pl="gate"><span class="th"><img src="/images/ba-gate-before-800.jpg" loading="lazy" alt=""><img class="r" src="/images/ba-gate-after-800.jpg" loading="lazy" alt=""></span><span><b>One family's gate</b><small>Bins that nobody came to empty</small></span></button>
+  </div>
+</div></section>
 
 <!-- 4. SOURCED NUMBERS, ROLLING LIKE AN ODOMETER -->
 <section class="h-facts">
@@ -79,6 +125,35 @@
       <div class="h-odo"><div class="n" data-odo="0.63" data-unit="kg">0</div><p>of waste from each person in an Abuja home, every day</p><cite>Ogwueleka (2013), Resources, Conservation and Recycling</cite></div>
       <div class="h-odo"><div class="n" data-odo="63.6" data-unit="%">0</div><p>of household waste is food and other organic matter</p><cite>Ogwueleka (2013)</cite></div>
       <div class="h-odo"><div class="n" data-odo="973,557" data-unit="t">0</div><p>of waste across Abuja in a single year</p><cite>Ondachi et al. (2023), Nigerian Journal of Technology</cite></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4b. THE FILM: 15 seconds, three AI-made shots with the phone messages laid over them (home-more.ts) -->
+<section class="h-fm" aria-label="A pickup, on film">
+  <div class="wrap"><div class="head">
+    <h2>One pickup, from the first step to the record.</h2>
+    <p>Fifteen seconds of a real morning: the round, the alert, the scan, the proof on her phone.</p>
+  </div></div>
+  <div class="pad">
+    <div class="fmscr" data-film>
+      <div class="shot on"><img src="/images/k1-collector-1600.jpg" srcset="/images/k1-collector-800.jpg 800w, /images/k1-collector-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="A collector in a green SWAS vest starting his morning round"><video muted playsinline preload="none" src="/film/clip1.mp4"></video></div>
+      <div class="shot"><img src="/images/k2-resident-1600.jpg" srcset="/images/k2-resident-800.jpg 800w, /images/k2-resident-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="A woman wheeling her bin out to the gate"><video muted playsinline preload="none" src="/film/clip2.mp4"></video></div>
+      <div class="shot"><img src="/images/k3-scan-1600.jpg" srcset="/images/k3-scan-800.jpg 800w, /images/k3-scan-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="The collector scanning the label on her bin"><video muted playsinline preload="none" src="/film/clip3.mp4"></video></div>
+      <div class="grain"></div><div class="vig"></div>
+      <div class="tc" aria-hidden="true"><i></i><span data-film-tc>06:58:00</span></div>
+      <div class="card trk" data-film-c="trk"><small>Your collector</small><b>Musa is on your street</b><div class="road"><i style="left:0"></i><i style="left:33%"></i><i style="left:66%"></i><i class="home"></i><span class="me" data-film-me></span></div></div>
+      <div class="card alr" data-film-c="alr"><span class="ic">!</span><div><b>Musa is nearly at your house</b><p>Put your bin out at the gate now.</p></div></div>
+      <div class="card col" data-film-c="col"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Collected, 7:42 am</b><p>Scanned 4 m from your gate.</p></div></div>
+      <div class="sub" data-film-sub aria-hidden="true"></div>
+      <div class="end" data-film-end><div><b>Every pickup, on record.</b><span>SWAS, for every home in Abuja</span></div></div>
+      <div class="bars t"></div><div class="bars b"></div>
+    </div>
+    <div class="ctrl">
+      <button type="button" class="play" data-film-play aria-label="Play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-film-pi><path d="M7 4l13 8-13 8z"/></svg></button>
+      <div class="chap" data-film-chap>
+        <button type="button">The round starts<i></i></button><button type="button">She gets the alert<i></i></button><button type="button">One scan<i></i></button><button type="button">On record<i></i></button>
+      </div>
     </div>
   </div>
 </section>
@@ -163,6 +238,91 @@
       <div class="h-bubble" data-bubble><small>Report from 22 Palm Close</small>The truck missed my bin.</div>
       <div class="legend"><span><i style="background:var(--good)"></i>Collected</span><span><i style="background:var(--bad)"></i>Missed</span><span><i style="background:#2a4434"></i>Still to come</span></div>
     </div>
+  </div>
+</div></section>
+
+<!-- 9b. THE GOAL: four goals, each played out on a sample neighbourhood map (home-more.ts) -->
+<section class="h-gl"><div class="wrap grid">
+  <div>
+    <h2>A cleaner Abuja, run on facts.</h2>
+    <p class="lead">Every scan, every report and every sorted bag adds to one picture of the city. This is what that picture is for.</p>
+    <div class="tabs" role="tablist" aria-label="What SWAS is for">
+      <button type="button" class="tab on" role="tab" aria-selected="true" data-gl-tab><b>Clean streets</b><span>Every home collected on its day, and every miss fixed before waste reaches the road.</span><i class="bar"></i></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-gl-tab><b>Waste sorted at home</b><span>Plastic, paper and food kept apart from the start, so more of it can be recycled or composted.</span><i class="bar"></i></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-gl-tab><b>Residents report full bins</b><span>One tap on your phone, and the nearest collector is sent to your gate.</span><i class="bar"></i></button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-gl-tab><b>Data for better decisions</b><span>The government sees where waste builds up, which routes fail and where to send more trucks.</span><i class="bar"></i></button>
+    </div>
+  </div>
+  <div class="glmap" data-gmap>
+    <svg viewBox="0 0 600 508" role="img" aria-label="A sample neighbourhood map showing pickups, sorting, reports and problem areas"></svg>
+    <div class="hud"><div><b data-gl-n>0</b><small data-gl-l>homes collected today</small></div><span class="s">Sample data</span></div>
+    <div class="panel" data-gl-panel><span class="ic" data-gl-ic>✓</span><div class="tx"><b data-gl-pt></b><span data-gl-ps></span><div class="mix" data-gl-mix hidden><i style="background:var(--g)"></i><i style="background:var(--y)"></i><i style="background:var(--b)"></i><i style="background:var(--k)"></i></div></div></div>
+  </div>
+</div></section>
+
+<!-- 9c. COLOUR BINS: a small sorting game, then the real bins (home-more.ts) -->
+<section class="h-cb"><div class="wrap">
+  <div class="head">
+    <h2><span class="c1">Four</span> <span class="c2">colours.</span><br><span class="c3">One</span> <span class="c4">habit.</span></h2>
+    <p>SWAS sorting bins go into schools and communities, so children and families learn to keep waste apart at the moment they throw it away. Try it: put each item in the right bin.</p>
+  </div>
+  <div class="game">
+    <div class="gtop"><b>Where does it go?</b><div class="score" data-cb-score aria-hidden="true"></div></div>
+    <div class="item" data-cb-item><span class="pic" data-cb-pic aria-hidden="true"></span><div><b data-cb-name></b><small>Drag me to a bin, or tap a bin</small></div></div>
+    <div class="tip" data-cb-tip aria-live="polite"></div>
+    <div class="bins">
+      <button type="button" class="cbin" data-cb-bin="y" aria-label="Yellow bin, plastics"><svg viewBox="0 0 120 150" aria-hidden="true"><defs><clipPath id="cb-y"><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z"/></clipPath></defs><rect class="lid" x="6" y="10" width="108" height="16" rx="6" fill="#d9a400"/><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z" fill="#f2b705"/><rect class="lvl" clip-path="url(#cb-y)" x="0" y="150" width="120" height="0" fill="rgba(0,0,0,.18)"/><text x="60" y="98" text-anchor="middle" font-size="32" font-weight="800" fill="#fff">♲</text></svg><span><b>Yellow</b><small>Plastics</small></span></button>
+      <button type="button" class="cbin" data-cb-bin="b" aria-label="Blue bin, paper and card"><svg viewBox="0 0 120 150" aria-hidden="true"><defs><clipPath id="cb-b"><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z"/></clipPath></defs><rect class="lid" x="6" y="10" width="108" height="16" rx="6" fill="#174f9c"/><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z" fill="#2167c4"/><rect class="lvl" clip-path="url(#cb-b)" x="0" y="150" width="120" height="0" fill="rgba(0,0,0,.2)"/><text x="60" y="98" text-anchor="middle" font-size="32" font-weight="800" fill="#fff">♲</text></svg><span><b>Blue</b><small>Paper and card</small></span></button>
+      <button type="button" class="cbin" data-cb-bin="g" aria-label="Green bin, food and organic"><svg viewBox="0 0 120 150" aria-hidden="true"><defs><clipPath id="cb-g"><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z"/></clipPath></defs><rect class="lid" x="6" y="10" width="108" height="16" rx="6" fill="#226d2e"/><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z" fill="#2f8f3f"/><rect class="lvl" clip-path="url(#cb-g)" x="0" y="150" width="120" height="0" fill="rgba(0,0,0,.2)"/><text x="60" y="98" text-anchor="middle" font-size="32" font-weight="800" fill="#fff">♲</text></svg><span><b>Green</b><small>Food and organic</small></span></button>
+      <button type="button" class="cbin" data-cb-bin="k" aria-label="Grey bin, general waste"><svg viewBox="0 0 120 150" aria-hidden="true"><defs><clipPath id="cb-k"><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z"/></clipPath></defs><rect class="lid" x="6" y="10" width="108" height="16" rx="6" fill="#474d49"/><path d="M14 30h92l-8 112a8 8 0 0 1-8 7H30a8 8 0 0 1-8-7z" fill="#5f6661"/><rect class="lvl" clip-path="url(#cb-k)" x="0" y="150" width="120" height="0" fill="rgba(0,0,0,.22)"/><text x="60" y="96" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">✕</text></svg><span><b>Grey</b><small>General waste</small></span></button>
+    </div>
+    <div class="done" data-cb-done><div><b data-cb-dscore></b><p data-cb-dmsg></p><button type="button" data-cb-again>Play again</button></div></div>
+  </div>
+  <div class="real">
+    <figure><img src="/images/sortbin-school-1600.jpg" srcset="/images/sortbin-school-800.jpg 800w, /images/sortbin-school-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 40vw" loading="lazy" alt="The four SWAS sorting bins standing in a school compound"><figcaption><b>In schools first</b>Pupils sort at break time, and teachers lead by example.</figcaption></figure>
+    <figure><img src="/images/sortbin-parts-1600.jpg" srcset="/images/sortbin-parts-800.jpg 800w, /images/sortbin-parts-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 30vw" loading="lazy" alt="The parts of a SWAS sorting bin"><figcaption><b>Built to last</b>Tough plastic, a lid that closes, labels that stay readable.</figcaption></figure>
+    <figure><img src="/images/sortbin-detail-1600.jpg" srcset="/images/sortbin-detail-800.jpg 800w, /images/sortbin-detail-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 30vw" loading="lazy" alt="Close-up of the label on a sorting bin"><figcaption><b>Where it goes</b>Sorted waste is collected apart and sent for recycling or compost.</figcaption></figure>
+  </div>
+</div></section>
+
+<!-- 9d. UGSI, the Urbanice Green School Initiative: a scrapbook of the first school visit (home-more.ts) -->
+<section class="h-ug" id="ugsi"><div class="wrap">
+  <div class="head">
+    <div><div class="who">Urbanice Green School Initiative (UGSI)</div><h2>Clean habits start in school.</h2></div>
+    <p>We visit schools to teach children why waste matters, how to sort it and how to care for the place they live. Then we plant a tree together, so the lesson keeps growing after we leave.</p>
+  </div>
+  <div class="board" data-ug-board>
+    <figure class="pol p1" style="--sx:-40vw;--sy:-10vh;--sr:-30deg"><img src="/images/ugsi-talk-800.jpg" loading="lazy" alt="The UGSI lead speaking to a group of pupils"><figcaption>"Who knows where waste goes?"</figcaption></figure>
+    <figure class="pol p2" style="--sx:0px;--sy:-40vh;--sr:20deg"><img src="/images/ugsi-class-800.jpg" loading="lazy" alt="Pupils listening in a classroom"><figcaption>Every hand went up</figcaption></figure>
+    <figure class="pol p3" style="--sx:40vw;--sy:-12vh;--sr:28deg"><img src="/images/ugsi-teach-800.jpg" loading="lazy" alt="A lesson on sorting waste"><figcaption>Sorting, step by step</figcaption></figure>
+    <figure class="pol p4" style="--sx:-40vw;--sy:30vh;--sr:24deg"><img src="/images/ugsi-pledge-800.jpg" loading="lazy" alt="Pupils taking the clean school pledge"><figcaption>The pledge</figcaption></figure>
+    <figure class="pol p5" style="--sx:0px;--sy:40vh;--sr:-18deg"><img src="/images/ugsi-plant-800.jpg" loading="lazy" alt="Planting a tree with the pupils"><figcaption>Tree no. 1 goes in</figcaption></figure>
+    <figure class="pol p6" style="--sx:40vw;--sy:30vh;--sr:-26deg"><img src="/images/ugsi-tree-800.jpg" loading="lazy" alt="The newly planted tree in the school compound"><figcaption>Ours to water now</figcaption></figure>
+    <div class="note">Chalcedony Schools, Kubwa<br>20 Nov 2026</div>
+  </div>
+  <div class="stats">
+    <div class="big">
+      <div class="n"><b data-ug-cnt>201</b><span>pupils reached so far</span></div>
+      <div class="story">
+        <p>UGSI is where SWAS leaves the screen and works on the ground. We have started going into schools and communities ourselves, sitting with children and showing them what waste does to their air, their water and their health.</p>
+        <p>They learn to sort it at the moment they throw it away, and they take that home. A pupil teaches a parent, a parent tells a neighbour, and a whole street learns how to keep its waste in the right place.</p>
+        <p>Every visit spreads that knowledge a little further. This is how we help communities manage their own waste, one school at a time.</p>
+      </div>
+    </div>
+    <div class="pledge" data-ug-pledge>
+      <h3>The UGSI pledge</h3>
+      <ol>
+        <li><span class="bx" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 20l9 10L36 4"/></svg></span><div><b>Know</b><span>Learn what waste does to our air, water and health.</span></div></li>
+        <li><span class="bx" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 20l9 10L36 4"/></svg></span><div><b>Do</b><span>Sort it right, every day, at school and at home.</span></div></li>
+        <li><span class="bx" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 20l9 10L36 4"/></svg></span><div><b>Own</b><span>Take charge of a clean classroom and compound.</span></div></li>
+        <li><span class="bx" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 20l9 10L36 4"/></svg></span><div><b>Sustain</b><span>Keep it up, and teach someone younger.</span></div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="mv">
+    <div><small>Our mission</small><p>Reach 100 million students and community members.</p></div>
+    <div><small>Our vision</small><p>A generation that keeps every environment clean.</p></div>
+    <a class="btn btn-accent h-mag" href="/contact/">Bring UGSI to your school <svg aria-hidden="true"><use href="#arrow"/></svg></a>
   </div>
 </div></section>
 
