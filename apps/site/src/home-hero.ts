@@ -38,6 +38,10 @@ if (nav) {
   addEventListener('scroll', onScroll, { passive: true })
   addEventListener('resize', onScroll)
   check()
+  // the first check can run before the home page styles arrive (the hero then looks white), so check again once they have
+  addEventListener('load', onScroll)
+  setTimeout(onScroll, 400)
+  setTimeout(onScroll, 1500)
 }
 
 if (hero) {

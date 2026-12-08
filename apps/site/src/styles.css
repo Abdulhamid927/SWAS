@@ -43,7 +43,7 @@ a{color:inherit;text-decoration:none}
 .hero h1{font-size:clamp(44px,5.6vw,82px);line-height:.96;font-weight:600;letter-spacing:-2.8px}
 .hero .sub{margin-top:24px;font-size:19px;line-height:1.55;max-width:560px;opacity:.92}
 .hero .ctas{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
-.glass{background:rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.28)}
+.glass{background:rgba(255,255,255,.14);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.28)}
 .pickup{position:absolute;z-index:3;right:48px;bottom:70px;width:310px;border-radius:24px;padding:18px;color:#fff}
 .pickup .row{display:flex;align-items:center;gap:12px}
 .tick{width:40px;height:40px;border-radius:50%;background:#1d8a4a;display:grid;place-items:center;flex:none}
@@ -455,7 +455,7 @@ form.card .send small{color:var(--ink-3);font-size:13px;max-width:300px}
 
 /* fixes after first look */
 [hidden]{display:none!important}
-.ba .tagL,.ba .tagR{background:rgba(4,16,9,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18)}
+.ba .tagL,.ba .tagR{background:rgba(4,16,9,.6);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18)}
 
 /* ===== from the approved mockups: v2.css ===== */
 /* Inner pages, round 2: About (scroll story), How it works (live phone), Contact (message picker) */
@@ -826,13 +826,13 @@ body.menu-open{overflow:hidden}
 
 /* ---- floating glass menu bar on the home hero (include:header-float) ---- */
 .topnav.float{position:fixed;z-index:1000;top:16px;left:20px;right:20px;padding:12px 14px 12px 20px;border-radius:22px;color:#fff;
-  background:rgba(255,255,255,.2);backdrop-filter:blur(56px) saturate(1.5) brightness(.72);-webkit-backdrop-filter:blur(56px) saturate(1.5) brightness(.72);
+  background:rgba(255,255,255,.2);backdrop-filter:blur(56px) saturate(1.5) brightness(.72);
   box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, color .35s, box-shadow .35s;opacity:0;animation:float-in .8s .1s forwards}
 @keyframes float-in{to{opacity:1}}
 /* thick frosted glass: a 56px blur (dimmed a little on photos) melts whatever is behind into soft colour, so nothing reads through.
    Over a dark section or a photo: white glass, white text. Over a light section (.light, set by home-hero.ts): frosted white, dark text */
 .topnav.float.scrolled{background:rgba(255,255,255,.22);box-shadow:0 10px 32px rgba(0,0,0,.1)}
-.topnav.float.light{color:var(--ink);background:rgba(255,255,255,.86);backdrop-filter:blur(56px) saturate(1.5);-webkit-backdrop-filter:blur(56px) saturate(1.5);box-shadow:0 10px 32px rgba(18,23,20,.08)}
+.topnav.float.light{color:var(--ink);background:rgba(255,255,255,.86);backdrop-filter:blur(56px) saturate(1.5);box-shadow:0 10px 32px rgba(18,23,20,.08)}
 .topnav.float.light .right .quiet,.topnav.float.light .menubtn{border-color:rgba(18,23,20,.28)}
 .topnav.float.light .right .quiet:hover{background:rgba(18,23,20,.06)}
 .topnav.float.light .btn-white{background:var(--ink);color:#fff}
@@ -864,7 +864,7 @@ body.menu-open{overflow:hidden}
 @media (max-width:340px){.topnav.float .logo .wm small{display:none}}
 /* the menu as a panel under the floating bar */
 .menu.drop{inset:auto;top:96px;right:20px;width:400px;max-height:calc(100vh - 112px);padding:10px 20px 20px;border-radius:22px;
-  background:rgba(4,16,10,.78);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
+  background:rgba(4,16,10,.78);backdrop-filter:blur(22px) saturate(1.3);
   box-shadow:0 24px 60px rgba(0,0,0,.4);animation:drop-in .4s cubic-bezier(.2,.8,.1,1)}
 @keyframes drop-in{from{opacity:0;transform:translateY(-10px) scale(.98)}}
 .menu.drop .bar{display:none}
