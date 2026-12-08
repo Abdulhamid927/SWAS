@@ -12,7 +12,13 @@ function partials(): Plugin {
   const read = (name: string) => {
     const file = name === 'header-light' || name === 'header-float' ? 'header' : name
     let html = readFileSync(here(`partials/${file}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '')
-    if (file === 'header') html = html.replace('NAVCLASS', name === 'header-light' ? 'topnav dark' : name === 'header-float' ? 'topnav float' : 'topnav')
+    if (file === 'header') {
+      // Every page gets the fixed floating bar (it picks white or dark text from what is behind it).
+      // header-float (home) has no spacer: its hero is built to sit under the bar. The others keep
+      // the room the old in-page bar took, so their first lines do not slide under it.
+      html = html.replace('NAVCLASS', 'topnav float')
+      if (name !== 'header-float') html = html.replace('</nav>', '</nav><div class="nav-space" aria-hidden="true"></div>')
+    }
     return html
   }
   return {

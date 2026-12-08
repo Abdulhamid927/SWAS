@@ -2,6 +2,7 @@
 // and "My dashboard" for a signed-in resident.
 import '@fontsource-variable/urbanist'
 import './styles.css'
+import './navbar'
 import { withSample } from './sample'
 
 /* ---------- phone menu ---------- */

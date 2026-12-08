@@ -163,3 +163,12 @@ test('home steps: four tappable steps, each with its photo and phone screen', ()
   for (const t of ['Register online', 'We approve your home', 'Your bins get labels', 'Every pickup is recorded']) assert.ok(sec.includes(t), `missing step: ${t}`)
   assert.doesNotMatch(sec, /scard/, 'the old stacked cards are gone')
 })
+
+test('every page gets the fixed floating menu bar', () => {
+  const cfg = readFileSync(join(ROOT, 'vite.config.ts'), 'utf8')
+  assert.match(cfg, /replace\('NAVCLASS', 'topnav float'\)/, 'all header variants must become the floating bar')
+  assert.match(cfg, /nav-space/, 'inner pages need the spacer under the fixed bar')
+  const main = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8')
+  assert.match(main, /import '\.\/navbar'/, 'main.ts (loaded on every page) must load the bar script')
+  for (const p of pages.filter((p) => /<!-- include:header/.test(p.text))) assert.match(p.text, /<script type="module" src="\/src\/(main|home|about|how|contact)\.ts">/, `${p.name} loads no page script`)
+})

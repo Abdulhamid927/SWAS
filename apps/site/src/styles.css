@@ -862,6 +862,9 @@ body.menu-open{overflow:hidden}
 }
 @media (max-width:380px){.topnav.float .logo .wm small{display:block}}
 @media (max-width:340px){.topnav.float .logo .wm small{display:none}}
+/* room for the fixed bar on pages whose content used to start below it (same height as the old in-page bar) */
+.nav-space{height:106px}
+@media (max-width:760px){.nav-space{height:90px}}
 /* the menu as a panel under the floating bar */
 .menu.drop{inset:auto;top:96px;right:20px;width:400px;max-height:calc(100vh - 112px);padding:10px 20px 20px;border-radius:22px;
   background:rgba(4,16,10,.78);backdrop-filter:blur(22px) saturate(1.3);
