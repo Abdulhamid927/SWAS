@@ -126,7 +126,8 @@ if (wk) {
         p.x += p.vx
         p.y += p.vy
         if (p.smoke) {
-          if (p.y < -p.r) Object.assign(p, make(false))
+          // a used-up particle is recycled and drawn from the next frame, as whatever it became
+          if (p.y < -p.r) return void Object.assign(p, make(false))
           const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r)
           g.addColorStop(0, `rgba(60,55,50,${p.a})`)
           g.addColorStop(1, 'rgba(60,55,50,0)')
@@ -137,7 +138,9 @@ if (wk) {
           p.r += 0.25
         } else {
           p.life += 0.008
-          if (p.y < 0 || p.life > 1) Object.assign(p, make(false))
+          // a burnt-out spark may come back as a big smoke puff; drawing it now in spark orange
+          // flashed a large orange disc at the bottom of the screen, so wait for the next frame
+          if (p.y < 0 || p.life > 1) return void Object.assign(p, make(false))
           ctx.fillStyle = `rgba(255,${120 + Math.floor(Math.random() * 90)},30,${1 - p.life})`
           ctx.beginPath()
           ctx.arc(p.x + Math.sin(p.y / 20) * 3, p.y, p.r, 0, 7)

@@ -825,11 +825,20 @@ form.card .send small{color:var(--ink-3);font-size:13px;max-width:300px}
 body.menu-open{overflow:hidden}
 
 /* ---- floating glass menu bar on the home hero (include:header-float) ---- */
-.topnav.float{position:fixed;z-index:1000;top:16px;left:20px;right:20px;padding:12px 14px 12px 20px;border-radius:22px;
-  background:rgba(255,255,255,.08);backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);
-  box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, box-shadow .35s;opacity:0;animation:float-in .8s .1s forwards}
+.topnav.float{position:fixed;z-index:1000;top:16px;left:20px;right:20px;padding:12px 14px 12px 20px;border-radius:22px;color:#fff;
+  background:rgba(255,255,255,.14);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);
+  box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, color .35s, box-shadow .35s;opacity:0;animation:float-in .8s .1s forwards}
 @keyframes float-in{to{opacity:1}}
-.topnav.float.scrolled,body.menu-open .topnav.float{background:rgba(4,16,10,.62);box-shadow:0 10px 32px rgba(0,0,0,.12)}
+/* over a dark section or a photo: white glass, white text. Over a light section (.light, set by home-hero.ts): frosted white, dark text */
+.topnav.float.scrolled{background:rgba(255,255,255,.16);box-shadow:0 10px 32px rgba(0,0,0,.1)}
+.topnav.float.light{color:var(--ink);background:rgba(255,255,255,.68);box-shadow:0 10px 32px rgba(18,23,20,.08)}
+.topnav.float.light .right .quiet,.topnav.float.light .menubtn{border-color:rgba(18,23,20,.28)}
+.topnav.float.light .right .quiet:hover{background:rgba(18,23,20,.06)}
+.topnav.float.light .btn-white{background:var(--ink);color:#fff}
+.topnav.float.light .menubtn span{background:var(--ink)}
+.topnav.float.light .menubtn[aria-expanded="true"]{background:var(--ink)}
+.topnav.float.light .menubtn[aria-expanded="true"] span{background:#fff}
+.topnav.float .btn-white,.topnav.float .right .quiet,.topnav.float .menubtn{transition:background .35s, color .35s, border-color .35s}
 .topnav.float ul{gap:34px}
 .topnav.float .right{gap:10px}
 .topnav.float .right .quiet{height:46px;padding:0 20px;border-color:rgba(255,255,255,.7)}

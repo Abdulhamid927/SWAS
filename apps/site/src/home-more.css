@@ -17,7 +17,8 @@
 .h-wk .giant{position:absolute;right:-1vw;bottom:-3.2vw;height:19vw;overflow:hidden;pointer-events:none}
 .h-wk .giant .col{transition:transform 1s cubic-bezier(.7,0,.2,1)}
 .h-wk .giant span{display:block;height:19vw;font-size:19vw;line-height:19vw;font-weight:900;letter-spacing:-.05em;text-align:right;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.5)}
-.h-wk .rail{position:absolute;top:40px;left:48px;display:flex;gap:6px}
+/* rail, counter and harms start below the floating menu bar (it is 86px tall on a laptop, 74px on a phone) */
+.h-wk .rail{position:absolute;top:112px;left:48px;display:flex;gap:6px}
 .h-wk .rail i{font-style:normal;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;border:1.5px solid rgba(255,255,255,.35);color:rgba(255,255,255,.6);transition:all .4s}
 .h-wk .rail i.past{background:rgba(194,50,31,.85);border-color:transparent;color:#fff}
 .h-wk .rail i.now{background:#fff;color:#000;border-color:#fff;transform:scale(1.12)}
@@ -28,7 +29,7 @@
 .h-wk .copy p{font-size:clamp(17px,1.4vw,20px);line-height:1.55;margin-top:20px;color:rgba(255,255,255,.88);max-width:460px}
 .h-wk .swap{animation:n-swap .7s cubic-bezier(.2,.7,.2,1)}
 @keyframes n-swap{from{opacity:0;filter:blur(6px)}to{opacity:1;filter:none}}
-.h-wk .gauge{position:absolute;right:48px;top:40px;display:flex;gap:18px;align-items:flex-end}
+.h-wk .gauge{position:absolute;right:48px;top:112px;display:flex;gap:18px;align-items:flex-end}
 .h-wk .bin{width:64px;height:92px;position:relative}
 .h-wk .bin .lid{position:absolute;left:-4px;right:-4px;top:0;height:9px;border-radius:4px;background:#fff;transform-origin:8% 100%;transition:transform .6s}
 .h-wk .bin .body{position:absolute;left:4px;right:4px;top:12px;bottom:0;border:2.5px solid #fff;border-top:0;overflow:hidden;clip-path:polygon(0 0,100% 0,92% 100%,8% 100%)}
@@ -38,7 +39,7 @@
 .h-wk .gauge .num{text-align:right}
 .h-wk .gauge .num b{display:block;font-size:56px;line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .h-wk .gauge .num small{font-size:14px;color:rgba(255,255,255,.75)}
-.h-wk .harm{position:absolute;right:48px;top:168px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.h-wk .harm{position:absolute;right:48px;top:240px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .h-wk .harm span{font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);opacity:0;transform:translateX(16px);transition:all .5s}
 .h-wk .harm span.on{opacity:1;transform:none}
 .h-wk .harm span i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:8px;vertical-align:1px}
@@ -240,9 +241,9 @@
 .h-ug .mv p{font-size:22px;line-height:1.35;font-weight:600;margin-top:6px}
 
 @media (max-width:900px){
-  .h-wk .rail{left:16px;top:24px;gap:4px}.h-wk .rail i{width:32px;height:32px;font-size:12px}
+  .h-wk .rail{left:16px;top:90px;gap:4px}.h-wk .rail i{width:32px;height:32px;font-size:12px}
   .h-wk .copy{left:16px;right:16px;top:auto;bottom:84px;transform:none}
-  .h-wk .gauge{right:16px;top:72px;gap:10px}.h-wk .gauge .num b{font-size:38px}.h-wk .bin{width:44px;height:64px}
+  .h-wk .gauge{right:16px;top:136px;gap:10px}.h-wk .gauge .num b{font-size:38px}.h-wk .bin{width:44px;height:64px}
   .h-wk .harm{display:none}
   .h-wk .giant{bottom:auto;top:30vh}
   .h-wk .hint{left:16px;bottom:24px}
