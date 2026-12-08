@@ -9,24 +9,41 @@ const menu = document.getElementById('site-menu')
 const openBtn = document.querySelector<HTMLButtonElement>('.menubtn')
 if (menu && openBtn) {
   document.body.append(menu) // out of the hero, so nothing clips the full-screen panel
+  // On the home hero the menu bar floats; there the menu drops down under it as a glass panel,
+  // the menu button turns into an X, and a tap outside closes it.
+  const drop = !!openBtn.closest('.topnav.float')
+  const scrim = document.createElement('div')
+  if (drop) {
+    menu.classList.add('drop')
+    menu.removeAttribute('aria-modal')
+    scrim.className = 'menu-scrim'
+    scrim.hidden = true
+    document.body.append(scrim)
+    scrim.addEventListener('click', () => close(false))
+  }
   const close = (focusBack = true) => {
     menu.hidden = true
+    scrim.hidden = true
     openBtn.setAttribute('aria-expanded', 'false')
+    openBtn.setAttribute('aria-label', 'Open menu')
     document.body.classList.remove('menu-open')
     if (focusBack) openBtn.focus()
   }
   openBtn.addEventListener('click', () => {
+    if (drop && !menu.hidden) return close()
     menu.hidden = false
+    scrim.hidden = !drop
     openBtn.setAttribute('aria-expanded', 'true')
+    if (drop) openBtn.setAttribute('aria-label', 'Close menu')
     document.body.classList.add('menu-open')
-    menu.querySelector<HTMLElement>('.close')?.focus()
+    menu.querySelector<HTMLElement>(drop ? 'nav a' : '.close')?.focus({ preventScroll: true })
   })
   menu.querySelector('.close')?.addEventListener('click', () => close())
   menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) close(false) })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) close() })
   // Keep Tab inside the open panel
   menu.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab') return
+    if (e.key !== 'Tab' || drop) return
     const f = [...menu.querySelectorAll<HTMLElement>('a,button')]
     const first = f[0], last = f[f.length - 1]
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }

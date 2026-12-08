@@ -140,3 +140,26 @@ test('privacy points to the contact page, not an email address', () => {
   assert.match(p, /use the form on our <a href="\/contact\/"/)
   assert.doesNotMatch(p, /mailto:/)
 })
+
+test('home hero: four photos, a headline for each, and the floating menu bar', () => {
+  const home = pages.find((p) => p.name === 'index.html')!.text
+  const hero = home.slice(home.indexOf('<header class="h-hero"'), home.indexOf('</header>'))
+  assert.match(home, /<!-- include:header-float -->/, 'home does not use the floating header')
+  assert.equal((hero.match(/<img\b/g) ?? []).length, 4, 'the hero should have four photos')
+  assert.equal((hero.match(/class="hl[ "]/g) ?? []).length, 4, 'the hero should have one headline per photo')
+  for (const line of ['Every bin,', 'Every gate,', 'Every pickup,', 'Every street,']) assert.ok(hero.includes(line), `missing headline: ${line}`)
+  assert.doesNotMatch(hero, /sortbin/, 'the sorting-bin photo is not part of the hero')
+  assert.match(hero, /href="\/register"/, 'the hero has no Register link')
+  assert.match(hero, /sample/i, 'the hero card must say its figure is a sample')
+})
+
+test('home steps: four tappable steps, each with its photo and phone screen', () => {
+  const home = pages.find((p) => p.name === 'index.html')!.text
+  const a = home.indexOf('<section class="h-steps"')
+  const sec = home.slice(a, home.indexOf('</section>', a))
+  assert.equal((sec.match(/<button class="stp/g) ?? []).length, 4, 'four step buttons')
+  assert.equal((sec.match(/class="ph[ "]/g) ?? []).length, 4, 'one photo per step')
+  assert.equal((sec.match(/class="view[ "]/g) ?? []).length, 4, 'one phone screen per step')
+  for (const t of ['Register online', 'We approve your home', 'Your bins get labels', 'Every pickup is recorded']) assert.ok(sec.includes(t), `missing step: ${t}`)
+  assert.doesNotMatch(sec, /scard/, 'the old stacked cards are gone')
+})

@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#063b19">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="preload" as="image" href="/images/hero-1600.jpg" imagesrcset="/images/hero-800.jpg 800w, /images/hero-1600.jpg 1600w" imagesizes="100vw">
+<link rel="preload" as="image" href="/images/hero-pickup-1600.jpg" imagesrcset="/images/hero-pickup-800.jpg 800w, /images/hero-pickup-1600.jpg 1376w" imagesizes="100vw">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
@@ -23,23 +23,35 @@
 </head>
 <body data-page="home">
 <!-- include:icons -->
-<!-- 1. HERO: the photo drifts, the headline rises, the phone pings, an alert arrives -->
-<header class="h-hero">
-  <div class="h-pic"><div class="h-kb">
-    <img src="/images/hero-1600.jpg" srcset="/images/hero-800.jpg 800w, /images/hero-1600.jpg 1600w" sizes="100vw" fetchpriority="high" alt="A waste collector scanning the label on a green bin outside a house in a quiet estate">
-    <span class="h-ring" aria-hidden="true"><i></i><i></i><b></b></span>
-  </div></div>
-  <!-- include:header -->
-  <div class="h-copy">
-    <h1><span class="w"><span style="--i:0">Did</span></span> <span class="w"><span style="--i:1">the</span></span> <span class="w"><span style="--i:2">truck</span></span> <span class="w"><span style="--i:3">come</span></span> <span class="w"><span style="--i:4">today?</span></span><br><span class="l2"><span class="w"><span style="--i:6">Now</span></span> <span class="w"><span style="--i:7">you’ll</span></span> <span class="w"><span style="--i:8">know.</span></span></span></h1>
-    <p class="sub">SWAS records every household waste pickup in Abuja: when your bin was collected, at your gate, and what happens when something goes wrong.</p>
-    <div class="ctas"><a class="btn btn-accent h-mag" href="/register">Register your household <svg aria-hidden="true"><use href="#arrow"/></svg></a><a class="btn btn-ghost" href="#scan">Watch a pickup happen</a></div>
+<!-- 1. HERO: four photos fade one into the next; each brings its own headline, all with the same promise (home-hero.ts) -->
+<header class="h-hero" data-hero>
+  <div class="h-slides">
+    <img class="on" fetchpriority="high" src="/images/hero-pickup-1600.jpg" srcset="/images/hero-pickup-800.jpg 800w, /images/hero-pickup-1600.jpg 1376w" sizes="100vw" alt="A collector emptying a green bin into the waste truck">
+    <img loading="lazy" src="/images/hero-return-1600.jpg" srcset="/images/hero-return-800.jpg 800w, /images/hero-return-1600.jpg 1376w" sizes="100vw" alt="A collector rolling the empty bin back to a home gate">
+    <img loading="lazy" src="/images/hero-gate-1600.jpg" srcset="/images/hero-gate-800.jpg 800w, /images/hero-gate-1600.jpg 1376w" sizes="100vw" alt="A resident at her gate checking her phone as the collector waves">
+    <img loading="lazy" src="/images/hero-street-1600.jpg" srcset="/images/hero-street-800.jpg 800w, /images/hero-street-1600.jpg 1376w" sizes="100vw" alt="A clean estate street at sunrise with a bin at each gate">
   </div>
-  <div class="h-note" role="status">
-    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg></span>
-    <div><small><span>SWAS</span><span>now</span></small><b>Bin SW-0412 collected</b><span>7:42 am, verified at your gate</span></div>
+  <!-- include:header-float -->
+  <div class="h-mid">
+    <div class="h-kick">Household waste collection</div>
+    <h1 data-heads>
+      <span class="hl on">Every bin,<br>accounted for.</span>
+      <span class="hl" aria-hidden="true">Every gate,<br>served on time.</span>
+      <span class="hl" aria-hidden="true">Every pickup,<br>on your phone.</span>
+      <span class="hl" aria-hidden="true">Every street,<br>kept clean.</span>
+    </h1>
   </div>
-  <div class="h-cue"><i></i>Scroll</div>
+  <div class="h-side l">Collected on its day</div>
+  <div class="h-side r">Recorded at your gate</div>
+  <div class="h-desc">
+    <p>Your bin collected on its day, and the proof on your phone the moment it is done.</p>
+    <div class="ctas"><a class="btn btn-accent h-mag" href="/register">Register your home</a><a class="btn h-line" href="/how-it-works/">How it works</a></div>
+  </div>
+  <div class="h-dots" aria-hidden="true"><small data-cap>Doorstep pickup</small><span class="bars" data-bars><i></i><i></i><i></i><i></i></span></div>
+  <div class="h-card">
+    <div class="h"><span>This week, sample</span><i></i></div>
+    <div class="bd"><div class="n">98<sup>%</sup></div><div class="t"><b>Collected on time</b><small>Based on 1,284 homes today</small></div></div>
+  </div>
 </header>
 
 <!-- 2. ONE SENTENCE THAT LIGHTS UP AS YOU READ -->
@@ -104,7 +116,6 @@
     <span class="tag l">Before SWAS</span><span class="tag r">With SWAS</span>
     <div class="bal"><span class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg></span></div>
   </div>
-  <div class="notes" data-ba-notes aria-hidden="true"></div>
   <div class="meter" aria-live="polite">
     <div class="ml"><span>Street score</span><b><span data-ba-score>54</span><small>/100</small></b></div>
     <div class="mbar"><i data-ba-bar></i></div>
@@ -129,35 +140,6 @@
   </div>
 </section>
 
-<!-- 4b. THE FILM: 15 seconds, three AI-made shots with the phone messages laid over them (home-more.ts) -->
-<section class="h-fm" aria-label="A pickup, on film">
-  <div class="wrap"><div class="head">
-    <h2>One pickup, from the first step to the record.</h2>
-    <p>Fifteen seconds of a real morning: the round, the alert, the scan, the proof on her phone.</p>
-  </div></div>
-  <div class="pad">
-    <div class="fmscr" data-film>
-      <div class="shot on"><img src="/images/k1-collector-1600.jpg" srcset="/images/k1-collector-800.jpg 800w, /images/k1-collector-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="A collector in a green SWAS vest starting his morning round"><video muted playsinline preload="none" src="/film/clip1.mp4"></video></div>
-      <div class="shot"><img src="/images/k2-resident-1600.jpg" srcset="/images/k2-resident-800.jpg 800w, /images/k2-resident-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="A woman wheeling her bin out to the gate"><video muted playsinline preload="none" src="/film/clip2.mp4"></video></div>
-      <div class="shot"><img src="/images/k3-scan-1600.jpg" srcset="/images/k3-scan-800.jpg 800w, /images/k3-scan-1600.jpg 1376w" sizes="100vw" loading="lazy" alt="The collector scanning the label on her bin"><video muted playsinline preload="none" src="/film/clip3.mp4"></video></div>
-      <div class="grain"></div><div class="vig"></div>
-      <div class="tc" aria-hidden="true"><i></i><span data-film-tc>06:58:00</span></div>
-      <div class="card trk" data-film-c="trk"><small>Your collector</small><b>Musa is on your street</b><div class="road"><i style="left:0"></i><i style="left:33%"></i><i style="left:66%"></i><i class="home"></i><span class="me" data-film-me></span></div></div>
-      <div class="card alr" data-film-c="alr"><span class="ic">!</span><div><b>Musa is nearly at your house</b><p>Put your bin out at the gate now.</p></div></div>
-      <div class="card col" data-film-c="col"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Collected, 7:42 am</b><p>Scanned 4 m from your gate.</p></div></div>
-      <div class="sub" data-film-sub aria-hidden="true"></div>
-      <div class="end" data-film-end><div><b>Every pickup, on record.</b><span>SWAS, for every home in Abuja</span></div></div>
-      <div class="bars t"></div><div class="bars b"></div>
-    </div>
-    <div class="ctrl">
-      <button type="button" class="play" data-film-play aria-label="Play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-film-pi><path d="M7 4l13 8-13 8z"/></svg></button>
-      <div class="chap" data-film-chap>
-        <button type="button">The round starts<i></i></button><button type="button">She gets the alert<i></i></button><button type="button">One scan<i></i></button><button type="button">On record<i></i></button>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- 5. ONE SCAN, UP CLOSE: scroll zooms into the label -->
 <section class="h-scan" id="scan" data-scan>
   <div class="h-stage">
@@ -171,20 +153,77 @@
   </div>
 </section>
 
-<!-- 6. FOUR STEPS: each card slides over the last -->
-<section class="h-steps"><div class="wrap">
-  <div class="head"><h2>Four steps.<br>Then it just works.</h2><a class="btn" data-line href="/how-it-works/">The full journey <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
-  <div class="h-stack" data-stack>
-    <article class="scard s1" style="--i:0"><div class="im"><img class="cover" src="/images/porch-1600.jpg" srcset="/images/porch-800.jpg 800w, /images/porch-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="A hand holding a phone on a porch at dusk, a green tick on the screen"></div>
-      <div class="tx"><span class="no">01</span><div><h3>Register online</h3><p>Your name, email, phone and address, and a pin on the map. We email you a code to confirm it’s you.</p><span class="tag">About 2 minutes, any phone</span></div></div></article>
-    <article class="scard s2" style="--i:1"><div class="im"><img class="cover" src="/images/office-1600.jpg" srcset="/images/office-800.jpg 800w, /images/office-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="A quiet office desk with a laptop showing a map"></div>
-      <div class="tx"><span class="no">02</span><div><h3>We approve your home</h3><p>The office checks your address, sets your pickup days and emails you when it’s done.</p><span class="tag">Nothing for you to do</span></div></div></article>
-    <article class="scard s3" style="--i:2"><div class="im"><img class="cover" src="/images/label-1600.jpg" srcset="/images/label-800.jpg 800w, /images/label-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="Hands pressing a label onto a green bin"></div>
-      <div class="tx"><span class="no">03</span><div><h3>Your bins get labels</h3><p>One tough label on every bin, made to last through sun and rain.</p><span class="tag">One code per bin</span></div></div></article>
-    <article class="scard s4" style="--i:3"><div class="im"><img class="cover" src="/images/scan-1600.jpg" srcset="/images/scan-800.jpg 800w, /images/scan-1600.jpg 1600w" sizes="(max-width: 960px) 100vw, 50vw" loading="lazy" alt="A collector’s hands scanning a bin label with a phone"></div>
-      <div class="tx"><span class="no">04</span><div><h3>Every pickup is recorded</h3><p>Put your bins out on your days. Each scan shows up on your phone, with the time and place.</p><span class="tag">Report anything wrong in a few taps</span></div></div></article>
-  </div>
-</div></section>
+<!-- 6. FOUR STEPS: the steps on the left; a photo with the SWAS phone on the right shows each one.
+     On a laptop scrolling moves through them; on a phone they play on their own. Tap a step any time (home-steps.ts). -->
+<section class="h-steps" data-steps aria-label="How to join">
+  <div class="pin"><div class="wrap">
+    <div class="head"><h2>Four steps.<br>Then it just works.</h2><a class="btn" data-line href="/how-it-works/">The full journey <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+    <div class="grid">
+      <div class="list" role="tablist" aria-label="Steps">
+        <span class="rail" aria-hidden="true"><i data-fill></i></span>
+        <button class="stp on" type="button" role="tab" aria-selected="true" data-step="0">
+          <span class="t"><small>01</small><b>Register online</b></span>
+          <span class="more"><span class="in"><span class="p">Your name, email, phone and address, and a pin on the map. We email you a code to confirm it’s you.</span><span class="tag">About 2 minutes, any phone</span></span></span>
+        </button>
+        <button class="stp" type="button" role="tab" aria-selected="false" data-step="1">
+          <span class="t"><small>02</small><b>We approve your home</b></span>
+          <span class="more"><span class="in"><span class="p">The office checks your address, sets your pickup days and emails you when it’s done.</span><span class="tag">Nothing for you to do</span></span></span>
+        </button>
+        <button class="stp" type="button" role="tab" aria-selected="false" data-step="2">
+          <span class="t"><small>03</small><b>Your bins get labels</b></span>
+          <span class="more"><span class="in"><span class="p">One tough label on every bin, made to last through sun and rain.</span><span class="tag">One code per bin</span></span></span>
+        </button>
+        <button class="stp" type="button" role="tab" aria-selected="false" data-step="3">
+          <span class="t"><small>04</small><b>Every pickup is recorded</b></span>
+          <span class="more"><span class="in"><span class="p">Put your bins out on your days. Each scan shows up on your phone, with the time and place.</span><span class="tag">Report anything wrong in a few taps</span></span></span>
+        </button>
+      </div>
+      <div class="stg">
+        <img class="ph on" src="/images/porch-1600.jpg" srcset="/images/porch-800.jpg 800w, /images/porch-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" loading="lazy" alt="A hand holding a phone on a porch at dusk, a green tick on the screen">
+        <img class="ph" src="/images/office-1600.jpg" srcset="/images/office-800.jpg 800w, /images/office-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" loading="lazy" alt="A quiet office desk with a laptop showing a map">
+        <img class="ph" src="/images/label-1600.jpg" srcset="/images/label-800.jpg 800w, /images/label-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" loading="lazy" alt="Hands pressing a label onto a green bin">
+        <img class="ph" src="/images/scan-1600.jpg" srcset="/images/scan-800.jpg 800w, /images/scan-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" loading="lazy" alt="A collector’s hands scanning a bin label with a phone">
+        <div class="sph" aria-hidden="true"><div class="ssc">
+          <div class="sbar"><span>7:42</span><span><i></i></span></div>
+          <div class="app"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#063B19"/><path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff"/><circle cx="21.5" cy="21.5" r="3" fill="#D34E15"/></svg>SWAS</div>
+          <div class="view on">
+            <h4>Register your home</h4>
+            <div class="sbx">
+              <div class="fld"><small>Name</small><b>Amina Bello</b></div>
+              <div class="fld"><small>Phone</small><b>0803 000 0000</b></div>
+              <div class="fld"><small>Address</small><b>12 Palm Close, Gwarinpa</b></div>
+              <div class="mp"><i></i></div>
+            </div>
+            <div class="sbx"><small class="lb c">Code from your email</small><div class="code"><span>4</span><span>8</span><span>2</span><span>1</span></div></div>
+          </div>
+          <div class="view">
+            <h4>Your home</h4>
+            <div class="sbx">
+              <div class="chk"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></i>Details received</div>
+              <div class="chk"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></i>Address checked</div>
+              <div class="chk"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></i>Pickup days set</div>
+            </div>
+            <div class="sbx"><small class="lb">Your pickup days</small><div class="sdays"><span>M</span><span class="y">T</span><span>W</span><span>T</span><span class="y">F</span><span>S</span></div></div>
+            <div class="sbx mail"><span class="av"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><div><b>Your home is approved</b><small>From the SWAS office</small></div></div>
+            <span class="badge">Approved</span>
+          </div>
+          <div class="view">
+            <h4>Your bin labels</h4>
+            <div class="lbl"><div class="sqr" data-qr></div><b>SW-0412</b><small>Scan me at pickup</small></div>
+            <div class="bins"><span><i></i>Bin 1, kitchen</span><span><i class="dry"></i>Bin 2, dry</span></div>
+          </div>
+          <div class="view">
+            <h4>This week</h4>
+            <div class="ntf"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg></span><div><small><span>SWAS</span><span>now</span></small><b>Bin SW-0412 collected</b><span>7:42 am, 4 m from your gate</span></div></div>
+            <div class="sbx wk"><div class="r">Tuesday<em>Collected 7:42</em></div><div class="r">Friday<em class="w">Coming</em></div></div>
+            <span class="rep">Report a problem</span>
+          </div>
+        </div></div>
+        <div class="cap" aria-hidden="true"><span data-cap>Step 1 of 4</span><i data-capbar></i></div>
+      </div>
+    </div>
+  </div></div>
+</section>
 
 <!-- 7. YOUR DASHBOARD: move the mouse, the phone tilts -->
 <section class="h-dash">

@@ -1,0 +1,277 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SWAS Hero: Every Bin</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap">
+<style>
+/* Option A, revised: SWAS type (Urbanist), white text, softer body text, the changing photos from option C,
+   and the live site's navbar as a floating, see-through bar. */
+:root{
+  --night:#04100a; --brand:#063b19; --leaf:#5fd08a; --accent:#d34e15; --ink:#121714;
+  --white:#ffffff; --body:rgba(255,255,255,.72); --soft:rgba(255,255,255,.58); --glass:rgba(255,255,255,.08); --glass-line:rgba(255,255,255,.18);
+  --font:'Urbanist Variable','Urbanist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--white);font-family:var(--font);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+@keyframes fade{to{opacity:1}}
+@keyframes up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+
+/* ---------- floating navbar (the live one, made see-through) ---------- */
+.topnav{position:fixed;z-index:50;top:calc(16px + env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));
+  display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px 14px 12px 20px;border-radius:22px;
+  background:var(--glass);border:0;backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);
+  box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, box-shadow .35s;opacity:0;animation:fade .8s .1s forwards}
+.topnav.scrolled{background:rgba(4,16,10,.62);box-shadow:0 10px 32px rgba(0,0,0,.12)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .mark{width:38px;height:38px;flex:none;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.logo .wm{display:flex;flex-direction:column;line-height:1}
+.logo .wm b{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.logo .wm small{font-size:11px;font-weight:500;opacity:.72;margin-top:3px}
+.topnav ul{display:flex;gap:34px;list-style:none;margin:0;padding:0;font-size:15px;font-weight:500}
+.topnav ul a{opacity:.8;transition:opacity .2s}
+.topnav ul a:hover{opacity:1}
+.topnav ul a[aria-current="page"]{opacity:1;border-bottom:2px solid currentColor;padding-bottom:4px}
+.topnav .right{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px}
+.topnav .quiet{display:inline-flex;align-items:center;height:46px;padding:0 20px;border:1.5px solid rgba(255,255,255,.7);border-radius:999px;white-space:nowrap;transition:background .2s}
+.topnav .quiet:hover{background:rgba(255,255,255,.14)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;font-weight:600;font-size:15px;white-space:nowrap;transition:transform .25s}
+.btn:hover{transform:translateY(-2px)}
+.btn-white{background:#fff;color:var(--ink)}
+.menubtn{display:none;width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:transparent;place-items:center;cursor:pointer}
+.menubtn{position:relative}
+.menubtn span{position:absolute;left:50%;top:50%;width:16px;height:1.6px;margin:-.8px 0 0 -8px;border-radius:2px;background:#fff;transition:transform .35s cubic-bezier(.2,.8,.1,1), opacity .2s, background .2s}
+.menubtn span:nth-child(1){transform:translateY(-5px)}
+.menubtn span:nth-child(3){transform:translateY(5px)}
+.menubtn[aria-expanded="true"]{background:#fff}
+.menubtn[aria-expanded="true"] span{background:var(--ink)}
+.menubtn[aria-expanded="true"] span:nth-child(1){transform:rotate(45deg)}
+.menubtn[aria-expanded="true"] span:nth-child(2){opacity:0}
+.menubtn[aria-expanded="true"] span:nth-child(3){transform:rotate(-45deg)}
+
+/* phone menu panel */
+.mob{position:fixed;z-index:49;top:calc(84px + env(safe-area-inset-top,0px));left:12px;right:12px;padding:10px 20px 20px;border-radius:22px;
+  background:rgba(4,16,10,.78);border:1px solid var(--glass-line);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
+  box-shadow:0 24px 60px rgba(0,0,0,.4);transform-origin:top center;transition:opacity .3s, transform .4s cubic-bezier(.2,.8,.1,1)}
+.mob[hidden]{display:block;visibility:hidden;opacity:0;transform:translateY(-10px) scale(.98);pointer-events:none}
+.mob ul{list-style:none;margin:0;padding:0}
+.mob li a{display:flex;justify-content:space-between;align-items:center;padding:16px 2px;font-size:24px;font-weight:600;letter-spacing:-.02em;border-bottom:1px solid rgba(255,255,255,.1);color:var(--body);transition:color .2s}
+.mob li a::after{content:"";width:8px;height:8px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);opacity:.5}
+.mob li a[aria-current="page"],.mob li a:hover{color:#fff}
+.mob li{opacity:0;transform:translateY(8px);transition:opacity .35s, transform .45s cubic-bezier(.2,.8,.1,1)}
+.mob:not([hidden]) li{opacity:1;transform:none}
+.mob:not([hidden]) li:nth-child(2){transition-delay:.04s}
+.mob:not([hidden]) li:nth-child(3){transition-delay:.08s}
+.mob:not([hidden]) li:nth-child(4){transition-delay:.12s}
+.mob-acts{display:grid;gap:10px;margin-top:20px}
+.mob-acts .btn{width:100%;height:52px}
+.mob-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mob-row .quiet{display:flex;justify-content:center;align-items:center;height:48px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;font-weight:600;font-size:14.5px}
+.scrim{position:fixed;inset:0;z-index:48;background:rgba(4,16,10,.35)}
+.scrim[hidden]{display:none}
+@media (min-width:761px){ .mob{top:calc(96px + env(safe-area-inset-top,0px));left:auto;right:20px;width:400px} }
+@media (min-width:981px){ .mob,.scrim{display:none!important} }
+
+/* ---------- hero ---------- */
+.hero{position:relative;height:100svh;min-height:720px;overflow:hidden;isolation:isolate}
+.slides{position:absolute;inset:0;z-index:-2}
+.slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;opacity:0;transform:scale(1.08);transition:opacity 1.4s ease, transform 7s linear}
+.slides img.on{opacity:1;transform:scale(1)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:
+  radial-gradient(70% 60% at 50% 50%,rgba(4,16,10,.4),rgba(4,16,10,.62)),
+  linear-gradient(0deg,rgba(4,16,10,.75),rgba(4,16,10,0) 38%),
+  linear-gradient(180deg,rgba(4,16,10,.45),rgba(4,16,10,0) 22%)}
+
+.mid{position:absolute;left:0;right:0;top:50%;transform:translateY(-46%);text-align:center;padding:0 20px;z-index:3}
+.kick{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--soft);opacity:0;animation:fade 1s .3s forwards}
+.kick::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+h1{margin:18px 0 0;font-weight:600;font-size:clamp(56px,8.4vw,140px);line-height:.92;letter-spacing:-.05em;text-wrap:balance;opacity:0;animation:up 1.3s .45s cubic-bezier(.2,.8,.1,1) forwards}
+/* headlines stack in one spot and swap with the photo */
+h1{display:grid}
+h1 .hl{grid-area:1/1;opacity:0;transform:translateY(.18em);filter:blur(8px);transition:opacity .9s ease, transform 1.1s cubic-bezier(.2,.8,.1,1), filter .9s ease}
+h1 .hl.on{opacity:1;transform:none;filter:none;transition-delay:.25s}
+.side{position:absolute;top:72%;z-index:3;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--soft);opacity:0;animation:fade 1s 1.2s forwards}
+.side::before{content:"";width:28px;height:1px;background:rgba(255,255,255,.45)}
+.side.l{left:max(40px,12%)}
+.side.r{right:max(40px,12%);flex-direction:row-reverse}
+
+.desc{position:absolute;left:max(40px,env(safe-area-inset-left,0px));bottom:44px;z-index:3;max-width:360px;opacity:0;animation:fade 1s 1.3s forwards}
+.desc p{margin:0 0 20px;font-size:18px;line-height:1.55;color:var(--body)}
+.desc .acts{display:flex;gap:10px;flex-wrap:wrap}
+.btn-acc{background:var(--accent);color:#fff;height:52px;padding:0 24px}
+.btn-line{height:52px;padding:0 22px;border:1.5px solid rgba(255,255,255,.6);color:#fff}
+
+.card{position:absolute;right:max(40px,env(safe-area-inset-right,0px));bottom:44px;z-index:3;width:330px;border-radius:18px;overflow:hidden;background:var(--glass);border:0;backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);opacity:0;animation:up 1s 1.5s forwards}
+.card .h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0;font-size:13px;font-weight:600;color:var(--soft)}
+.card .h i{width:8px;height:8px;border-radius:50%;background:var(--leaf);animation:beat 2s infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgba(95,208,138,.7)}70%,100%{box-shadow:0 0 0 9px rgba(95,208,138,0)}}
+.card .bd{display:flex;align-items:center;gap:16px;padding:16px}
+.card .n{font-size:56px;font-weight:600;letter-spacing:-.05em;line-height:.9;font-variant-numeric:tabular-nums}
+.card .n sup{font-size:20px;vertical-align:top;margin-left:2px;letter-spacing:0}
+.card .t b{display:block;font-size:18px;font-weight:600}
+.card .t small{font-size:13.5px;color:var(--body)}
+
+/* slide caption + progress, centred under the headline */
+.dots{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:14px;opacity:0;animation:fade 1s 1.6s forwards}
+.dots small{font-size:13.5px;font-weight:600;color:var(--soft);min-width:130px;text-align:right}
+.dots .bars{display:flex;gap:6px}
+.dots .bars i{display:block;width:34px;height:3px;border-radius:3px;background:rgba(255,255,255,.25);position:relative;overflow:hidden}
+.dots .bars i::after{content:"";position:absolute;inset:0;width:var(--p,0%);background:#fff;border-radius:3px}
+
+.after{padding:60px max(24px,env(safe-area-inset-right,0px)) 120px max(24px,env(safe-area-inset-left,0px));max-width:860px;color:var(--body);font-size:16px;line-height:1.65}
+.after h2{color:#fff;font-size:24px;letter-spacing:-.02em;margin:0 0 12px}
+.after ul{margin:0;padding-left:20px}
+
+/* ---------- smaller screens ---------- */
+@media (max-width:1180px){ .topnav ul{gap:22px} .topnav .quiet{display:none} }
+@media (max-width:980px){ .topnav ul{display:none} .menubtn{display:grid} .dots{display:none} }
+@media (max-width:760px){
+  .topnav{top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;padding:10px 10px 10px 14px;border-radius:18px}
+  .logo .mark{width:34px;height:34px}
+  .btn{height:42px;padding:0 18px;font-size:14px}
+  .menubtn{width:42px;height:42px}
+  .hero{min-height:760px}
+  .slides img{object-position:64% 50%}
+  .mid{top:36%}
+  h1{font-size:clamp(48px,14vw,68px)}
+  .side{display:none}
+  .desc{left:18px;right:18px;bottom:156px;max-width:none}
+  .desc p{font-size:16px;margin-bottom:16px}
+  .desc .btn-acc,.desc .btn-line{height:48px}
+  .card{left:18px;right:18px;bottom:20px;width:auto}
+  .card .bd{padding:12px 16px}
+  .card .n{font-size:42px}
+}
+@media (max-width:340px){ .logo .wm small{display:none} }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}
+}
+</style>
+
+<nav class="topnav" aria-label="Main" data-nav>
+  <a class="logo" href="#" aria-label="SWAS home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#063B19"/><path d="M9 19.5c0-5 4-9 9.5-9.5-.5 5.5-4.5 9.5-9.5 9.5Z" fill="#fff"/><circle cx="21.5" cy="21.5" r="3" fill="#D34E15"/></svg><span class="wm"><b>SWAS</b><small>by Urbanice</small></span></a>
+  <ul>
+    <li><a href="#" aria-current="page">Home</a></li>
+    <li><a href="#">About</a></li>
+    <li><a href="#">How it works</a></li>
+    <li><a href="#">Contact</a></li>
+  </ul>
+  <div class="right">
+    <a class="quiet" href="#">Admin login</a>
+    <a class="quiet" href="#">Resident login</a>
+    <a class="btn btn-white" href="#">Register</a>
+    <button class="menubtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobmenu" data-menubtn><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- phone menu: drops down under the floating bar -->
+<div class="mob" id="mobmenu" data-menu hidden>
+  <ul>
+    <li><a href="#" aria-current="page">Home</a></li>
+    <li><a href="#">About</a></li>
+    <li><a href="#">How it works</a></li>
+    <li><a href="#">Contact</a></li>
+  </ul>
+  <div class="mob-acts">
+    <a class="btn btn-acc" href="#">Register your home</a>
+    <div class="mob-row"><a class="quiet" href="#">Resident login</a><a class="quiet" href="#">Admin login</a></div>
+  </div>
+</div>
+<div class="scrim" data-scrim hidden></div>
+
+<header class="hero">
+  <div class="slides" data-slides>
+    <img class="on" src="img/hero-pickup-1600.jpg" srcset="img/hero-pickup-800.jpg 800w, img/hero-pickup-1600.jpg 1376w" sizes="100vw" alt="A SWAS collector emptying a green bin into a waste truck">
+    <img src="img/hero-return-1600.jpg" srcset="img/hero-return-800.jpg 800w, img/hero-return-1600.jpg 1376w" sizes="100vw" alt="A collector rolling an emptied bin back to a home gate">
+    <img src="img/hero-gate-1600.jpg" srcset="img/hero-gate-800.jpg 800w, img/hero-gate-1600.jpg 1376w" sizes="100vw" alt="A resident at her gate checking her phone as the collector waves">
+    <img src="img/hero-street-1600.jpg" srcset="img/hero-street-800.jpg 800w, img/hero-street-1600.jpg 1376w" sizes="100vw" alt="A clean estate street at sunrise with bins at each gate">
+  </div>
+
+  <div class="mid">
+    <div class="kick">Household waste collection</div>
+    <!-- one headline per photo; all say the same thing: nothing is missed, and every pickup is on record -->
+    <h1 data-heads>
+      <span class="hl on">Every bin,<br>accounted for.</span>
+      <span class="hl" aria-hidden="true">Every gate,<br>served on time.</span>
+      <span class="hl" aria-hidden="true">Every pickup,<br>on your phone.</span>
+      <span class="hl" aria-hidden="true">Every street,<br>kept clean.</span>
+    </h1>
+  </div>
+  <div class="side l">Collected on its day</div>
+  <div class="side r">Recorded at your gate</div>
+
+  <div class="desc">
+    <p>Your bin collected on its day, and the proof on your phone the moment it is done.</p>
+    <div class="acts"><a class="btn btn-acc" href="#">Register your home</a><a class="btn btn-line" href="#">How it works</a></div>
+  </div>
+
+  <div class="dots" aria-hidden="true"><small data-cap>Doorstep pickup</small><span class="bars" data-bars><i></i><i></i><i></i><i></i></span></div>
+
+  <div class="card">
+    <div class="h"><span>This week, sample</span><i></i></div>
+    <div class="bd"><div class="n">98<sup>%</sup></div><div class="t"><b>Collected on time</b><small>Based on 1,284 homes today</small></div></div>
+  </div>
+</header>
+
+<section class="after">
+  <h2>What changed from option A</h2>
+  <ul>
+    <li>Type is now Urbanist, the font used across the SWAS site, in place of the serif.</li>
+    <li>All text is white. The body text is softer (lower opacity) so the headline leads.</li>
+    <li>The background changes on its own, as in option C, through four matched photos from one estate in the same morning light: the pickup, the bin rolled back to the gate, the resident checking her phone, and the clean street. The thin bars at the bottom show which photo is on.</li>
+    <li>The headline changes with each photo and keeps the same promise: Every bin, accounted for. Every gate, served on time. Every pickup, on your phone. Every street, kept clean.</li>
+    <li>On phones and tablets the menu button opens a panel with the pages, Register your home, and both logins.</li>
+    <li>The navbar is the live one (logo, Home, About, How it works, Contact, Admin login, Resident login, Register), now floating and see-through. Scroll down and it darkens a little so it stays readable.</li>
+  </ul>
+</section>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nav = document.querySelector('[data-nav]');
+  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 40);
+  addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  // phone menu: open/close with the button, close on Esc, outside tap or link tap
+  const btn = document.querySelector('[data-menubtn]');
+  const menu = document.querySelector('[data-menu]');
+  const scrim = document.querySelector('[data-scrim]');
+  function setMenu(open){
+    btn.setAttribute('aria-expanded', open);
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menu.hidden = !open; scrim.hidden = !open;
+    nav.classList.toggle('scrolled', open || scrollY > 40);
+    if (open) menu.querySelector('a').focus({preventScroll:true});
+  }
+  btn.addEventListener('click', () => setMenu(menu.hidden));
+  scrim.addEventListener('click', () => setMenu(false));
+  menu.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden){ setMenu(false); btn.focus(); } });
+  matchMedia('(min-width:981px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+
+  const imgs = [...document.querySelectorAll('[data-slides] img')];
+  const bars = [...document.querySelectorAll('[data-bars] i')];
+  const cap = document.querySelector('[data-cap]');
+  const heads = [...document.querySelectorAll('[data-heads] .hl')];
+  const caps = ['Doorstep pickup', 'Back at your gate', 'Proof on your phone', 'A cleaner street'];
+  let i = 0, t0 = performance.now(); const D = 5600;
+  function go(n){
+    i = n; imgs.forEach((im, j) => im.classList.toggle('on', j === i));
+    heads.forEach((h, j) => { h.classList.toggle('on', j === i); h.toggleAttribute('aria-hidden', j !== i); });
+    bars.forEach((b, j) => b.style.setProperty('--p', j < i ? '100%' : '0%'));
+    cap.textContent = caps[i]; t0 = performance.now();
+  }
+  go(0);
+  if (reduce) return;
+  (function tick(now){
+    const p = Math.min(1, (now - t0) / D);
+    bars[i].style.setProperty('--p', p * 100 + '%');
+    if (p >= 1) go((i + 1) % imgs.length);
+    requestAnimationFrame(tick);
+  })(performance.now());
+})();
+</script>

@@ -2,6 +2,8 @@
 import './main'
 import './home.css'
 import './home-more'
+import './home-hero'
+import './home-steps'
 import type { Stats } from './main'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -43,20 +45,6 @@ function setScan(el: HTMLElement, p: number) {
   q('[data-end]', el)!.classList.toggle('on', p > 0.82)
 }
 
-/* 6. Step cards: the one underneath shrinks and dims as the next slides over it */
-const cards = qa('.scard')
-function setStack() {
-  const vh = window.innerHeight
-  cards.forEach((c, i) => {
-    const next = cards[i + 1]
-    if (!next) return
-    const top = parseFloat(getComputedStyle(c).top) || 0
-    const t = clamp((vh - next.getBoundingClientRect().top) / Math.max(1, vh - top))
-    c.style.transform = `scale(${1 - 0.06 * t})`
-    c.style.filter = `brightness(${1 - 0.3 * t})`
-  })
-}
-
 let ticking = false
 function frame() {
   ticking = false
@@ -67,7 +55,6 @@ function frame() {
     words.forEach((w, k) => w.classList.toggle('on', k < n))
   }
   if (scan) setScan(scan, prog(scan))
-  if (cards.length) setStack()
 }
 const onScroll = () => {
   if (!ticking) {

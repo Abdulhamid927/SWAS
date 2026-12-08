@@ -1,4 +1,4 @@
-// Home page, round 4 (approved Dec 2026): the week, before and after, the film,
+// Home page, round 4 (approved Dec 2026): the week, before and after,
 // the goal map, the colour bins game and UGSI. Styles in home-more.css.
 import './home-more.css'
 
@@ -208,8 +208,6 @@ if (ba) {
   const pinsEl = q('[data-ba-pins]', ba)!
   const scoreEl = q('[data-ba-score]')!
   const bar = q('[data-ba-bar]')!
-  const notes = q('[data-ba-notes]')
-  let noteKey = ''
   // Pins: x and y in % of the picture; b shows on the mess side, a on the clean side
   type Pin = { x: number; y: number; s: 'b' | 'a'; t: string }
   type Place = { b: string; a: string; balt: string; aalt: string; score: [number, number]; pins: Pin[] }
@@ -264,13 +262,7 @@ if (ba) {
     p = clamp(v, 0, 100)
     ba.style.setProperty('--p', p + '%')
     ba.setAttribute('aria-valuenow', String(Math.round(p)))
-    const vis = pins.filter(({ el, pin }) => el.classList.toggle('show', pin.s === 'b' ? pin.x < p - 3 : pin.x > p + 3))
-    // On phones the labels are hidden on the picture and listed under it instead
-    const key = vis.map((v) => v.pin.t).join('|')
-    if (notes && key !== noteKey) {
-      noteKey = key
-      notes.innerHTML = vis.map((v) => `<span class="${v.pin.s}">${v.pin.t}</span>`).join('')
-    }
+    pins.forEach(({ el, pin }) => el.classList.toggle('show', pin.s === 'b' ? pin.x < p - 3 : pin.x > p + 3))
     const [lo, hi] = place.score
     const sc = Math.round(hi + ((lo - hi) * p) / 100)
     scoreEl.textContent = String(sc)
@@ -336,115 +328,6 @@ if (ba) {
   drawPins()
   set(p)
   once(ba, sweep, 0.5)
-}
-
-/* ===== 4b. THE FILM: three clips on one 15 s timeline, the phone messages timed over them ===== */
-const film = q('[data-film]')
-if (film) {
-  const shots = qa('.shot', film)
-  const vids = shots.map((s) => q<HTMLVideoElement>('video', s))
-  const cards = { trk: q('[data-film-c="trk"]', film)!, alr: q('[data-film-c="alr"]', film)!, col: q('[data-film-c="col"]', film)! }
-  const sub = q('[data-film-sub]', film)!
-  const tc = q('[data-film-tc]', film)!
-  const me = q('[data-film-me]', film)!
-  const endc = q('[data-film-end]', film)!
-  const chap = qa<HTMLButtonElement>('[data-film-chap] button')
-  const play = q<HTMLButtonElement>('[data-film-play]')!
-  const pi = q('[data-film-pi]')!
-  const LEN = 15
-  const START = [0, 5, 8.3, 11.84]
-  const SUBS: [number, number, string][] = [[0.4, 4.6, '6:58 am. Musa starts his round.'], [5.2, 8.1, 'Two streets away, her phone lights up.'], [8.6, 11.6, 'One scan at the gate.']]
-  let T = 0
-  let last = performance.now()
-  let playing = false
-  let seen = false
-  let shot = -1
-  vids.forEach((v) => {
-    if (!v) return
-    v.addEventListener('playing', () => ((v.previousElementSibling as HTMLElement).style.opacity = '0'))
-    v.addEventListener('error', () => v.remove())
-  })
-  const show = (s: number) => {
-    if (s === shot) return
-    shot = s
-    shots.forEach((el, i) => el.classList.toggle('on', i === Math.min(s, 2)))
-    const v = vids[s]
-    if (v && v.isConnected) {
-      try {
-        v.currentTime = Math.max(0, T - START[s])
-      } catch {
-        /* not loaded yet: it starts from 0 */
-      }
-      if (playing) v.play().catch(() => {})
-    }
-  }
-  const render = () => {
-    const s = T < 5 ? 0 : T < 8.3 ? 1 : T < 11.84 ? 2 : 3
-    show(s)
-    cards.trk.classList.toggle('on', T > 1.2 && T < 7.9)
-    cards.alr.classList.toggle('on', T > 5.5 && T < 8.3)
-    cards.col.classList.toggle('on', T > 9.6 && T < 11.84)
-    me.style.setProperty('--x', clamp((T - 1.2) / 6.4) * 88 + '%')
-    endc.classList.toggle('on', s === 3)
-    const line = SUBS.find((x) => T >= x[0] && T < x[1])
-    sub.textContent = line ? line[2] : ''
-    sub.classList.toggle('on', !!line)
-    // The 15 s film stands for about 44 minutes of the morning, from 6:58
-    const secs = 6 * 3600 + 58 * 60 + Math.floor(T * 176)
-    tc.textContent = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((n) => String(n).padStart(2, '0')).join(':')
-    chap.forEach((c, i) => {
-      const a = START[i]
-      const b = START[i + 1] ?? LEN
-      c.style.setProperty('--w', clamp((T - a) / (b - a)) * 100 + '%')
-      c.classList.toggle('on', T >= a && T < b)
-    })
-  }
-  const loop = (now: number) => {
-    if (playing) {
-      T += Math.min(now - last, 100) / 1000
-      if (T >= LEN) {
-        T = 0
-        shot = -1
-      }
-      render()
-    }
-    last = now
-    requestAnimationFrame(loop)
-  }
-  const setPlay = (v: boolean) => {
-    playing = v
-    play.setAttribute('aria-label', v ? 'Pause the film' : 'Play the film')
-    pi.innerHTML = v ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>'
-    vids.forEach((vd, i) => {
-      if (!vd || !vd.isConnected) return
-      if (!v) vd.pause()
-      else if (i === shot) vd.play().catch(() => {})
-    })
-  }
-  play.addEventListener('click', () => setPlay(!playing))
-  chap.forEach((c, i) =>
-    c.addEventListener('click', () => {
-      T = START[i]
-      shot = -1
-      render()
-      setPlay(true)
-    }),
-  )
-  new IntersectionObserver(
-    (es) => {
-      const vis = es[0].isIntersecting
-      if (vis && !seen) {
-        seen = true
-        vids.forEach((v) => v && (v.preload = 'auto'))
-        film.classList.add('open')
-        // With reduced motion the film waits for the play button
-        if (!still) setTimeout(() => setPlay(true), 900)
-      } else if (seen && !still) setPlay(vis)
-    },
-    { threshold: 0.45 },
-  ).observe(film)
-  render()
-  requestAnimationFrame(loop)
 }
 
 /* ===== 9b. THE GOAL: each tab plays its story on a sample neighbourhood map; they cycle on their own ===== */

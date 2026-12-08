@@ -823,6 +823,53 @@ form.card .send small{color:var(--ink-3);font-size:13px;max-width:300px}
 .menu .acts{display:flex;flex-direction:column;gap:12px;margin-top:auto;padding-top:36px}
 .menu .acts .btn{justify-content:center}
 body.menu-open{overflow:hidden}
+
+/* ---- floating glass menu bar on the home hero (include:header-float) ---- */
+.topnav.float{position:fixed;z-index:1000;top:16px;left:20px;right:20px;padding:12px 14px 12px 20px;border-radius:22px;
+  background:rgba(255,255,255,.08);backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);
+  box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, box-shadow .35s;opacity:0;animation:float-in .8s .1s forwards}
+@keyframes float-in{to{opacity:1}}
+.topnav.float.scrolled,body.menu-open .topnav.float{background:rgba(4,16,10,.62);box-shadow:0 10px 32px rgba(0,0,0,.12)}
+.topnav.float ul{gap:34px}
+.topnav.float .right{gap:10px}
+.topnav.float .right .quiet{height:46px;padding:0 20px;border-color:rgba(255,255,255,.7)}
+.topnav.float .right .btn{height:46px;padding:0 22px}
+.topnav.float .menubtn{position:relative;border:1.5px solid rgba(255,255,255,.7);transition:background .2s}
+.topnav.float .menubtn span{position:absolute;left:50%;top:50%;width:16px;height:1.6px;margin:-.8px 0 0 -8px;background:#fff;transition:transform .35s cubic-bezier(.2,.8,.1,1), opacity .2s, background .2s}
+.topnav.float .menubtn span:nth-child(1){transform:translateY(-5px)}
+.topnav.float .menubtn span:nth-child(3){transform:translateY(5px)}
+.topnav.float .menubtn[aria-expanded="true"]{background:#fff}
+.topnav.float .menubtn[aria-expanded="true"] span{background:var(--ink)}
+.topnav.float .menubtn[aria-expanded="true"] span:nth-child(1){transform:rotate(45deg)}
+.topnav.float .menubtn[aria-expanded="true"] span:nth-child(2){opacity:0}
+.topnav.float .menubtn[aria-expanded="true"] span:nth-child(3){transform:rotate(-45deg)}
+@media (min-width:961px) and (max-width:1200px){.topnav.float .right .quiet{display:none}}
+@media (max-width:760px){
+  .topnav.float{top:12px;left:12px;right:12px;padding:10px 10px 10px 14px;border-radius:18px}
+  .topnav.float .logo .mark{width:34px;height:34px}
+  .topnav.float .right .btn{height:42px;padding:0 18px;font-size:14px}
+  .topnav.float .menubtn{width:42px;height:42px}
+}
+@media (max-width:380px){.topnav.float .logo .wm small{display:block}}
+@media (max-width:340px){.topnav.float .logo .wm small{display:none}}
+/* the menu as a panel under the floating bar */
+.menu.drop{inset:auto;top:96px;right:20px;width:400px;max-height:calc(100vh - 112px);padding:10px 20px 20px;border-radius:22px;
+  background:rgba(4,16,10,.78);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
+  box-shadow:0 24px 60px rgba(0,0,0,.4);animation:drop-in .4s cubic-bezier(.2,.8,.1,1)}
+@keyframes drop-in{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+.menu.drop .bar{display:none}
+.menu.drop nav{margin-top:0}
+.menu.drop nav a{display:flex;justify-content:space-between;align-items:center;font-size:24px;letter-spacing:-.02em;padding:16px 2px;border-bottom:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.74)}
+.menu.drop nav a::after{content:"";width:8px;height:8px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);opacity:.5}
+.menu.drop nav a[aria-current="page"],.menu.drop nav a:hover{color:#fff}
+.menu.drop .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px;padding-top:0}
+.menu.drop .acts .btn-accent{grid-column:1/-1;height:52px}
+.menu.drop .acts .btn-ghost{height:48px;font-size:14.5px;padding:0 12px}
+.menu-scrim{position:fixed;inset:0;z-index:1001;background:rgba(4,16,10,.35)}
+.menu-scrim[hidden]{display:none}
+.menu.drop{z-index:1002}
+@media (max-width:760px){.menu.drop{top:84px;left:12px;right:12px;width:auto}}
+@media (prefers-reduced-motion:reduce){.topnav.float,.menu.drop{animation:none;opacity:1}}
 footer .muted{display:block;margin-top:10px;color:#9fb3a5;line-height:1.45;font-size:15px}
 footer .base a{display:inline;padding:0;font-size:13px}
 @media (max-width:600px){footer .top{grid-template-columns:1fr}footer .base{flex-direction:column;gap:8px}}

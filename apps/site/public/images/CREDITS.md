@@ -19,6 +19,17 @@ Made on 29 Nov 2026 with ElevenLabs (model Seedream 5 Pro). Not real people or p
 | label-1600.jpg, label-800.jpg | Hands pressing a label onto a green bin |
 | porch-1600.jpg, porch-800.jpg | A hand holding a phone on a porch at dusk, a green tick on screen |
 
+## AI-generated for SWAS: home page hero slideshow
+Made in Dec 2026 with Figma AI (model gemini-3.1-flash-image). Not real people or places; no brands or logos.
+These four are 1376 px wide (not 1600), so their srcset width is 1376w.
+
+| Files | What it shows |
+|---|---|
+| hero-pickup-1600.jpg, hero-pickup-800.jpg | A collector emptying a green bin into the truck |
+| hero-return-1600.jpg, hero-return-800.jpg | A collector rolling the empty bin back to a gate |
+| hero-gate-1600.jpg, hero-gate-800.jpg | A resident at her gate checking her phone as the collector waves |
+| hero-street-1600.jpg, hero-street-800.jpg | A clean estate street at sunrise, a bin at each gate |
+
 ## Pexels (free licence, no credit required)
 Downloaded 29 Nov 2026 and stored here (not hot-linked). Checked: no recognisable faces, no readable brands.
 
@@ -40,13 +51,8 @@ These are 1376 px wide (thu-spill and fri-burn 1344 px), so their srcset widths 
 | ba-street-after-1600.jpg, ba-street-after-800.jpg | The same corner with SWAS: swept, drain clear, bins and flowers (HeyGen edit of the picture above) |
 | ba-gate-before-1600.jpg, ba-gate-before-800.jpg | Before SWAS: overflowing bins, bags and burnt rubbish at a family gate (HeyGen, Nano Banana 2) |
 | ba-gate-after-1600.jpg, ba-gate-after-800.jpg | The same gate with SWAS: clean driveway, bins with lids shut, flowers (ElevenLabs, Seedream 4.5 edit of the picture above) |
-| k1-collector-1600.jpg, k1-collector-800.jpg | Film still: a collector starting his morning round |
-| k2-resident-1600.jpg, k2-resident-800.jpg | Film still: a woman wheeling her bin to the gate |
-| k3-scan-1600.jpg, k3-scan-800.jpg | Film still: the collector scanning her bin |
 | thu-spill-1600.jpg, thu-spill-800.jpg | A tipped bin spilling across the street, a stray dog at the bags |
 | fri-burn-1600.jpg, fri-burn-800.jpg | A roadside rubbish heap on fire, smoke over the houses |
-
-The film in `/film/clip1.mp4`, `clip2.mp4` and `clip3.mp4` was animated from the three film stills with ElevenLabs (Kling 2.5 Turbo), silent.
 
 ## Urbanice's own photos and video
 Supplied by Urbanice Firm Ltd. in Dec 2026, sharpened for the web. UGSI pictures show pupils at an Urbanice school visit; Urbanice confirmed on 8 Dec 2026 that the school has agreed to these pictures being shown.

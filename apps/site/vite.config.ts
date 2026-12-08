@@ -4,15 +4,15 @@ import { resolve } from 'node:path'
 import { residentDashboard } from './dev-dashboard'
 
 // The public website at swaswaste.com: plain HTML pages, one small script each.
-// <!-- include:NAME --> pulls in partials/NAME.html (header, header-light, footer, icons, register-banner).
+// <!-- include:NAME --> pulls in partials/NAME.html (header, header-light, header-float, footer, icons, register-banner).
 const here = (p: string) => resolve(__dirname, p)
 const PAGES = ['index.html', 'about/index.html', 'how-it-works/index.html', 'contact/index.html', 'privacy/index.html', '404.html']
 
 function partials(): Plugin {
   const read = (name: string) => {
-    const file = name === 'header-light' ? 'header' : name
+    const file = name === 'header-light' || name === 'header-float' ? 'header' : name
     let html = readFileSync(here(`partials/${file}.html`), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '')
-    if (file === 'header') html = html.replace('NAVCLASS', name === 'header-light' ? 'topnav dark' : 'topnav')
+    if (file === 'header') html = html.replace('NAVCLASS', name === 'header-light' ? 'topnav dark' : name === 'header-float' ? 'topnav float' : 'topnav')
     return html
   }
   return {
