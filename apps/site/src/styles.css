@@ -826,12 +826,13 @@ body.menu-open{overflow:hidden}
 
 /* ---- floating glass menu bar on the home hero (include:header-float) ---- */
 .topnav.float{position:fixed;z-index:1000;top:16px;left:20px;right:20px;padding:12px 14px 12px 20px;border-radius:22px;color:#fff;
-  background:rgba(255,255,255,.14);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);
+  background:rgba(255,255,255,.2);backdrop-filter:blur(56px) saturate(1.5) brightness(.72);-webkit-backdrop-filter:blur(56px) saturate(1.5) brightness(.72);
   box-shadow:0 8px 30px rgba(0,0,0,.06);transition:background .35s, color .35s, box-shadow .35s;opacity:0;animation:float-in .8s .1s forwards}
 @keyframes float-in{to{opacity:1}}
-/* over a dark section or a photo: white glass, white text. Over a light section (.light, set by home-hero.ts): frosted white, dark text */
-.topnav.float.scrolled{background:rgba(255,255,255,.16);box-shadow:0 10px 32px rgba(0,0,0,.1)}
-.topnav.float.light{color:var(--ink);background:rgba(255,255,255,.68);box-shadow:0 10px 32px rgba(18,23,20,.08)}
+/* thick frosted glass: a 56px blur (dimmed a little on photos) melts whatever is behind into soft colour, so nothing reads through.
+   Over a dark section or a photo: white glass, white text. Over a light section (.light, set by home-hero.ts): frosted white, dark text */
+.topnav.float.scrolled{background:rgba(255,255,255,.22);box-shadow:0 10px 32px rgba(0,0,0,.1)}
+.topnav.float.light{color:var(--ink);background:rgba(255,255,255,.86);backdrop-filter:blur(56px) saturate(1.5);-webkit-backdrop-filter:blur(56px) saturate(1.5);box-shadow:0 10px 32px rgba(18,23,20,.08)}
 .topnav.float.light .right .quiet,.topnav.float.light .menubtn{border-color:rgba(18,23,20,.28)}
 .topnav.float.light .right .quiet:hover{background:rgba(18,23,20,.06)}
 .topnav.float.light .btn-white{background:var(--ink);color:#fff}
