@@ -1,22 +1,30 @@
-/* The signed-in frame. On a phone: a phone-width column and the three tabs along the bottom.
+/* The signed-in frame. On a phone: a phone-width column and the menu tabs along the bottom (Units only for a household owner).
    On a computer (1024 px and wider): a side menu on the left and a wider content area. */
 import type { ReactNode } from 'react'
-import { Home, ListChecks, LogOut, MessageSquareWarning, Plus } from 'lucide-react'
+import { Home, LayoutGrid, ListChecks, LogOut, MessageSquareWarning, Plus } from 'lucide-react'
 import { signOut, useNoHome, useSession } from '../api'
-import { go, navFor, type Route } from '../route'
+import { go, menuFor, navFor, type Route } from '../route'
 import { Face, PictureActions } from '../MyPicture'
 import { Button, ErrorNote, Logo, cx } from '../ui'
 import { TrackToast } from './Track'
 
-const TABS = [
+const ALL_TABS = [
   { page: 'home', label: 'Home', icon: Home },
   { page: 'pickups', label: 'Pickups', icon: ListChecks },
   { page: 'reports', label: 'Reports', icon: MessageSquareWarning },
+  { page: 'units', label: 'Units', icon: LayoutGrid },
 ] as const
+/** The menu for this account: Units only for a household owner (hidden until /me says which kind) */
+function useTabs() {
+  const kind = useSession()?.resident.kind
+  const pages = menuFor(kind ?? 'resident')
+  return ALL_TABS.filter((t) => (pages as string[]).includes(t.page))
+}
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const active = navFor(route)
   const none = useNoHome()
+  const TABS = useTabs()
   // An approved account with no household: say so, with no tabs and nothing to report
   if (none)
     return (
@@ -56,9 +64,10 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   )
 }
 
-/** The computer's side menu: the logo, the three pages, a way to report a problem, and who is signed in */
+/** The computer's side menu: the logo, the menu pages, a way to report a problem, and who is signed in */
 function SideMenu({ active }: { active: ReturnType<typeof navFor> }) {
   const s = useSession()
+  const TABS = useTabs()
   const first = s?.resident.name.trim().split(/\s+/)[0] ?? ''
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col overflow-y-auto bg-surface px-4 py-6 lg:flex">

@@ -13,7 +13,7 @@ import { cx } from '../../components/ui'
 import { Button, Drawer, Modal } from '../../components/overlay'
 import { Field, inputCls } from '../../components/form'
 import { distanceM, pointInPolygon } from '../../lib/geo'
-import { api, useApi, type Area, type Bin, type BinRow, type Collector, type HouseholdRow, type QrRow, type Signup } from '../api'
+import { api, useApi, type Area, type Bin, type BinRow, type Collector, type HouseholdRow, type PlaceKind, type QrRow, type Signup } from '../api'
 import { DAY_SHORT } from '../ui'
 import { PilotMap } from '../PilotMap'
 
@@ -30,6 +30,9 @@ const DUPLICATE_M = 20
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /* ---------------- small shared pieces ---------------- */
+
+/** The two kinds of registration, as the office reads them */
+export const KIND_WORDS = ['Household', 'Resident on an estate'] as const
 
 /** A row of pill buttons for one choice (waste type, size) */
 export function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
@@ -240,7 +243,10 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const [days, setDays] = useState<number[]>([1, 3, 5])
   const [collectorId, setCollectorId] = useState<string | null>(null) // null: not chosen yet, use the suggestion
   const [note, setNote] = useState('')
-  const [withResident, setWithResident] = useState(false)
+  // Who is registering: a household (the owner) or a resident on a big estate (their own bins and their house or flat)
+  const [kindWord, setKindWord] = useState<(typeof KIND_WORDS)[number]>(KIND_WORDS[0])
+  const kind: PlaceKind = kindWord === KIND_WORDS[0] ? 'household' : 'resident'
+  const [unit, setUnit] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
@@ -251,7 +257,9 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   const all = households.data?.households ?? []
   const areaList = areas.data?.areas ?? []
   const area = pin ? areaList.find((a) => pointInPolygon(pin, a.polygon)) : undefined
-  const near = pin ? all.find((h) => distanceM(pin, [h.lat, h.lng]) <= DUPLICATE_M) : undefined
+  // Residents share an estate's address on purpose: no duplicate warning for them, and none because of a resident nearby
+  const near = pin && kind === 'household' ? all.find((h) => h.kind !== 'resident' && distanceM(pin, [h.lat, h.lng]) <= DUPLICATE_M) : undefined
+  const sameAddress = pin && kind === 'resident' ? all.filter((h) => distanceM(pin, [h.lat, h.lng]) <= DUPLICATE_M).length : 0
   // Suggest whoever already collects most in this area; outside every area, whoever collects the nearest household
   const suggestion = useMemo(() => {
     if (!pin) return null
@@ -266,7 +274,10 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
   }, [pin, area, all, working.list])
   const chosen = collectorId ?? suggestion?.collector.id ?? ''
 
-  const residentOk = !withResident || (name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && consent)
+  // The person: optional for a household (all or nothing), required for a resident. Never saved without their agreement.
+  const personGiven = !!(name.trim() || phone.trim())
+  const personOk = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 7 && consent
+  const residentOk = (kind === 'resident' ? personOk : !personGiven || personOk) && (kind === 'household' || unit.trim().length >= 1)
   const emailOk = !email.trim() || EMAIL_RE.test(email.trim())
   const ok = !!pin && address.trim().length >= 3 && days.length > 0 && residentOk && emailOk
 
@@ -288,6 +299,8 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
     () =>
       api<{ household: { id: string }; bins: { code: string }[]; labelsMade: string[]; duplicate: boolean }>('/households', {
         body: {
+          kind,
+          unit: kind === 'resident' ? unit.trim() : undefined,
           address: address.trim(),
           district: district.trim() || undefined,
           lat: pin![0],
@@ -296,7 +309,7 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
           days,
           collectorId: chosen || null,
           accessNote: note.trim() || undefined,
-          resident: withResident ? { fullName: name.trim(), phone: phone.trim(), consent: true } : undefined,
+          resident: personGiven ? { fullName: name.trim(), phone: phone.trim(), consent: true } : undefined,
           residentEmail: email.trim() || undefined,
           bins: bins.map((b) => ({ wasteType: b.wasteType, size: b.size, qrCode: b.qrCode || null })),
         },
@@ -304,10 +317,10 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
     (r) => {
       const n = r.labelsMade.length
       const parts = [
-        r.duplicate ? 'Household added. It’s close to another one, so it’s waiting in Review.' : `Household added${r.bins.length ? ` with ${r.bins.length} bin${r.bins.length === 1 ? '' : 's'}` : ''}.`,
+        r.duplicate ? 'Household added. It’s close to another one, so it’s waiting in Review.' : `${kind === 'resident' ? 'Resident' : 'Household'} added${r.bins.length ? ` with ${r.bins.length} bin${r.bins.length === 1 ? '' : 's'}` : ''}.`,
         n ? `${n} label${n === 1 ? '' : 's'} made. ${n === 1 ? 'It’s' : 'They’re'} in To print and deliver.` : '',
         accuracy != null && accuracy <= LOCK_ACCURACY_M && r.bins.length ? 'Bins are fixed at your location.' : '',
-        email.trim() ? 'The resident account is ready. Send the sign-in instructions from the household page.' : '',
+        email.trim() ? 'The sign-in is ready. Send the sign-in instructions from the household page.' : '',
       ]
       onDone(r.household.id, parts.filter(Boolean).join(' '))
     },
@@ -317,18 +330,26 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
     <Drawer
       open
       onClose={onClose}
-      title="Add a household"
+      title={kind === 'resident' ? 'Add a resident' : 'Add a household'}
       subtitle="At the house (tap Use my location) or from the office. Each bin gets its own label, printed and delivered afterwards."
       footer={
         <>
           <Cancel onClick={onClose} />
           <Button disabled={!ok || busy} onClick={go}>
-            {busy ? 'Adding…' : 'Add household'}
+            {busy ? 'Adding…' : kind === 'resident' ? 'Add resident' : 'Add household'}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-6">
+        {/* Who */}
+        <section className="flex flex-col gap-2">
+          <Choice label="Who is registering?" options={KIND_WORDS} value={kindWord} onChange={setKindWord} />
+          <p className="text-[12px] text-ink-2">
+            {kind === 'household' ? 'The owner of a house, compound or small estate. Everyone there shares its bins; the owner can list the flats or units later.' : 'One person on a big estate that shares one address. They get their own bins.'}
+          </p>
+        </section>
+
         {/* Where */}
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-2">
@@ -349,9 +370,15 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
               </span>
             </p>
           )}
-          <Field label="Address">
-            <input className={inputCls} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Plot 12, Ahmadu Bello Way" maxLength={200} />
+          {sameAddress > 0 && <p className="text-[12px] text-ink-2">{sameAddress} other{sameAddress === 1 ? '' : 's'} already registered at this pin.</p>}
+          <Field label={kind === 'resident' ? 'Estate address' : 'Address'}>
+            <input className={inputCls} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === 'resident' ? 'e.g. Sunrise Estate, Lokogoma' : 'e.g. Plot 12, Ahmadu Bello Way'} maxLength={200} />
           </Field>
+          {kind === 'resident' && (
+            <Field label="House or flat on the estate">
+              <input className={inputCls} value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. Block C, Flat 4" maxLength={60} />
+            </Field>
+          )}
           <Field label="District" hint="Optional">
             <input className={inputCls} value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Garki II" maxLength={100} />
           </Field>
@@ -391,13 +418,13 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
           <p className="text-[12px] text-ink-2">The bins sit at the pin for now. The collector’s first scan at each bin sets its exact spot, so later scans are checked against it.</p>
         </section>
 
-        {/* Resident, only with their agreement */}
+        {/* The owner or the resident, only with their agreement */}
         <section className="flex flex-col gap-3">
-          <label className="flex items-center gap-3 text-[14px] font-semibold">
-            <input type="checkbox" checked={withResident} onChange={(e) => setWithResident(e.target.checked)} className="size-4 accent-[#063B19]" />
-            Record the resident’s name and phone
-          </label>
-          {withResident && (
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[15px] font-semibold">{kind === 'resident' ? 'Resident' : 'Owner'}</h3>
+            {kind === 'household' && <span className="text-[12px] text-ink-2">Optional</span>}
+          </div>
+          {(
             <>
               <Field label="Full name">
                 <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
@@ -407,14 +434,14 @@ export function AddHouseholdDrawer({ onClose, onDone }: { onClose: () => void; o
               </Field>
               <label className="flex items-start gap-3 rounded-2xl bg-sunken p-3 text-[13px]">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 accent-[#063B19]" />
-                <span>The resident agreed to SWAS storing their name and phone for waste collection. You’re recorded as the person who took their agreement.</span>
+                <span>The {kind === 'resident' ? 'resident' : 'owner'} agreed to SWAS storing their name and phone for waste collection. You’re recorded as the person who took their agreement.</span>
               </label>
             </>
           )}
-          <Field label="Resident email" hint="Optional" error={!emailOk && 'That doesn’t look like an email address.'}>
+          <Field label="Email for their sign-in" hint="Optional" error={!emailOk && 'That doesn’t look like an email address.'}>
             <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} inputMode="email" autoComplete="off" placeholder="e.g. name@example.com" />
           </Field>
-          <p className="-mt-1 text-[12px] text-ink-2">Gives the household a sign-in to the residents’ dashboard, where they see their pickups and send reports. It’s approved straight away.</p>
+          <p className="-mt-1 text-[12px] text-ink-2">Gives the {kind === 'resident' ? 'resident' : 'owner'} a sign-in to the residents’ dashboard, where they see their pickups and send reports. It’s approved straight away.</p>
         </section>
         <Err>{err}</Err>
       </div>
@@ -482,8 +509,8 @@ export function ApproveSignupDrawer({ s, onClose, onDone }: { s: Signup; onClose
     <Drawer
       open
       onClose={onClose}
-      title="Approve as a new household"
-      subtitle={`From ${s.name}’s sign-up. Check the address, pin and bins, then set the collection days and collector.`}
+      title={s.kind === 'resident' ? 'Approve as a new resident' : 'Approve as a new household'}
+      subtitle={`From ${s.name}’s sign-up${s.kind === 'resident' ? `, a resident on an estate (${s.unit ?? 'house or flat not given'})` : ''}. Check the address, pin and bins, then set the collection days and collector.`}
       footer={
         <>
           <Cancel onClick={onClose} />

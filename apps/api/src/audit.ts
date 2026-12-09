@@ -164,6 +164,16 @@ const resident: Rule['load'] = async (db, req) => {
   return r && { label: `a resident at ${r.address}`, state: { erased: !!r.erased_at } }
 }
 
+// One unit (a flat or house under a household): its label and address only, never the person's name
+const unit: Rule['load'] = async (db, req) => {
+  const u = await db.one('select u.label, u.removed_at, u.erased_at, p.address from units u join properties p on p.id = u.property_id where u.id = $1', [id(req)])
+  return u && { label: `unit ${u.label} at ${u.address}`, state: { label: u.label, removed: !!u.removed_at, name_erased: !!u.erased_at } }
+}
+const placeKind: Rule['load'] = async (db, req) => {
+  const p = await db.one('select address, kind, unit from properties where id = $1', [id(req)])
+  return p && { label: p.address, state: { kind: p.kind, unit: p.unit } }
+}
+
 const contractor: Rule['load'] = async (db, req) => {
   const c = await db.one('select name, contact_name, phone, email, notes, active from contractors where id = $1', [id(req)])
   return c && { label: c.name, state: { name: c.name, contact: c.contact_name, phone: c.phone, email: c.email, notes: c.notes, active: c.active } }
@@ -221,6 +231,11 @@ const RULES: Record<string, Rule> = {
   'POST /api/households/:id/resident-account/instructions': { action: 'household.resident_instructions', entity: 'household', load: household, summary: (l) => `Emailed the resident at ${l} how to sign in` },
   'GET /api/households/:id/export': { action: 'resident.export', entity: 'household', load: household, summary: (l) => `Downloaded the residents’ data for ${l} (data request)` },
   'POST /api/residents/:id/erase': { action: 'resident.erase', entity: 'resident', load: resident, summary: (l, r) => `Erased the details of ${l} on request. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
+  'POST /api/households/:id/units': { action: 'unit.add', entity: 'household', load: household, summary: (l, r) => `Added unit ${String(body(r).label ?? '').slice(0, 40)} to ${l}` },
+  'PATCH /api/units/:id': { action: 'unit.edit', entity: 'unit', load: unit, summary: (l, _r, b, a) => (b && a && b.state.label !== a.state.label ? `Renamed unit ${b.state.label} to ${a.state.label}` : `Changed the details of ${l}`) },
+  'DELETE /api/units/:id': { action: 'unit.remove', entity: 'unit', load: unit, summary: (l) => `Removed ${l}` },
+  'POST /api/units/:id/erase': { action: 'unit.erase', entity: 'unit', load: unit, summary: (l, r) => `Erased the name on ${l} on request. Reason: ${String(body(r).reason ?? '').slice(0, 200)}` },
+  'PUT /api/households/:id/kind': { action: 'household.kind', entity: 'household', load: placeKind, summary: (l, _r, b, a) => `Changed ${l} from ${b?.state.kind} to ${a?.state.kind}` },
   'POST /api/collectors': { action: 'collector.add', entity: 'collector', summary: (_l, r) => `Added collector ${String(body(r).name ?? '')}` },
   'PATCH /api/collectors/:id': { action: 'collector.edit', entity: 'collector', load: collector, summary: (l) => `Edited ${l}` },
   'POST /api/collectors/:id/sign-out': { action: 'collector.sign_out', entity: 'collector', load: collector, summary: (l) => `Signed ${l}’s phone out` },

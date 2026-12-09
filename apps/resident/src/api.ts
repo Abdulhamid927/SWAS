@@ -7,6 +7,8 @@ export interface Resident {
   name: string
   email: string
   propertyId: string | null
+  /** From /res/me once loaded: a household owner sees Units, a resident on an estate does not */
+  kind?: 'household' | 'resident'
 }
 
 /** A refusal from the server, or no network (status 0). `code` is the server's reason (not_found, rejected, wait, wrong, ...). */
@@ -146,6 +148,9 @@ export type CodeSent = { sentTo: string; resendInSeconds: number; expiresInMinut
 export const requestCode = (email: string) => res<CodeSent>('/auth/request-code', { body: { email } })
 
 export type SignUpBody = {
+  kind: 'household' | 'resident'
+  /** Residents only: their house or flat on the estate */
+  unit?: string
   name: string
   email: string
   phone: string

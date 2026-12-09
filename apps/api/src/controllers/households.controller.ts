@@ -1,6 +1,6 @@
 /* Admin: households (properties) registered in the field, their residents,
    consent records, collection days, and data-protection requests. */
-import { Body, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { AdminGuard, adminOf } from '../auth'
@@ -8,7 +8,8 @@ import { Config } from '../config'
 import { Db } from '../db'
 import { addEvent } from '../events'
 import { removeFace } from '../faces'
-import { NewHousehold, createHousehold, setResidentEmail, workingCollector } from '../households'
+import { Kind, NewHousehold, Unit, UNIT_NEEDED, createHousehold, sameAddress, setResidentEmail, workingCollector } from '../households'
+import { EditUnit, NewUnit, addUnit, editUnit, eraseUnit, findUnit, householdForUnits, listUnits, removeUnit } from '../units'
 import { parse } from '../lib'
 import { Mailer, residentInstructionsEmail } from '../mailer'
 
@@ -17,6 +18,9 @@ const Days = z.object({ days: z.array(z.number().int().min(0).max(6)).max(7) })
 const Round = z.object({ collectorId: z.string().uuid().nullable().optional(), accessNote: z.string().trim().max(200).nullable().optional() })
 const ResidentEmail = z.object({ email: z.string().trim().toLowerCase().email().max(200) })
 const Erase = z.object({ reason: z.string().trim().min(3).max(300) })
+const KindBody = z.object({ kind: Kind, unit: Unit.optional() }).superRefine((b, ctx) => {
+  if (b.kind === 'resident' && !b.unit) ctx.addIssue({ code: 'custom', path: ['unit'], message: UNIT_NEEDED })
+})
 const BulkRound = z.object({ ids: z.array(z.string().uuid()).min(1).max(1000), collectorId: z.string().uuid().nullable() })
 
 @Controller('api')
@@ -65,7 +69,7 @@ export class HouseholdsController {
       where += ` and p.area_id = $${params.length}`
     }
     const { rows } = await this.db.query(
-      `select p.id, p.address, p.district, p.lat, p.lng, p.area_id, a.name as area_name, p.collection_days, p.registered_at,
+      `select p.id, p.kind, p.unit, p.address, p.district, p.lat, p.lng, p.area_id, a.name as area_name, p.collection_days, p.registered_at,
               case when p.duplicate_decision is null then p.possible_duplicate_of end as possible_duplicate_of, c.name as registered_by_name, p.collector_id, rc.name as collector_name, p.access_note,
               (select json_agg(json_build_object('id', r.id, 'full_name', r.full_name, 'phone', r.phone, 'erased', r.erased_at is not null)) from residents r where r.property_id = p.id) as residents,
               (select count(*)::int from bins b where b.property_id = p.id and b.retired_at is null) as bins,
@@ -118,7 +122,10 @@ export class HouseholdsController {
     ).rows
     const residentAccount =
       (await this.db.one(`select id, email, status, first_signed_in_at, last_seen_at from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected'`, [id])) ?? null
-    return { household: p, residents, bins, photos, scans, residentAccount }
+    // On a big estate: everyone else registered at the same map pin (residents and households), so the office sees the whole estate
+    const same_address = await sameAddress(this.db, id, p.lat, p.lng, this.cfg.duplicateRadiusM)
+    const units = await listUnits(this.db, id)
+    return { household: p, residents, bins, photos, scans, residentAccount, same_address, units }
   }
 
   /** Give the household a resident account, or change the email of the one it has (they are signed out everywhere) */
@@ -198,6 +205,7 @@ export class HouseholdsController {
       residents: d.residents.map((r: any) => ({ full_name: r.full_name, phone: r.phone, consent: r.consent, consent_at: r.consent_at, consent_recorded_by: r.consent_by_name, erased_at: r.erased_at })),
       bins: d.bins.map((b: any) => ({ code: b.code, waste_type: b.waste_type, size: b.size })),
       collections: d.scans.map((s: any) => ({ at: s.scanned_at, result: s.result })),
+      units: d.units.map((u: any) => ({ label: u.label, full_name: u.full_name, erased: u.erased, added_at: u.created_at })),
       resident_accounts: await this.accountsForExport(id),
     }
     res.setHeader('Content-Disposition', `attachment; filename="swas-household-${id.slice(0, 8)}.json"`)
@@ -224,6 +232,60 @@ export class HouseholdsController {
       )
     ).rows
     return accounts.map(({ id, ...a }: any) => ({ ...a, reports: reports.filter((r: any) => r.resident_id === id).map(({ resident_id: _r, ...r }: any) => r) }))
+  }
+
+  /* ---- Units (flats or houses under a household), for the office: also for households with no sign-in.
+     The audit rules in audit.ts record these with labels only, never a unit's person's name. ---- */
+
+  @Post('households/:id/units')
+  async addUnit(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    const b = parse(NewUnit, body)
+    await householdForUnits(this.db, id)
+    return { ok: true, id: (await addUnit(this.db, id, b, { admin: adminOf(req).id })).id }
+  }
+
+  @Patch('units/:id')
+  async editUnit(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(EditUnit, body)
+    await findUnit(this.db, id)
+    await editUnit(this.db, id, b)
+    return { ok: true }
+  }
+
+  @Delete('units/:id')
+  async removeUnit(@Param('id') id: string) {
+    parse(Id, id)
+    await findUnit(this.db, id)
+    await removeUnit(this.db, id)
+    return { ok: true }
+  }
+
+  /** Erase a unit's person's name on request: the label stays */
+  @Post('units/:id/erase')
+  @HttpCode(200)
+  async eraseUnit(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(Id, id)
+    parse(Erase, body)
+    await eraseUnit(this.db, id, adminOf(req).id)
+    return { ok: true }
+  }
+
+  /** Switch a place between household and resident (someone picked the wrong one).
+      A resident needs their house or flat; a household with units can't become a resident until they're removed. */
+  @Put('households/:id/kind')
+  async setKind(@Param('id') id: string, @Body() body: unknown) {
+    parse(Id, id)
+    const b = parse(KindBody, body)
+    return this.db.tx(async (q) => {
+      const p = (await q.query('select id from properties where id = $1 and removed_at is null for update', [id])).rows[0]
+      if (!p) throw new NotFoundException('Household not found.')
+      if (b.kind === 'resident' && (await q.query('select 1 from units where property_id = $1 and removed_at is null limit 1', [id])).rows.length)
+        throw new ConflictException('Remove this household’s units first.')
+      await q.query('update properties set kind = $2, unit = $3 where id = $1', [id, b.kind, b.kind === 'resident' ? b.unit : null])
+      return { ok: true }
+    })
   }
 
   /** Erase a resident's name and phone (they asked to be removed). The household and bin history stay, without the person. */

@@ -38,7 +38,7 @@ export function HomeScreen() {
         <p className="hidden text-[15px] font-medium text-ink-2 lg:block">Hello, {me.resident.firstName}</p>
         <h1 className="mt-0.5 flex items-start gap-1.5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">
           <MapPin className="mt-1 size-5 shrink-0 text-brand" />
-          <span className="min-w-0 break-words">{me.household.address}</span>
+          <span className="min-w-0 break-words">{me.household.kind === 'resident' && me.household.unit ? `${me.household.unit} · ${me.household.address}` : me.household.address}</span>
         </h1>
       </header>
 

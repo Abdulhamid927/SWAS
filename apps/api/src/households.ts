@@ -11,7 +11,21 @@ import { distanceM, inPolygon, type LatLng } from './lib'
 import { LOCK_ACCURACY_M } from './sync'
 
 export const NewBin = z.object({ wasteType: z.enum(['General', 'Recyclable', 'Organic']), size: z.enum(['120 L', '240 L', '1,100 L']), qrCode: LabelChoice.nullable().optional() })
+/** A household (an owner; everyone there shares its bins) or a resident (one person on a big estate, own bins) */
+export const Kind = z.enum(['household', 'resident'])
+export type PlaceKind = z.infer<typeof Kind>
+/** A resident's house or flat on their estate, e.g. "Block C, Flat 4" */
+export const Unit = z.string().trim().min(1).max(60)
+export const UNIT_NEEDED = 'Add the house or flat on the estate'
+/** Kind and unit, checked together: a resident needs their house or flat, a household never keeps one */
+export function kindAndUnit(b: { kind?: PlaceKind; unit?: string }, ctx: z.RefinementCtx) {
+  if (b.kind === 'resident' && !b.unit) ctx.addIssue({ code: 'custom', path: ['unit'], message: UNIT_NEEDED })
+}
+export const placeUnit = (b: { kind?: PlaceKind; unit?: string }) => (b.kind === 'resident' ? b.unit! : null)
+
 export const NewHousehold = z.object({
+  kind: Kind.optional(),
+  unit: Unit.optional(),
   address: z.string().trim().min(3).max(200),
   district: z.string().trim().max(100).optional(),
   lat: z.number().min(-90).max(90),
@@ -26,8 +40,27 @@ export const NewHousehold = z.object({
   residentEmail: z.string().trim().toLowerCase().email().max(200).optional(),
   resident: z.object({ fullName: z.string().trim().min(2).max(100), phone: z.string().trim().min(7).max(20), consent: z.literal(true) }).optional(),
   bins: z.array(NewBin).max(6),
-})
+}).superRefine(kindAndUnit)
 export type NewHouseholdBody = z.infer<typeof NewHousehold>
+
+/** The registered place a new one sits on top of (within the duplicate radius), if any: the office checks those.
+    Residents share an estate's address on purpose, so a new resident is never flagged, and nothing is flagged against a resident. */
+export async function nearbyPlace(q: Queryable, lat: number, lng: number, radiusM: number, kind: PlaceKind = 'household') {
+  if (kind === 'resident') return undefined
+  const rows = (await q.query<{ id: string; lat: number; lng: number }>(`select id, lat, lng from properties where removed_at is null and kind = 'household' and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001`, [lat, lng])).rows
+  return rows.find((o) => distanceM([o.lat, o.lng], [lat, lng]) <= radiusM)
+}
+
+/** Every other live place within the radius: on a big estate, the residents and households sharing its address */
+export async function sameAddress(q: Queryable, id: string, lat: number, lng: number, radiusM: number) {
+  const rows = (
+    await q.query<{ id: string; kind: PlaceKind; unit: string | null; address: string; lat: number; lng: number }>(
+      `select id, kind, unit, address, lat, lng from properties where removed_at is null and id <> $3 and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001`,
+      [lat, lng, id],
+    )
+  ).rows
+  return rows.filter((o) => distanceM([o.lat, o.lng], [lat, lng]) <= radiusM).map(({ id, kind, unit, address }) => ({ id, kind, unit, address }))
+}
 
 /** A collector who can be given a round: approved and switched on */
 export async function workingCollector(q: Queryable, id: string) {
@@ -56,13 +89,12 @@ export async function createHousehold(q: Queryable, by: AdminUser, b: NewHouseho
   for (const c of codes) await freeLabel(q, c)
   const areas = (await q.query<{ id: string; polygon: LatLng[] }>('select id, polygon from areas')).rows
   const area = areas.find((a) => inPolygon([b.lat, b.lng], a.polygon))
-  const near = (await q.query<{ id: string; lat: number; lng: number }>('select id, lat, lng from properties where removed_at is null and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001', [b.lat, b.lng])).rows.find(
-    (o) => distanceM([o.lat, o.lng], [b.lat, b.lng]) <= duplicateRadiusM,
-  )
+  const kind = b.kind ?? 'household'
+  const near = await nearbyPlace(q, b.lat, b.lng, duplicateRadiusM, kind)
   await q.query(
-    `insert into properties (id, address, district, lat, lng, area_id, collection_days, collector_id, access_note, registered_at, possible_duplicate_of, added_by_admin)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11)`,
-    [id, b.address, b.district || null, b.lat, b.lng, area?.id ?? null, [...new Set(b.days)].sort(), b.collectorId ?? null, b.accessNote || null, near?.id ?? null, by.id],
+    `insert into properties (id, address, district, lat, lng, area_id, collection_days, collector_id, access_note, registered_at, possible_duplicate_of, added_by_admin, kind, unit)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12, $13)`,
+    [id, b.address, b.district || null, b.lat, b.lng, area?.id ?? null, [...new Set(b.days)].sort(), b.collectorId ?? null, b.accessNote || null, near?.id ?? null, by.id, kind, placeUnit(b)],
   )
   let residentRowId: string | null = null
   if (b.resident) {

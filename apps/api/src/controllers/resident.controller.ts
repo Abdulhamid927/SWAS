@@ -2,7 +2,7 @@
    The residents' app API. Sign in with an emailed code; the token is
    sent as "Authorization: Bearer <token>" (like the collector app).
 ------------------------------------------------------------------- */
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import type { Request, Response } from 'express'
 import { randomUUID } from 'node:crypto'
@@ -15,8 +15,9 @@ import { AuthService, ResidentGuard, residentOf, tokenFrom } from '../auth'
 import { Config } from '../config'
 import { Db } from '../db'
 import { addEvent } from '../events'
-import { NewBin } from '../households'
+import { Kind, NewBin, Unit } from '../households'
 import { localDate, parse, startOfLocal } from '../lib'
+import { EditUnit, NewUnit, addUnit, editUnit, findUnit, householdForUnits, listUnits, removeUnit } from '../units'
 import { checkPhoto, savePhoto } from '../photos'
 import { KIND_WORDS, RESIDENT_KINDS, RESIDENT_REPORTS_PER_DAY, canDispute, collectorShown, homeFrom, labelWords, monthStart, nextPickup } from '../residents'
 import { dueBetween } from '../schedule'
@@ -36,6 +37,11 @@ const SignUp = Email.extend({
   bins: z.array(NewBin.pick({ wasteType: true, size: true })).min(1).max(6),
   accessNote: z.string().trim().max(200).optional(),
   consent: z.literal(true, { message: 'Please agree so the office can use your details' }),
+  // A household (the owner; everyone there shares the bins) or a resident on an estate (their own bin, their house or flat)
+  kind: Kind.optional(),
+  unit: Unit.optional(),
+}).superRefine((b, ctx) => {
+  if (b.kind === 'resident' && !b.unit) ctx.addIssue({ code: 'custom', path: ['unit'], message: 'Add your house or flat on the estate' })
 })
 const Before = z.object({ before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-01-31').optional() })
 /** A browser's push address: only https addresses from the browser's own push service are taken */
@@ -187,8 +193,8 @@ export class ResidentController {
   async me(@Req() req: Request) {
     const who = residentOf(req)
     if (!who.propertyId) throw new NotFoundException('No household linked to this account')
-    const home = await this.db.one<{ address: string; district: string | null; access_note: string | null; days: number[]; registered_at: string; c_name: string | null; c_code: string | null }>(
-      `select p.address, p.district, p.access_note, p.collection_days as days, p.registered_at, c.name as c_name, c.code as c_code
+    const home = await this.db.one<{ kind: 'household' | 'resident'; unit: string | null; address: string; district: string | null; access_note: string | null; days: number[]; registered_at: string; c_name: string | null; c_code: string | null }>(
+      `select p.kind, p.unit, p.address, p.district, p.access_note, p.collection_days as days, p.registered_at, c.name as c_name, c.code as c_code
          from properties p left join collectors c on c.id = p.collector_id where p.id = $1 and p.removed_at is null`,
       [who.propertyId],
     )
@@ -209,7 +215,7 @@ export class ResidentController {
     const month = days.filter((d) => d.date >= monthStart(today))
     return {
       resident: { name: who.name, email: who.email, firstName: who.name.trim().split(/\s+/)[0] },
-      household: { address: home.address, district: home.district, accessNote: home.access_note },
+      household: { kind: home.kind, unit: home.unit, address: home.address, district: home.district, accessNote: home.access_note },
       collector: collectorShown(home.c_name && home.c_code ? { name: home.c_name, code: home.c_code } : null),
       bins: bins.map((b) => ({
         id: b.id,
@@ -537,6 +543,60 @@ export class ResidentController {
   @UseGuards(ResidentGuard)
   async removePicture(@Req() req: Request) {
     await removeFace(this.cfg, this.db, 'resident', residentOf(req).id)
+    return { ok: true }
+  }
+
+  /* ---- Units: the flats or houses on a household owner's compound (never for a resident on an estate) ---- */
+
+  /** The signed-in owner's household, refused for a resident account */
+  private async myHousehold(req: Request) {
+    const who = residentOf(req)
+    if (!who.propertyId) throw new NotFoundException('No household linked to this account')
+    await householdForUnits(this.db, who.propertyId)
+    return { who, propertyId: who.propertyId }
+  }
+  private unitAudit(who: { id: string }, action: string, unitId: string, summary: string) {
+    // Labels only: a unit's person's name never goes in the audit log
+    return writeAudit(this.db, { actorKind: 'resident', actorId: who.id, actorName: 'Resident', action, entity: 'unit', entityId: unitId, summary })
+  }
+
+  @Get('units')
+  @UseGuards(ResidentGuard)
+  async units(@Req() req: Request) {
+    const { propertyId } = await this.myHousehold(req)
+    return { units: await listUnits(this.db, propertyId) }
+  }
+
+  @Post('units')
+  @UseGuards(ResidentGuard)
+  async addUnit(@Body() body: unknown, @Req() req: Request) {
+    const b = parse(NewUnit, body)
+    const { who, propertyId } = await this.myHousehold(req)
+    const u = await addUnit(this.db, propertyId, b, { resident: who.id })
+    await this.unitAudit(who, 'unit.add', u.id, `Added unit ${b.label}`)
+    return { ok: true, id: u.id }
+  }
+
+  @Patch('units/:id')
+  @UseGuards(ResidentGuard)
+  async editUnit(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    parse(z.string().uuid(), id)
+    const b = parse(EditUnit, body)
+    const { who, propertyId } = await this.myHousehold(req)
+    const u = await findUnit(this.db, id, propertyId)
+    await editUnit(this.db, id, b)
+    await this.unitAudit(who, 'unit.edit', id, b.label && b.label !== u.label ? `Renamed unit ${u.label} to ${b.label}` : `Changed the details of unit ${u.label}`)
+    return { ok: true }
+  }
+
+  @Delete('units/:id')
+  @UseGuards(ResidentGuard)
+  async removeUnit(@Param('id') id: string, @Req() req: Request) {
+    parse(z.string().uuid(), id)
+    const { who, propertyId } = await this.myHousehold(req)
+    const u = await findUnit(this.db, id, propertyId)
+    await removeUnit(this.db, id)
+    await this.unitAudit(who, 'unit.remove', id, `Removed unit ${u.label}`)
     return { ok: true }
   }
 }

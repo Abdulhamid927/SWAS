@@ -11,14 +11,15 @@ import { Shell } from './screens/Shell'
 import { SignIn } from './screens/SignIn'
 import { SignUp } from './screens/SignUp'
 import { TrackPage } from './screens/Track'
+import { UnitsPage } from './screens/Units'
 
 /** Check the saved sign-in when the app opens, and keep the name fresh. Offline: keep it as it is. */
 async function checkSession() {
   const s = session.get()
   if (!s) return
   try {
-    const r = await res<{ resident: { name: string; email: string } }>('/me')
-    const resident: Resident = { ...s.resident, name: r.resident.name, email: r.resident.email }
+    const r = await res<{ resident: { name: string; email: string }; household: { kind: 'household' | 'resident' } }>('/me')
+    const resident: Resident = { ...s.resident, name: r.resident.name, email: r.resident.email, kind: r.household.kind }
     session.set({ token: s.token, resident })
   } catch {
     /* a refused sign-in clears itself in api.ts; anything else (no network, no household yet) keeps it */
@@ -34,6 +35,8 @@ function Signed({ route }: { route: Route }) {
     // One component for both, so on a computer the list stays loaded beside the open report
     case 'reports':
       return <ReportsPage id={null} />
+    case 'units':
+      return <UnitsPage />
     case 'report':
       return <ReportsPage id={route.id} />
     case 'new-report':
@@ -47,9 +50,14 @@ function Signed({ route }: { route: Route }) {
 function App() {
   const s = useSession()
   const route = useRoute()
+  // On opening the app, and again after each sign-in (the kind decides whether Units shows)
   useEffect(() => {
     void checkSession()
-  }, [])
+  }, [s?.token])
+  // A resident on an estate has no Units page
+  useEffect(() => {
+    if (route.page === 'units' && s?.resident.kind === 'resident') replace({ page: 'home' })
+  }, [route.page, s?.resident.kind])
   // Sign-in screens are only for people who are signed out; everything else needs a sign-in
   useEffect(() => {
     if (s && (route.page === 'sign-in' || route.page === 'sign-up')) {

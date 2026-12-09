@@ -39,7 +39,7 @@ interface SignupRow {
   name: string
   email: string
   phone: string
-  signup: { consentAt?: string } | null
+  signup: { consentAt?: string; kind?: 'household' | 'resident'; unit?: string | null } | null
 }
 
 const one = async <T = any>(q: Queryable, sql: string, params: unknown[]) => ((await q.query<T>(sql, params)).rows[0] ?? null) as T | null
@@ -170,7 +170,7 @@ export class ReviewController {
     )).rows
 
     // ---- resident sign-ups waiting (email confirmed), with registered households close to the pin
-    const waiting = (await this.db.query<{ id: string; name: string; email: string; phone: string; signup: { lat?: number; lng?: number } | null; created_at: string }>(
+    const waiting = (await this.db.query<{ id: string; name: string; email: string; phone: string; signup: { lat?: number; lng?: number; kind?: 'household' | 'resident'; unit?: string | null } | null; created_at: string }>(
       `select id, name, email, phone, signup, created_at from resident_accounts
         where status = 'pending' and self_signup and email_verified_at is not null and closed_at is null order by created_at desc`,
     )).rows
@@ -190,7 +190,8 @@ export class ReviewController {
             .filter((p) => p.distance_m <= this.cfg.duplicateRadiusM)
             .sort((x, y) => x.distance_m - y.distance_m)
         }
-        return { ...w, nearby }
+        // A resident shares an estate's address on purpose: the office sees how many others are registered at that pin
+        return { ...w, kind: w.signup?.kind ?? 'household', unit: w.signup?.unit ?? null, same_address: nearby.length, nearby }
       }),
     )
 
@@ -298,7 +299,7 @@ export class ReviewController {
     const admin = adminOf(req)
     const out = await this.db.tx(async (q) => {
       const a = await this.openSignup(q, id)
-      const h = await createHousehold(q, admin, { ...b, bins: b.bins.map((x) => ({ ...x, qrCode: 'new' as const })) }, this.cfg.duplicateRadiusM)
+      const h = await createHousehold(q, admin, { ...b, kind: a.signup?.kind ?? 'household', unit: a.signup?.unit ?? undefined, bins: b.bins.map((x) => ({ ...x, qrCode: 'new' as const })) }, this.cfg.duplicateRadiusM)
       const rid = await this.addResidentRow(q, a, h.id, admin.id)
       await q.query(`update resident_accounts set status = 'approved', property_id = $2, resident_row_id = $3, decided_at = now(), decided_by = $4 where id = $1`, [id, h.id, rid, admin.id])
       return { a, household: h.id, labels: h.labelsMade.length }
@@ -317,6 +318,7 @@ export class ReviewController {
     const admin = adminOf(req)
     const out = await this.db.tx(async (q) => {
       const a = await this.openSignup(q, id)
+      if (a.signup?.kind === 'resident') throw new BadRequestException('A resident always gets their own bin, so approve them as new.')
       const p = await one<{ address: string }>(q, 'select address from properties where id = $1 and removed_at is null for update', [b.propertyId])
       if (!p) throw new BadRequestException('That household doesn’t exist any more.')
       if (await one(q, `select 1 from resident_accounts where property_id = $1 and closed_at is null and status <> 'rejected'`, [b.propertyId]))

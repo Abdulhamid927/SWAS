@@ -2268,3 +2268,149 @@ describe('resident emails point to swaswaste.com', () => {
     assert.doesNotMatch(c.text + c.html, /pilot/i)
   })
 })
+
+/* ---- Households, residents and units (plan 2026-12-09). At the end of the file so the places added here
+   (around the Garki spot G) change no counts in the describes above. ---- */
+let estateResident = '' // the resident place added by the office below
+describe('households and residents: kinds', () => {
+  // Own admin and collector: earlier tests sign out, change the first admin's password and switch the first collector off
+  before(async () => {
+    const pw = await hashPassword('kinds-test-pw-1')
+    await db.query(`insert into admins (username, name, password_hash) values ('kinds-super', 'Kinds Super', $1)`, [pw])
+    const r = await call('/api/auth/login', { body: { username: 'kinds-super', password: 'kinds-test-pw-1' } })
+    cookie = (r.res.headers.get('set-cookie') ?? '').split(';')[0]
+    await db.query(`insert into collectors (name, phone, email, password_hash, status) values ('Kinds Collector', '08000000102', 'kinds.collector@test.example', $1, 'approved')`, [pw])
+    await call('/app/auth/request-code', { body: { email: 'kinds.collector@test.example' } })
+    collectorToken = (await call('/app/auth/verify', { body: { email: 'kinds.collector@test.example', code: lastCode() } })).data.token
+  })
+  test('existing and old-client places are households', async () => {
+    const r = await db.one<any>(`select kind, unit from properties where id = $1`, [H1])
+    assert.deepEqual([r.kind, r.unit], ['household', null])
+  })
+  test('the office adds a resident with a house or flat, never flagged as a duplicate', async () => {
+    const body = { kind: 'resident', unit: 'Block C, Flat 4', address: '1 Sample Estate, Lokogoma', lat: G[0], lng: G[1], days: [2], bins: [{ wasteType: 'General', size: '120 L', qrCode: 'new' }], resident: { fullName: 'Test Resident One', phone: '08000000101', consent: true } }
+    const a = await call('/api/households', { cookie, body })
+    assert.equal(a.status, 201)
+    estateResident = a.data.household.id
+    const p = await db.one<any>(`select kind, unit, possible_duplicate_of from properties where id = $1`, [estateResident])
+    assert.deepEqual([p.kind, p.unit, p.possible_duplicate_of], ['resident', 'Block C, Flat 4', null])
+    const d = await call(`/api/households/${estateResident}`, { cookie })
+    assert.equal(d.data.household.kind, 'resident')
+    assert.ok(d.data.same_address.some((x: any) => x.id === H1))
+    const row = (await call('/api/households', { cookie })).data.households.find((h: any) => h.id === estateResident)
+    assert.deepEqual([row.kind, row.unit], ['resident', 'Block C, Flat 4'])
+  })
+  test('a resident needs a house or flat; a household drops one', async () => {
+    const base = { address: '2 Sample Estate', lat: 9.1, lng: 7.5, days: [], bins: [] }
+    const bad = await call('/api/households', { cookie, body: { ...base, kind: 'resident' } })
+    assert.equal(bad.status, 400)
+    assert.match(JSON.stringify(bad.data), /house or flat/)
+    const h = await call('/api/households', { cookie, body: { ...base, unit: 'Flat 9' } })
+    assert.equal(h.status, 201)
+    const p = await db.one<any>(`select kind, unit from properties where id = $1`, [h.data.household.id])
+    assert.deepEqual([p.kind, p.unit], ['household', null])
+  })
+  test('a household next to a resident is flagged against a household, never the resident', async () => {
+    const h = await call('/api/households', { cookie, body: { address: '3 Sample Estate', lat: G[0] + 0.00001, lng: G[1], days: [], bins: [] } })
+    const p = await db.one<any>(`select possible_duplicate_of from properties where id = $1`, [h.data.household.id])
+    assert.ok(p.possible_duplicate_of)
+    assert.notEqual(p.possible_duplicate_of, estateResident)
+  })
+  test('an old collector sync without kind still registers a household', async () => {
+    const id = randomUUID()
+    const s = await call('/app/sync', { token: collectorToken, body: { properties: [{ id, address: '4 Sample Road', lat: 9.2, lng: 7.6, days: [1], registeredAt: new Date().toISOString() }] } })
+    assert.equal(s.status, 200)
+    assert.equal((await db.one<any>(`select kind from properties where id = $1`, [id])).kind, 'household')
+  })
+})
+
+describe('households and residents: self sign-up', () => {
+  const form = { name: 'Estate Test', email: 'estate.test@example.com', phone: '08000000103', address: '1 Sample Estate, Lokogoma', lat: 9.0, lng: 7.3, bins: [{ wasteType: 'General', size: '120 L' }], consent: true }
+  test('a resident sign-up needs a house or flat, and is approved as a resident', async () => {
+    const r = { ...form, kind: 'resident' }
+    const bad = await call('/res/auth/sign-up', { body: r })
+    assert.equal(bad.status, 400)
+    assert.match(JSON.stringify(bad.data), /house or flat/)
+    assert.equal((await call('/res/auth/sign-up', { body: { ...r, unit: 'Flat 2' } })).status, 200)
+    await call('/res/auth/verify', { body: { email: r.email, code: lastCode() } })
+    const s = (await call('/api/review', { cookie })).data.signups.find((x: any) => x.email === r.email)
+    assert.deepEqual([s.kind, s.unit, s.same_address], ['resident', 'Flat 2', 0])
+    const link = await call(`/api/review/signups/${s.id}/link`, { cookie, body: { propertyId: H2 } })
+    assert.equal(link.status, 400)
+    assert.equal(link.data.message, 'A resident always gets their own bin, so approve them as new.')
+    const a = await call(`/api/review/signups/${s.id}/approve`, { cookie, body: { ...form, days: [3], collectorId: null } })
+    assert.equal(a.status, 200)
+    const p = await db.one<any>(`select kind, unit, possible_duplicate_of from properties where id = $1`, [a.data.household.id])
+    assert.deepEqual([p.kind, p.unit, p.possible_duplicate_of], ['resident', 'Flat 2', null])
+  })
+  test('a household sign-up keeps no unit', async () => {
+    const h = { ...form, email: 'estate.house@example.com', kind: 'household', unit: 'Flat 7', lat: 9.01 }
+    assert.equal((await call('/res/auth/sign-up', { body: h })).status, 200)
+    await call('/res/auth/verify', { body: { email: h.email, code: lastCode() } })
+    const s = (await call('/api/review', { cookie })).data.signups.find((x: any) => x.email === h.email)
+    assert.deepEqual([s.kind, s.unit], ['household', null])
+  })
+  test('/res/me says which kind', async () => {
+    const me = await call('/res/me', { token: await residentSignIn2() })
+    assert.deepEqual([me.data.household.kind, me.data.household.unit], ['household', null])
+  })
+})
+
+describe('units', () => {
+  const owner = async () => residentSignIn2()
+  test('the owner adds units; the same label in other capitals is refused', async () => {
+    const t = await owner()
+    const a = await call('/res/units', { token: t, body: { label: 'Flat A', fullName: 'Test Unit One', consent: true } })
+    assert.equal(a.status, 201)
+    const dup = await call('/res/units', { token: t, body: { label: ' flat a ', fullName: 'Test Unit Two', consent: true } })
+    assert.equal(dup.status, 409)
+    assert.equal(dup.data.message, 'This household already has a unit called flat a.')
+    assert.equal((await call('/res/units', { token: t, body: { label: 'Flat B', fullName: 'Test Unit Two' } })).status, 400) // no consent
+    for (const label of ['Flat 10', 'Flat 2']) assert.equal((await call('/res/units', { token: t, body: { label, fullName: 'Test Unit Three', consent: true } })).status, 201)
+    const list = (await call('/res/units', { token: t })).data.units
+    assert.deepEqual(list.map((u: any) => u.label), ['Flat 2', 'Flat 10', 'Flat A'])
+    assert.equal((await db.one<any>(`select action, actor_kind from audit_log order by id desc limit 1`)).action, 'unit.add')
+  })
+  test('the owner renames and removes a unit; another household’s unit is not found', async () => {
+    const t = await owner()
+    const list = (await call('/res/units', { token: t })).data.units
+    const ten = list.find((u: any) => u.label === 'Flat 10')
+    assert.equal((await call(`/res/units/${ten.id}`, { token: t, method: 'PATCH', body: { label: 'Flat 11' } })).status, 200)
+    const two = list.find((u: any) => u.label === 'Flat 2')
+    assert.equal((await call(`/res/units/${two.id}`, { token: t, method: 'DELETE' })).status, 200)
+    assert.deepEqual((await call('/res/units', { token: t })).data.units.map((u: any) => u.label), ['Flat 11', 'Flat A'])
+    assert.equal((await call(`/res/units/${randomUUID()}`, { token: t, method: 'DELETE' })).status, 404)
+  })
+  test('a resident account cannot use units', async () => {
+    await db.query(`update login_codes set created_at = created_at - interval '2 minutes' where resident_id = (select id from resident_accounts where lower(email) = 'estate.test@example.com')`)
+    const v = await residentSignIn('estate.test@example.com')
+    assert.equal(v.status, 200)
+    const r = await call('/res/units', { token: v.data.token })
+    assert.equal(r.status, 403)
+    assert.equal(r.data.message, 'Units are for households.')
+  })
+  test('the office adds a unit and erases a unit name: label stays, name gone, never in the audit log', async () => {
+    assert.equal((await call(`/api/households/${H1}/units`, { cookie, body: { label: 'House C', fullName: 'Test Unit Four', consent: true } })).status, 201)
+    const d = await call(`/api/households/${H1}`, { cookie })
+    const u = d.data.units.find((x: any) => x.label === 'Flat A')
+    assert.equal((await call(`/api/units/${u.id}/erase`, { cookie, body: { reason: 'Asked by the person' } })).status, 200)
+    const after = (await call(`/api/households/${H1}`, { cookie })).data.units.find((x: any) => x.id === u.id)
+    assert.deepEqual([after.label, after.full_name, after.erased], ['Flat A', null, true])
+    const ex = await call(`/api/households/${H1}/export`, { cookie })
+    assert.ok(ex.data.units.some((x: any) => x.label === 'House C' && x.full_name === 'Test Unit Four'))
+    const leaks = await db.one<any>(`select count(*)::int as n from audit_log where summary like '%Test Unit%'`)
+    assert.equal(leaks.n, 0)
+    assert.ok((await db.one<any>(`select count(*)::int as n from audit_log where action = 'unit.erase'`)).n >= 1)
+  })
+  test('a household with units cannot become a resident; one without can, with a house or flat', async () => {
+    const r = await call(`/api/households/${H1}/kind`, { cookie, method: 'PUT', body: { kind: 'resident', unit: 'Flat 1' } })
+    assert.equal(r.status, 409)
+    assert.equal(r.data.message, 'Remove this household’s units first.')
+    const h = await call('/api/households', { cookie, body: { address: '5 Sample Estate', lat: 9.3, lng: 7.7, days: [], bins: [] } })
+    const id = h.data.household.id
+    assert.equal((await call(`/api/households/${id}/kind`, { cookie, method: 'PUT', body: { kind: 'resident' } })).status, 400)
+    assert.equal((await call(`/api/households/${id}/kind`, { cookie, method: 'PUT', body: { kind: 'resident', unit: 'Flat 5' } })).status, 200)
+    assert.deepEqual(Object.values(await db.one<any>(`select kind, unit from properties where id = $1`, [id])), ['resident', 'Flat 5'])
+    assert.equal((await call(`/api/households/${id}/units`, { cookie, body: { label: 'Flat A', fullName: 'Test Unit Five', consent: true } })).status, 403)
+  })
+})

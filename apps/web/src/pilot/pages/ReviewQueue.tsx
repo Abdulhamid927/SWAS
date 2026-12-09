@@ -184,7 +184,10 @@ function SignupCard({ s, households, canDecide, onDone }: { s: Signup; household
     const h = households.get(n.id)
     return h ? [{ id: h.id, lat: h.lat, lng: h.lng, color: '#063B19', label: `Registered: ${h.address} (${n.distance_m} m)` }] : []
   })
+  const resident = s.kind === 'resident'
   const rows: [string, string][] = [
+    ['Registering as', resident ? 'A resident on an estate (their own bins)' : 'A household (the owner)'],
+    ...(resident ? [['House or flat', s.unit ?? 'Not given'] as [string, string]] : []),
     ['Address', [f.address, f.district].filter(Boolean).join(', ') || 'Not given'],
     ['Bins', f.bins?.length ? f.bins.map((b) => `${b.size} ${b.wasteType.toLowerCase()}`).join(', ') : 'None given'],
   ]
@@ -196,6 +199,7 @@ function SignupCard({ s, households, canDecide, onDone }: { s: Signup; household
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-[17px] font-semibold">
             <UserPlus className="size-[18px] shrink-0 text-accent" /> <span className="break-words">{s.name}</span>
+            <StatusChip tone={resident ? 'info' : 'idle'}>{resident ? 'Resident' : 'Household'}</StatusChip>
           </h2>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
             <a href={`mailto:${s.email}`} className="inline-flex min-w-0 items-center gap-1.5 break-all hover:text-brand">
@@ -219,7 +223,7 @@ function SignupCard({ s, households, canDecide, onDone }: { s: Signup; household
             ))}
           </dl>
           <div className="mt-4">
-            <p className="text-[12px] font-semibold text-ink-2">Registered households nearby</p>
+            <p className="text-[12px] font-semibold text-ink-2">{resident ? `${s.same_address} other${s.same_address === 1 ? '' : 's'} at this address` : 'Registered households nearby'}</p>
             {s.nearby.length ? (
               <ul className="mt-1.5 flex flex-col gap-1 text-[13px]">
                 {s.nearby.map((n) => (
@@ -264,11 +268,14 @@ function SignupCard({ s, households, canDecide, onDone }: { s: Signup; household
       {canDecide ? (
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setAction('approve')}>
-            <Check className="size-4" /> Approve as a new household
+            <Check className="size-4" /> {resident ? 'Approve as a new resident' : 'Approve as a new household'}
           </Button>
-          <Button variant="ghost" onClick={() => setAction('link')} disabled={!s.nearby.length} title={s.nearby.length ? undefined : 'No registered household within 20 m'}>
-            <Link2 className="size-4" /> Link to an existing household
-          </Button>
+          {/* A resident always gets their own bins, so is never linked to someone else's household */}
+          {!resident && (
+            <Button variant="ghost" onClick={() => setAction('link')} disabled={!s.nearby.length} title={s.nearby.length ? undefined : 'No registered household within 20 m'}>
+              <Link2 className="size-4" /> Link to an existing household
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => setAction('reject')}>
             <X className="size-4" /> Reject
           </Button>

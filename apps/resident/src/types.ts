@@ -21,7 +21,8 @@ export interface HomeBin {
 
 export interface Me {
   resident: { name: string; email: string; firstName: string }
-  household: { address: string; district: string | null; accessNote: string | null }
+  /** kind: a household owner (has Units) or a resident on an estate (has their house or flat in unit) */
+  household: { kind: 'household' | 'resident'; unit: string | null; address: string; district: string | null; accessNote: string | null }
   collector: string
   bins: HomeBin[]
   nextPickup: { date: string; collectedAt: string | null } | null

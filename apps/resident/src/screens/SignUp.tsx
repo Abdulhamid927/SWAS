@@ -1,13 +1,14 @@
-/* Sign up in three short steps (signup.ts): about you, your home on a map, your bins and consent.
+/* Sign up: first the choice (a household or a resident on an estate), then three short steps (signup.ts):
+   about you, your home on a map, your bins and consent.
    Then the code step, then Waiting. One form; the request sent to the server is the same as before. */
 import { useState } from 'react'
-import { ArrowLeft, Home as HomeIcon, Loader2, LocateFixed, MapPin, Plus, QrCode, X } from 'lucide-react'
+import { ArrowLeft, Building2, Home as HomeIcon, Loader2, LocateFixed, MapPin, Plus, QrCode, X } from 'lucide-react'
 import { ApiError, signUp, type SignUpBody } from '../api'
 import { PinMap, type Pin } from '../PinMap'
 import { carry, go } from '../route'
 import { Button, ErrorNote, cx } from '../ui'
 import { AuthFrame, BigTitle, FloatCard, GoButton, HELP, authField, type Photo } from '../AuthFrame'
-import { CONSENT, partReady, type Part } from '../signup'
+import { CONSENT, partReady, type Kind, type Part } from '../signup'
 import { CodeStep } from './Code'
 import { Waiting } from './Waiting'
 
@@ -46,6 +47,19 @@ const CARD: Record<Part, React.ReactNode> = {
   3: <FloatCard icon={<QrCode className="size-5" />} tone="ink" label="Label" when="each bin" title="SW-0412" text="Every bin gets its own code to scan" />,
 }
 
+/** The first screen: who is registering */
+const CHOOSE = { photo: 'estate' as Photo, focus: '50% 50%', title: 'Join SWAS.', sub: 'It’s free.', lead: 'First, tell us who is registering.', caption: 'One address, many homes. Each one counted.' }
+const CHOOSE_CARD = <FloatCard icon={<Building2 className="size-5" />} tone="brand" label="Sign up" when="your choice" title="Household or resident" text="Then 3 short steps" />
+const KINDS: { kind: Kind; icon: typeof HomeIcon; title: string; text: string }[] = [
+  { kind: 'household', icon: HomeIcon, title: 'A household', text: 'You own the home, or run a compound or small estate. Everyone there shares your bins. You can add flats or units later.' },
+  { kind: 'resident', icon: Building2, title: 'A resident on an estate', text: 'You live on an estate that shares one address. You get your own bin.' },
+]
+/** Step 1's words depend on who is registering */
+const PART1: Record<Kind, { title: string; sub: string; lead: string }> = {
+  household: { title: 'The owner’s details.', sub: 'That’s you.', lead: 'Only the owner signs in. We’ll email you a 6-digit code to confirm your email.' },
+  resident: { title: 'About you.', sub: 'Your own sign-in.', lead: 'A little about you. We’ll email you a 6-digit code to confirm your email.' },
+}
+
 const softBtn = 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-surface text-[15px] font-semibold text-ink hover:bg-sunken disabled:opacity-60'
 
 function Form({ onSent }: { onSent: (email: string, resendIn: number) => void }) {
@@ -63,8 +77,12 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<ApiError | null>(null)
   const [part, setPart] = useState<Part>(1)
+  // Household or resident: picked on the first screen (chosen), changeable by going back to it
+  const [kind, setKind] = useState<Kind | null>(null)
+  const [chosen, setChosen] = useState(false)
+  const [unit, setUnit] = useState('')
 
-  const fields = { name, email, phone, address, pin: !!pin, bins: bins.length, consent }
+  const fields = { kind, unit, name, email, phone, address, pin: !!pin, bins: bins.length, consent }
   const ready = partReady(part, fields)
   const valid = partReady(3, fields)
 
@@ -100,7 +118,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
   const back = () => {
     setErr(null)
     if (part > 1) setPart((part - 1) as Part)
-    else toSignIn()
+    else setChosen(false)
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -111,6 +129,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
     setBusy(true)
     setErr(null)
     const body: SignUpBody = {
+      kind: kind ?? 'household',
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
@@ -120,6 +139,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
       bins,
       consent: true,
     }
+    if (kind === 'resident') body.unit = unit.trim()
     if (district.trim()) body.district = district.trim()
     if (note.trim()) body.accessNote = note.trim()
     // Only a pin that came from the phone's own location has an accuracy
@@ -136,7 +156,49 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
     }
   }
 
-  const L = LOOK[part]
+  const signInLink = (
+    <span className="text-[14px] whitespace-nowrap text-ink-2">
+      Already registered?{' '}
+      <button type="button" onClick={toSignIn} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
+        Sign in
+      </button>
+    </span>
+  )
+
+  if (!chosen)
+    return (
+      <AuthFrame photo={CHOOSE.photo} focus={CHOOSE.focus} card={CHOOSE_CARD} caption={CHOOSE.caption} top={signInLink} foot={HELP}>
+        <form onSubmit={(e) => (e.preventDefault(), kind && setChosen(true))} className="swas-screen flex flex-col" noValidate>
+          <BigTitle sub={CHOOSE.sub}>{CHOOSE.title}</BigTitle>
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-2">{CHOOSE.lead}</p>
+          <div role="radiogroup" aria-label="Who is registering" className="mt-8 flex flex-col gap-3">
+            {KINDS.map(({ kind: k, icon: Icon, title, text }) => {
+              const on = kind === k
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setKind(k)} className={cx('flex items-start gap-4 rounded-[20px] border-2 p-[18px] text-left transition-colors', on ? 'border-brand bg-brand-50' : 'border-transparent bg-surface hover:bg-sunken')}>
+                  <span className={cx('grid size-11 shrink-0 place-items-center rounded-[14px]', on ? 'bg-brand text-white' : 'bg-sunken text-brand')}>
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[17px] font-semibold tracking-[-0.01em]">{title}</span>
+                    <span className="mt-1 block text-[14px] leading-relaxed text-ink-2">{text}</span>
+                  </span>
+                  <span aria-hidden className={cx('mt-0.5 size-[22px] shrink-0 rounded-full', on ? 'border-[7px] border-brand' : 'border-2 border-line')} />
+                </button>
+              )
+            })}
+          </div>
+          <div className="mt-8">
+            <GoButton type="submit" disabled={!kind}>
+              Continue
+            </GoButton>
+            <p className="mt-3 text-center text-[13px] text-ink-3">Then 3 short steps</p>
+          </div>
+        </form>
+      </AuthFrame>
+    )
+
+  const L = part === 1 && kind ? { ...LOOK[1], ...PART1[kind] } : part === 2 && kind === 'resident' ? { ...LOOK[2], lead: 'The estate’s address, your house or flat, and a pin on the map at your gate.' } : LOOK[part]
   return (
     <AuthFrame
       photo={L.photo}
@@ -144,14 +206,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
       cardAt={part === 2 ? 'middle-left' : 'top-right'}
       card={CARD[part]}
       caption={L.caption}
-      top={
-        <span className="text-[14px] whitespace-nowrap text-ink-2">
-          Already registered?{' '}
-          <button type="button" onClick={toSignIn} className="h-11 font-semibold text-brand underline-offset-4 hover:underline">
-            Sign in
-          </button>
-        </span>
-      }
+      top={signInLink}
       foot={HELP}
     >
       <form onSubmit={submit} className="flex flex-col" noValidate>
@@ -185,9 +240,14 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
 
           {part === 2 && (
             <div className="mt-8 flex flex-col gap-5">
-              <Field label="Address">
-                <input autoFocus autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House number and street" className={authField()} maxLength={200} />
+              <Field label={kind === 'resident' ? 'The estate’s address' : 'Address'}>
+                <input autoFocus autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === 'resident' ? 'Estate name and street' : 'House number and street'} className={authField()} maxLength={200} />
               </Field>
+              {kind === 'resident' && (
+                <Field label="Your house or flat on the estate" hint="So the collector finds your bin.">
+                  <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. Block C, Flat 4" className={authField()} maxLength={60} />
+                </Field>
+              )}
               <Field label="District or area (optional)">
                 <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Kubwa" className={authField()} maxLength={100} />
               </Field>
@@ -262,7 +322,7 @@ function Form({ onSent }: { onSent: (email: string, resendIn: number) => void })
         )}
 
         <div className="mt-8 flex items-center gap-3">
-          <button type="button" onClick={back} aria-label={part > 1 ? 'Back a step' : 'Back to sign in'} className="grid size-[58px] shrink-0 place-items-center rounded-full bg-surface text-ink hover:bg-sunken">
+          <button type="button" onClick={back} aria-label={part > 1 ? 'Back a step' : 'Back to household or resident'} className="grid size-[58px] shrink-0 place-items-center rounded-full bg-surface text-ink hover:bg-sunken">
             <ArrowLeft className="size-5" />
           </button>
           {part < 3 ? (

@@ -435,4 +435,26 @@ create table push_sent (
   primary key (property_id, date, kind)
 )
 `,
+  /* 16: households and residents. A place is a household (an owner; everyone there shares its bins; it can list units)
+     or a resident (one person on a big estate that shares an address, with their own bins and their house or flat).
+     Units: a household's flats or houses, each a label and a person's name (with consent). No sign-in, no bins. */ `
+alter table properties add column kind text not null default 'household' check (kind in ('household', 'resident'));--;
+alter table properties add column unit text;--;
+create table units (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references properties(id),
+  label text not null,
+  full_name text,
+  consent_at timestamptz not null,
+  added_by_resident uuid references resident_accounts(id),
+  added_by_admin uuid references admins(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  removed_at timestamptz,
+  erased_at timestamptz,
+  erased_by uuid references admins(id)
+);--;
+create unique index units_label on units (property_id, lower(btrim(label))) where removed_at is null;--;
+create index units_property on units (property_id) where removed_at is null
+`,
 ]

@@ -3,7 +3,7 @@
    and the data-protection actions (export, erase on request). */
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck, Mail, Send } from 'lucide-react'
+import { ArrowLeft, Building2, Download, ShieldOff, Copy, MapPin, CircleCheck, ImageOff, GitMerge, Plus, Route, X, Pencil, QrCode, Archive, LocateFixed, PackageCheck, Mail, Send } from 'lucide-react'
 import { useRole } from '../../auth/auth'
 import { AddBinDialog, AddHouseholdDrawer, AssignDialog, DeliverDialog, EMAIL_RE, EditBinDialog, LabelDialog, RetireBinDialog } from './BinTools'
 import { Card, CardHeader, StatusChip, cx } from '../../components/ui'
@@ -13,6 +13,7 @@ import { api, apiUrl, useApi, ApiError, type Area, type Bin, type Collector, typ
 import { PageHeader, PilotGate, Loading, ErrorLine, Empty, Table, RowLink, fmtDate, fmtDateTime, ago, daysLabel, DAY_SHORT, RESULT_LABEL, RESULT_TONE } from '../ui'
 import { PilotMap } from '../PilotMap'
 import { Face, RemovePictureButton } from '../pictures'
+import { KindDialog, SameAddressCard, UnitsCard } from './Units'
 
 export function Households() {
   return (
@@ -56,7 +57,9 @@ function List() {
   const areas = useApi<{ areas: Area[] }>('/areas')
   const quick = (params.get('quick') ?? '') as Quick
   const all = data?.households ?? []
-  const rows = all.filter(QUICK_TEST[quick] ?? (() => true))
+  // Household or resident on an estate (both are listed here)
+  const kind = params.get('kind') ?? ''
+  const rows = all.filter(QUICK_TEST[quick] ?? (() => true)).filter((h) => !kind || h.kind === kind)
   const set = (k: string, v: string) => {
     const p = new URLSearchParams(params)
     if (v) p.set(k, v)
@@ -107,6 +110,11 @@ function List() {
               </option>
             ))}
           </select>
+          <select aria-label="Household or resident" value={kind} onChange={(e) => set('kind', e.target.value)} className={pillSelectCls}>
+            <option value="">Households and residents</option>
+            <option value="household">Households only</option>
+            <option value="resident">Residents on estates only</option>
+          </select>
           <span className="ml-auto text-[13px] text-ink-2">{loading ? 'Loading…' : `${rows.length} household${rows.length === 1 ? '' : 's'}`}</span>
         </form>
         <div className="flex flex-wrap gap-1.5 px-4 pb-4" role="group" aria-label="Quick filters">
@@ -136,7 +144,7 @@ function List() {
             head={[
               ...(canEdit ? [<input key="all" type="checkbox" aria-label="Select all households listed" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(rows.map((h) => h.id)))} className="size-4 accent-[#063B19]" />] : []),
               'Address',
-              'Resident',
+              'Owner or resident',
               'Area',
               'Collection days',
               'Bins',
@@ -154,7 +162,12 @@ function List() {
                     </td>
                   )}
                   <td>
-                    <RowLink to={`/households/${h.id}`}>{h.address}</RowLink>
+                    <RowLink to={`/households/${h.id}`}>{h.kind === 'resident' && h.unit ? `${h.unit} · ${h.address}` : h.address}</RowLink>
+                    {h.kind === 'resident' && (
+                      <span className="ml-2 align-middle">
+                        <StatusChip tone="info">Resident</StatusChip>
+                      </span>
+                    )}
                     {h.possible_duplicate_of && (
                       <span className="ml-2 align-middle">
                         <StatusChip tone="warn">Possible duplicate</StatusChip>
@@ -241,6 +254,7 @@ function Detail() {
   const [toast, setToast] = useState<string | null>(((useLocation().state as { toast?: string } | null) ?? {}).toast ?? null)
   const [erasing, setErasing] = useState<Resident | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
+  const [changingKind, setChangingKind] = useState(false)
   const canEdit = useRole() !== 'viewer'
   const [binAction, setBinAction] = useState<{ kind: 'add' | 'deliver' } | { kind: 'edit' | 'label' | 'retire'; bin: Bin } | null>(null)
   const binDone = (m: string) => {
@@ -251,7 +265,8 @@ function Detail() {
 
   if (loading && !data) return <Loading />
   if (!data) return <ErrorLine error={error ?? new ApiError(404, 'Household not found.')} />
-  const { household: h, residents, bins, photos, scans } = data
+  const { household: h, residents, bins, photos, scans, units, same_address } = data
+  const isResident = h.kind === 'resident'
   // Labels made at registration, printed but not yet handed over or put up
   const undelivered = bins.filter((b) => !b.retired_at && b.qr_code && !b.delivered_at && (b.printed_count ?? 0) > 0)
 
@@ -260,7 +275,12 @@ function Detail() {
       <Link to="/households" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
         <ArrowLeft className="size-4" /> Households
       </Link>
-      <PageHeader title={h.address} subtitle={[h.district, h.area_name ?? 'Not in a pilot area yet'].filter(Boolean).join(' · ')}>
+      <PageHeader title={isResident && h.unit ? `${h.unit} · ${h.address}` : h.address} subtitle={[isResident ? 'Resident on an estate' : 'Household', h.district, h.area_name ?? 'Not in a pilot area yet'].filter(Boolean).join(' · ')}>
+        {canEdit && !h.removed_at && (
+          <Button variant="ghost" onClick={() => setChangingKind(true)}>
+            <Building2 className="size-4" /> {isResident ? 'Change to a household' : 'Change to a resident'}
+          </Button>
+        )}
         {/* Data-protection request: everything held about this household, as a file */}
         <a href={apiUrl(`/households/${h.id}/export`)} download className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-[14px] font-semibold hover:bg-sunken">
           <Download className="size-4" /> Export data
@@ -291,7 +311,7 @@ function Detail() {
         <div className="flex flex-col gap-4">
           {/* Residents and consent */}
           <Card className="p-5">
-            <CardHeader title="Resident and consent" subtitle="Consent is required before the app saves anyone’s details." />
+            <CardHeader title={isResident ? 'Resident and consent' : 'Owner and consent'} subtitle="Consent is required before the app saves anyone’s details." />
             <div className="mt-4 flex flex-col gap-3">
               {residents.map((r) => (
                 <div key={r.id} className="rounded-2xl border border-line p-4">
@@ -325,9 +345,10 @@ function Detail() {
                   )}
                 </div>
               ))}
-              {!residents.length && <p className="text-[13px] text-ink-2">No resident recorded.</p>}
+              {!residents.length && <p className="text-[13px] text-ink-2">{isResident ? 'No resident recorded.' : 'No owner recorded.'}</p>}
             </div>
           </Card>
+          {isResident ? <SameAddressCard others={same_address} /> : <UnitsCard householdId={h.id} units={units} canEdit={canEdit && !h.removed_at} onSaved={(m) => (setToast(m), void reload())} />}
 
           {!h.removed_at && <ResidentAccountCard householdId={h.id} account={data.residentAccount} canEdit={canEdit} onSaved={(m) => (setToast(m), reload())} />}
 
@@ -337,7 +358,7 @@ function Detail() {
           {/* Pickups */}
           <Card className="pb-2">
             <div className="p-5 pb-2">
-              <CardHeader title="Pickups" subtitle="Latest 50 scans of this household’s bins" />
+              <CardHeader title="Pickups" subtitle="Latest 50 scans of the bins here" />
             </div>
             {scans.length ? (
               <Table head={['When', 'Result', 'Distance from bin', 'Bin', 'Collector']}>
@@ -486,6 +507,7 @@ function Detail() {
         </div>
       </div>
 
+      {changingKind && <KindDialog id={h.id} kind={h.kind} hasUnits={units.length > 0} onClose={() => setChangingKind(false)} onDone={(m) => (setChangingKind(false), setToast(m), void reload())} />}
       {erasing && (
         <EraseDialog
           r={erasing}
@@ -616,7 +638,7 @@ function RoundCard({ id, collectorId, accessNote, onSaved }: { id: string; colle
 
   return (
     <Card className="p-5">
-      <CardHeader title="Collector and access" subtitle="The household shows on this collector’s phone on its collection days. Changes reach the phone at its next sync." />
+      <CardHeader title="Collector and access" subtitle="This address shows on the collector’s phone on its collection days. Changes reach the phone at its next sync." />
       <div className="mt-4 flex flex-col gap-4">
         <Field label="Collector" error={!who && 'On nobody’s round, so pickups here aren’t planned or counted as missed.'}>
           <select value={who} onChange={(e) => setWho(e.target.value)} disabled={team.loading && !team.data} className={cx(inputCls, 'cursor-pointer')}>
@@ -687,7 +709,7 @@ function ResidentAccountCard({ householdId, account, canEdit, onSaved }: { house
   const status = !account ? null : account.status === 'pending' ? <StatusChip tone="warn">Waiting for approval</StatusChip> : account.first_signed_in_at ? <StatusChip tone="good">Signed in</StatusChip> : <StatusChip tone="info">Not signed in yet</StatusChip>
   return (
     <Card className="p-5">
-      <CardHeader title="Resident account" subtitle="The household’s sign-in to the residents’ dashboard, where they see their pickups and send reports." />
+      <CardHeader title="Resident account" subtitle="Their sign-in to the residents’ dashboard, where they see their pickups and send reports." />
       <div className="mt-4 flex flex-col gap-3">
         {account ? (
           <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line p-4">

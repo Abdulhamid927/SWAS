@@ -228,9 +228,10 @@ export class AuthService {
    * A resident signs themselves up from anywhere. The account waits for the office after they confirm their email.
    * An email that already has an account (or is waiting) is refused; a rejected or never-confirmed one is replaced by the new details.
    */
-  async residentSignUp(b: { name: string; email: string; phone: string; address: string; district?: string; lat: number; lng: number; accuracy?: number; bins: { wasteType: string; size: string }[]; accessNote?: string }) {
+  async residentSignUp(b: { name: string; email: string; phone: string; address: string; district?: string; lat: number; lng: number; accuracy?: number; bins: { wasteType: string; size: string }[]; accessNote?: string; kind?: 'household' | 'resident'; unit?: string }) {
     const email = b.email.trim().toLowerCase()
-    const signup = { address: b.address, district: b.district ?? null, lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, bins: b.bins, accessNote: b.accessNote ?? null, consentAt: new Date().toISOString() }
+    const kind = b.kind ?? 'household'
+    const signup = { kind, unit: kind === 'resident' ? b.unit! : null, address: b.address, district: b.district ?? null, lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, bins: b.bins, accessNote: b.accessNote ?? null, consentAt: new Date().toISOString() }
     const old = await this.db.one<{ id: string; status: string; email_verified_at: string | null }>('select id, status, email_verified_at from resident_accounts where lower(email) = $1 and closed_at is null', [email])
     if (old?.status === 'approved') throw new ConflictException({ code: 'exists', message: 'This email already has an account. Sign in instead.' })
     if (old?.status === 'pending' && old.email_verified_at) throw new ConflictException({ code: 'waiting', message: 'This email is waiting for approval.' })

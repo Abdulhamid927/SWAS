@@ -6,6 +6,7 @@ export type Route =
   | { page: 'pickups' }
   | { page: 'track' }
   | { page: 'reports' }
+  | { page: 'units' }
   | { page: 'report'; id: string }
   | { page: 'new-report'; kind?: string; scanId?: string; missedDate?: string; binId?: string }
   | { page: 'sign-in' }
@@ -18,6 +19,7 @@ export function parseRoute(pathname: string, search: string): Route {
   if (parts.length === 1 && first === 'pickups') return { page: 'pickups' }
   if (parts.length === 1 && first === 'home') return { page: 'home' }
   if (parts.length === 1 && first === 'track') return { page: 'track' }
+  if (parts.length === 1 && first === 'units') return { page: 'units' }
   // swaswaste.com/login and /register; the old /sign-in and /sign-up still work (bookmarks, in-app history)
   if (parts.length === 1 && (first === 'login' || first === 'sign-in')) return { page: 'sign-in' }
   if (parts.length === 1 && (first === 'register' || first === 'sign-up')) return { page: 'sign-up' }
@@ -54,6 +56,7 @@ export function pathFor(r: Route): string {
       return '/register'
     case 'pickups':
     case 'reports':
+    case 'units':
     case 'track':
       return `/${r.page}`
     case 'report':
@@ -114,9 +117,15 @@ export function afterSignIn(next: string): Route {
 }
 
 /** Which menu item a screen belongs to (the tabs on a phone, the side menu on a computer). A new report has none. */
-export function navFor(r: Route): 'home' | 'pickups' | 'reports' | null {
-  if (r.page === 'home' || r.page === 'pickups' || r.page === 'reports') return r.page
+export type MenuPage = 'home' | 'pickups' | 'reports' | 'units'
+export function navFor(r: Route): MenuPage | null {
+  if (r.page === 'home' || r.page === 'pickups' || r.page === 'reports' || r.page === 'units') return r.page
   if (r.page === 'report') return 'reports'
   if (r.page === 'track') return 'home'
   return null
+}
+
+/** The menu's pages: a household owner also lists their flats or units; a resident on an estate has none */
+export function menuFor(kind: 'household' | 'resident'): MenuPage[] {
+  return kind === 'household' ? ['home', 'pickups', 'reports', 'units'] : ['home', 'pickups', 'reports']
 }

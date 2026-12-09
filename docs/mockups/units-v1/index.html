@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Units and registration type: mockup v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same tokens as apps/resident/src/index.css */
+  :root{
+    --brand:#063b19;--brand-700:#13602f;--brand-100:#dde9e0;--brand-50:#eef4ef;
+    --accent:#d34e15;--accent-50:#fcefe8;
+    --canvas:#f1f3ef;--surface:#fff;--sunken:#f5f6f3;--line:#e7e9e4;
+    --ink:#121714;--ink-2:#545c57;--ink-3:#7c847f;--bad:#b42335;
+    --r:22px;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Urbanist,system-ui,sans-serif;background:#d9ddd6;color:var(--ink);padding:32px 24px 80px;font-feature-settings:"tnum" 1}
+  .sheet{max-width:1560px;margin:0 auto}
+  .sheet>h1{font-size:28px;letter-spacing:-.03em}
+  .sheet>p{color:var(--ink-2);margin-top:6px;font-size:15px;max-width:760px;line-height:1.5}
+  .row{display:flex;gap:28px;align-items:flex-start;margin-top:28px;flex-wrap:wrap}
+  .cap{font-size:14px;font-weight:600;color:var(--ink-2);margin-bottom:10px}
+  section.screen{margin-top:48px}
+  section.screen>h2{font-size:20px;letter-spacing:-.02em}
+  section.screen>p{color:var(--ink-2);font-size:14px;margin-top:4px;max-width:760px;line-height:1.5}
+
+  /* Device frames */
+  .phone{width:390px;height:844px;border-radius:44px;background:var(--canvas);overflow:hidden;box-shadow:0 0 0 10px #121714,0 30px 60px -20px rgb(0 0 0/.45);position:relative}
+  .laptop{width:1100px;height:720px;border-radius:14px;background:var(--canvas);overflow:hidden;box-shadow:0 0 0 1px #b9beb6,0 30px 60px -24px rgb(0 0 0/.35);position:relative}
+  .scroll{height:100%;overflow:auto}
+
+  /* Shared bits */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:999px;border:0;font:inherit;font-size:16px;font-weight:600;cursor:pointer;padding:0 22px}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.ghost{background:transparent;color:var(--ink)}
+  .btn.soft{background:var(--sunken);color:var(--ink)}
+  .btn.small{height:40px;font-size:14px;padding:0 16px}
+  .link{color:var(--brand-700);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- Screen A: how are you registering ---------- */
+  .auth{display:grid;height:100%}
+  .laptop .auth{grid-template-columns:46% 1fr}
+  .auth .photo{position:relative;background:var(--brand) center/cover url(estate-800.jpg)}
+  .laptop .auth .photo{order:2;margin:14px 14px 14px 0;border-radius:26px}
+  .phone .auth{grid-template-rows:230px 1fr}
+  .auth .photo::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgb(4 16 9/.4),rgb(4 16 9/0) 35%,rgb(4 16 9/0) 55%,rgb(4 16 9/.75))}
+  .auth .logo{position:absolute;z-index:1;top:22px;left:22px;display:flex;gap:9px;align-items:center;color:#fff;font-weight:700;font-size:17px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:block}
+  .auth .photo .caption{position:absolute;z-index:1;left:24px;bottom:22px;right:24px;color:#fff;font-weight:600;font-size:18px;letter-spacing:-.01em}
+  .phone .auth .photo .caption{display:none}
+  .auth .form{padding:28px 22px 24px;display:flex;flex-direction:column;overflow:auto}
+  .laptop .auth .form{padding:44px 56px}
+  .auth .top{font-size:14px;color:var(--ink-2);text-align:right}
+  .auth h3{font-size:30px;line-height:1.05;letter-spacing:-.035em;margin-top:18px}
+  .laptop .auth h3{font-size:44px;margin-top:56px}
+  .auth h3 span{display:block;color:var(--ink-3)}
+  .auth .lead{color:var(--ink-2);font-size:15px;line-height:1.5;margin-top:12px;max-width:420px}
+  .choices{display:flex;flex-direction:column;gap:12px;margin-top:22px}
+  .choice{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:20px;background:var(--surface);border:2px solid transparent;cursor:pointer;text-align:left}
+  .choice.on{border-color:var(--brand);background:var(--brand-50)}
+  .choice .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--sunken);color:var(--brand);flex:none}
+  .choice.on .ic{background:var(--brand);color:#fff}
+  .choice b{display:block;font-size:17px;letter-spacing:-.01em}
+  .choice small{display:block;color:var(--ink-2);font-size:14px;line-height:1.45;margin-top:4px}
+  .choice .dot{margin-left:auto;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;margin-top:2px}
+  .choice.on .dot{border:7px solid var(--brand)}
+  .auth .go{margin-top:auto;padding-top:22px}
+  .laptop .auth .go{margin-top:26px}
+  .auth .go .btn{width:100%}
+  .steps{font-size:13px;color:var(--ink-3);text-align:center;margin-top:12px}
+
+  /* ---------- Dashboard frame (Screen B and C) ---------- */
+  .dash{display:flex;height:100%}
+  .side{width:232px;flex:none;background:var(--surface);padding:22px 14px;display:flex;flex-direction:column}
+  .phone .side{display:none}
+  .side .logo{display:flex;gap:9px;align-items:center;font-weight:700;font-size:17px;padding:0 10px}
+  .nav{display:flex;flex-direction:column;gap:4px;margin-top:28px}
+  .nav a{display:flex;align-items:center;gap:12px;height:44px;border-radius:999px;padding:0 12px;font-weight:600;font-size:15px;color:var(--ink-2);text-decoration:none}
+  .nav a.on{background:var(--brand-50);color:var(--brand)}
+  .side .btn{margin-top:22px;height:46px;font-size:15px}
+  .side .me{margin-top:auto;border-top:1px solid var(--line);padding:14px 10px 0;display:flex;gap:10px;align-items:center;font-weight:600}
+  .face{width:40px;height:40px;border-radius:50%;background:var(--brand-100);color:var(--brand);display:grid;place-items:center;font-weight:700}
+  .main{flex:1;overflow:auto;padding:16px 18px 100px}
+  .laptop .main{padding:36px 40px}
+  .tabs{position:absolute;left:0;right:0;bottom:0;height:78px;background:var(--surface);display:flex;padding-bottom:6px}
+  .laptop .tabs{display:none}
+  .tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--ink-2);text-decoration:none}
+  .tabs a.on{color:var(--brand)}
+  .tabs svg.i{width:24px;height:24px}
+  .head h3{font-size:28px;letter-spacing:-.03em;line-height:1.1}
+  .laptop .head h3{font-size:34px}
+  .head p{color:var(--ink-2);font-size:15px;line-height:1.5;margin-top:8px;max-width:520px}
+  .where{display:inline-flex;gap:6px;align-items:center;margin-top:12px;font-size:14px;font-weight:600;color:var(--ink-2);background:var(--surface);border-radius:999px;padding:7px 12px 7px 10px}
+  .grid{display:grid;gap:16px;margin-top:22px}
+  .laptop .grid{grid-template-columns:1fr 380px;align-items:start}
+  .card{background:var(--surface);border-radius:var(--r);padding:8px}
+  .card h4{font-size:15px;padding:12px 12px 6px;display:flex;justify-content:space-between;align-items:center}
+  .card h4 span{color:var(--ink-3);font-weight:600;font-size:14px}
+  .unit{display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px}
+  .unit+.unit{border-top:1px solid var(--line);border-radius:0}
+  .tag{min-width:64px;height:40px;padding:0 10px;border-radius:12px;background:var(--brand-50);color:var(--brand);display:grid;place-items:center;font-weight:700;font-size:14px;white-space:nowrap}
+  .unit .who{flex:1;min-width:0}
+  .unit .who b{display:block;font-size:16px}
+  .unit .who small{color:var(--ink-2);font-size:13px}
+  .unit .acts{display:flex;gap:4px}
+  .icon-btn{width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+  .icon-btn:hover{background:var(--sunken)}
+  .form-card{background:var(--surface);border-radius:var(--r);padding:20px}
+  .form-card h4{font-size:18px;letter-spacing:-.01em}
+  .form-card p.sub{color:var(--ink-2);font-size:14px;margin-top:4px;line-height:1.45}
+  .field{display:flex;flex-direction:column;gap:7px;margin-top:16px}
+  .field span{font-size:14px;font-weight:600}
+  .field input{height:50px;border-radius:14px;border:0;background:var(--sunken);padding:0 14px;font:inherit;font-size:16px;color:var(--ink)}
+  .field em{font-style:normal;font-size:13px;color:var(--ink-2)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips b{font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--sunken);color:var(--ink-2)}
+  .tick{display:flex;gap:12px;align-items:flex-start;margin-top:18px;font-size:14px;line-height:1.45}
+  .tick i{width:22px;height:22px;border-radius:7px;background:var(--brand);flex:none;display:grid;place-items:center;color:#fff;margin-top:1px}
+  .form-card .btns{display:flex;gap:8px;margin-top:20px}
+  .form-card .btns .primary{flex:1}
+  .add-row{display:flex;align-items:center;gap:10px;width:100%;padding:14px 12px;border:0;background:transparent;font:inherit;font-weight:600;font-size:15px;color:var(--brand-700);cursor:pointer;border-top:1px solid var(--line)}
+  .empty{background:var(--surface);border-radius:var(--r);padding:36px 24px;text-align:center;display:flex;flex-direction:column;align-items:center}
+  .empty .ic{width:64px;height:64px;border-radius:20px;background:var(--brand-50);color:var(--brand);display:grid;place-items:center}
+  .empty .ic svg.i{width:30px;height:30px}
+  .empty b{font-size:19px;margin-top:16px;letter-spacing:-.01em}
+  .empty p{color:var(--ink-2);font-size:15px;line-height:1.5;margin-top:6px;max-width:340px}
+  .empty .btn{margin-top:20px}
+  .note{background:var(--surface);border-radius:var(--r);padding:16px 18px;font-size:14px;color:var(--ink-2);line-height:1.5}
+  .note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="house" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+  <symbol id="building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01"/><path d="M10 21v-3h4v3"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="m3 7 2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+  <symbol id="msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/></symbol>
+  <symbol id="units" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="bin" viewBox="0 0 24 24"><path d="M4 7h16M6 7l1.2 13h9.6L18 7M9 4h6"/></symbol>
+</svg>
+
+<div class="sheet">
+  <h1>Households, residents and units: mockup v1</h1>
+  <p>Sample data only. Three screens, each at phone and laptop width: the new first step of sign-up, the Units page a household owner sees, and the same page before any units are added. Residents on an estate never see Units.</p>
+
+  <!-- ================= A ================= -->
+  <section class="screen">
+    <h2>A. Sign-up, new first step: how are you registering?</h2>
+    <p>Comes before today's three steps. "A household" is picked here. Picking "A resident on an estate" adds one field on the address step: your house or flat on the estate.</p>
+    <div class="row">
+      <div><div class="cap">Phone</div>
+        <div class="phone"><div class="auth">
+          <div class="photo"><div class="logo"><i></i>SWAS</div></div>
+          <div class="form">
+            <div class="top">Already registered? <a class="link" href="#">Sign in</a></div>
+            <h3>Join SWAS.<span>It's free.</span></h3>
+            <p class="lead">First, tell us who is registering.</p>
+            <div class="choices">
+              <div class="choice on"><div class="ic"><svg class="i"><use href="#house"/></svg></div><div><b>A household</b><small>You own the home, or run a compound or small estate. Everyone there shares your bins. You can add flats or units later.</small></div><div class="dot"></div></div>
+              <div class="choice"><div class="ic"><svg class="i"><use href="#building"/></svg></div><div><b>A resident on an estate</b><small>You live on an estate that shares one address. You get your own bin.</small></div><div class="dot"></div></div>
+            </div>
+            <div class="go"><button class="btn primary">Continue</button><div class="steps">Then 3 short steps</div></div>
+          </div>
+        </div></div>
+      </div>
+      <div><div class="cap">Laptop</div>
+        <div class="laptop"><div class="auth">
+          <div class="photo"><div class="logo"><i></i>SWAS</div><div class="caption">One address, many homes. Each one counted.</div></div>
+          <div class="form">
+            <div class="top">Already registered? <a class="link" href="#">Sign in</a></div>
+            <h3>Join SWAS.<span>It's free.</span></h3>
+            <p class="lead">First, tell us who is registering.</p>
+            <div class="choices">
+              <div class="choice"><div class="ic"><svg class="i"><use href="#house"/></svg></div><div><b>A household</b><small>You own the home, or run a compound or small estate. Everyone there shares your bins. You can add flats or units later.</small></div><div class="dot"></div></div>
+              <div class="choice on"><div class="ic"><svg class="i"><use href="#building"/></svg></div><div><b>A resident on an estate</b><small>You live on an estate that shares one address. You get your own bin.</small></div><div class="dot"></div></div>
+            </div>
+            <div class="go"><button class="btn primary">Continue</button><div class="steps">Then 3 short steps</div></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="screen">
+    <h2>B. Units page (household owners only), with "Add a unit" open</h2>
+    <p>A fourth item in the menu, after Reports. The list is in natural order (Flat 2 before Flat 10). The pencil edits a unit in the same form; the bin removes it after a "Remove Flat B?" check.</p>
+    <div class="row">
+      <div><div class="cap">Phone</div>
+        <div class="phone">
+          <div class="dash"><div class="main">
+            <div class="head"><h3>Units</h3><p>The flats or houses on your property. Everyone in them shares your bins.</p>
+              <div class="where"><svg class="i" style="width:16px;height:16px"><use href="#pin"/></svg>14 Sample Close, Wuse 2</div></div>
+            <div class="grid">
+              <div class="form-card">
+                <h4>Add a unit</h4>
+                <p class="sub">Only the label and the person's name. They don't get their own sign-in.</p>
+                <label class="field"><span>Flat, unit or house</span><input value="Flat D"></label>
+                <label class="field"><span>Name of the person living there</span><input value="Ngozi Okafor"></label>
+                <div class="tick"><i><svg class="i" style="width:15px;height:15px;stroke-width:2.6"><use href="#check"/></svg></i><span>This person agreed to be listed on SWAS.</span></div>
+                <div class="btns"><button class="btn soft">Cancel</button><button class="btn primary">Add unit</button></div>
+              </div>
+              <div class="card">
+                <h4>Your units <span>3</span></h4>
+                <div class="unit"><div class="tag">Flat A</div><div class="who"><b>Amaka Obi</b><small>Added 2 Dec</small></div><div class="acts"><button class="icon-btn" aria-label="Edit"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn" aria-label="Remove"><svg class="i"><use href="#trash"/></svg></button></div></div>
+                <div class="unit"><div class="tag">Flat B</div><div class="who"><b>Tunde Bello</b><small>Added 2 Dec</small></div><div class="acts"><button class="icon-btn"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn"><svg class="i"><use href="#trash"/></svg></button></div></div>
+                <div class="unit"><div class="tag">Flat C</div><div class="who"><b>Halima Yusuf</b><small>Added 5 Dec</small></div><div class="acts"><button class="icon-btn"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn"><svg class="i"><use href="#trash"/></svg></button></div></div>
+              </div>
+            </div>
+          </div></div>
+          <nav class="tabs"><a href="#"><svg class="i"><use href="#home"/></svg>Home</a><a href="#"><svg class="i"><use href="#list"/></svg>Pickups</a><a href="#"><svg class="i"><use href="#msg"/></svg>Reports</a><a class="on" href="#"><svg class="i" style="stroke-width:2.4"><use href="#units"/></svg>Units</a></nav>
+        </div>
+      </div>
+      <div><div class="cap">Laptop</div>
+        <div class="laptop"><div class="dash">
+          <aside class="side">
+            <div class="logo"><i style="width:30px;height:30px;border-radius:9px;background:var(--accent);display:block"></i>SWAS</div>
+            <nav class="nav"><a href="#"><svg class="i"><use href="#home"/></svg>Home</a><a href="#"><svg class="i"><use href="#list"/></svg>Pickups</a><a href="#"><svg class="i"><use href="#msg"/></svg>Reports</a><a class="on" href="#"><svg class="i" style="stroke-width:2.4"><use href="#units"/></svg>Units</a></nav>
+            <button class="btn primary"><svg class="i"><use href="#plus"/></svg>Report a problem</button>
+            <div class="me"><div class="face">CO</div>Chinedu</div>
+          </aside>
+          <div class="main">
+            <div class="head"><h3>Units</h3><p>The flats or houses on your property. Everyone in them shares your bins.</p>
+              <div class="where"><svg class="i" style="width:16px;height:16px"><use href="#pin"/></svg>14 Sample Close, Wuse 2</div></div>
+            <div class="grid">
+              <div class="card">
+                <h4>Your units <span>3</span></h4>
+                <div class="unit"><div class="tag">Flat A</div><div class="who"><b>Amaka Obi</b><small>Added 2 Dec</small></div><div class="acts"><button class="icon-btn"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn"><svg class="i"><use href="#trash"/></svg></button></div></div>
+                <div class="unit"><div class="tag">Flat B</div><div class="who"><b>Tunde Bello</b><small>Added 2 Dec</small></div><div class="acts"><button class="icon-btn"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn"><svg class="i"><use href="#trash"/></svg></button></div></div>
+                <div class="unit"><div class="tag">Flat C</div><div class="who"><b>Halima Yusuf</b><small>Added 5 Dec</small></div><div class="acts"><button class="icon-btn"><svg class="i"><use href="#pen"/></svg></button><button class="icon-btn"><svg class="i"><use href="#trash"/></svg></button></div></div>
+              </div>
+              <div class="form-card">
+                <h4>Add a unit</h4>
+                <p class="sub">Only the label and the person's name. They don't get their own sign-in.</p>
+                <label class="field"><span>Flat, unit or house</span><input value="Flat D"></label>
+                <label class="field"><span>Name of the person living there</span><input value="Ngozi Okafor"></label>
+                <div class="tick"><i><svg class="i" style="width:15px;height:15px;stroke-width:2.6"><use href="#check"/></svg></i><span>This person agreed to be listed on SWAS.</span></div>
+                <div class="btns"><button class="btn soft">Cancel</button><button class="btn primary">Add unit</button></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="screen">
+    <h2>C. Units page before any are added</h2>
+    <p>The add form opens when the button is pressed.</p>
+    <div class="row">
+      <div><div class="cap">Phone</div>
+        <div class="phone">
+          <div class="dash"><div class="main">
+            <div class="head"><h3>Units</h3><p>The flats or houses on your property. Everyone in them shares your bins.</p></div>
+            <div class="grid"><div class="empty"><div class="ic"><svg class="i"><use href="#units"/></svg></div><b>No units yet</b><p>Add each flat or house on your property, so the office knows who shares your bins.</p><button class="btn primary"><svg class="i"><use href="#plus"/></svg>Add a unit</button></div></div>
+          </div></div>
+          <nav class="tabs"><a href="#"><svg class="i"><use href="#home"/></svg>Home</a><a href="#"><svg class="i"><use href="#list"/></svg>Pickups</a><a href="#"><svg class="i"><use href="#msg"/></svg>Reports</a><a class="on" href="#"><svg class="i" style="stroke-width:2.4"><use href="#units"/></svg>Units</a></nav>
+        </div>
+      </div>
+      <div><div class="cap">Laptop</div>
+        <div class="laptop"><div class="dash">
+          <aside class="side">
+            <div class="logo"><i style="width:30px;height:30px;border-radius:9px;background:var(--accent);display:block"></i>SWAS</div>
+            <nav class="nav"><a href="#"><svg class="i"><use href="#home"/></svg>Home</a><a href="#"><svg class="i"><use href="#list"/></svg>Pickups</a><a href="#"><svg class="i"><use href="#msg"/></svg>Reports</a><a class="on" href="#"><svg class="i" style="stroke-width:2.4"><use href="#units"/></svg>Units</a></nav>
+            <button class="btn primary"><svg class="i"><use href="#plus"/></svg>Report a problem</button>
+            <div class="me"><div class="face">CO</div>Chinedu</div>
+          </aside>
+          <div class="main">
+            <div class="head"><h3>Units</h3><p>The flats or houses on your property. Everyone in them shares your bins.</p></div>
+            <div class="grid" style="grid-template-columns:1fr"><div class="empty" style="padding:64px 24px"><div class="ic"><svg class="i"><use href="#units"/></svg></div><b>No units yet</b><p>Add each flat or house on your property, so the office knows who shares your bins.</p><button class="btn primary"><svg class="i"><use href="#plus"/></svg>Add a unit</button></div></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

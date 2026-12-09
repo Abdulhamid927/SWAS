@@ -113,7 +113,7 @@ export async function runSync(db: Db, cfg: Config, me: CollectorUser, b: SyncBat
 
   await each('properties', b.properties, async (q, p) => {
     if (await exists(q, 'select 1 from properties where id = $1', [p.id])) return // already have it
-    const near = (await q.query<{ id: string; lat: number; lng: number }>('select id, lat, lng from properties where removed_at is null and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001', [p.lat, p.lng])).rows.find(
+    const near = (await q.query<{ id: string; lat: number; lng: number }>(`select id, lat, lng from properties where removed_at is null and kind = 'household' and abs(lat - $1) < 0.001 and abs(lng - $2) < 0.001`, [p.lat, p.lng])).rows.find(
       (o) => distanceM([o.lat, o.lng], [p.lat, p.lng]) <= cfg.duplicateRadiusM,
     )
     const area = areas.find((a) => inPolygon([p.lat, p.lng], a.polygon))

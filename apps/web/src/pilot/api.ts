@@ -175,8 +175,14 @@ export interface LivePosition {
   trail: [number, number][]
 }
 
+/** A household (an owner; everyone there shares its bins, and it can list units) or a resident on a big estate (their own bins) */
+export type PlaceKind = 'household' | 'resident'
+
 export interface HouseholdRow {
   id: string
+  kind: PlaceKind
+  /** A resident's house or flat on the estate (null for a household) */
+  unit: string | null
   address: string
   district: string | null
   lat: number
@@ -245,6 +251,19 @@ export interface HouseholdDetail {
   scans: { id: string; scanned_at: string; result: ScanResult; distance_m: number | null; reason: string | null; bin_code: string; collector_name: string }[]
   /** The household's sign-in to the residents' dashboard (null: none yet) */
   residentAccount: ResidentAccount | null
+  /** Every other live place at the same map pin (a big estate) */
+  same_address: { id: string; kind: PlaceKind; unit: string | null; address: string }[]
+  /** The household's flats or units (empty for a resident) */
+  units: Unit[]
+}
+
+/** A flat or house under a household: a label and the person living there (added with their agreement) */
+export interface Unit {
+  id: string
+  label: string
+  full_name: string | null
+  erased: boolean
+  created_at: string
 }
 
 export interface ResidentAccount {
@@ -346,6 +365,10 @@ export interface Signup {
   email: string
   phone: string
   created_at: string
+  kind: PlaceKind
+  unit: string | null
+  /** How many places are already registered at this pin */
+  same_address: number
   signup: { address?: string; district?: string | null; lat?: number; lng?: number; accuracy?: number | null; bins?: { wasteType: string; size: string }[]; accessNote?: string | null; consentAt?: string } | null
   /** Registered households within the duplicate distance of the pin, nearest first */
   nearby: { id: string; address: string; distance_m: number; has_account: boolean }[]
