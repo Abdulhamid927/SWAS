@@ -230,7 +230,7 @@ const toPrint = (rows: QrRow[]): PrintLabel[] =>
     .map((q) => ({ code: q.code, address: q.state === 'linked' ? q.address : null, district: q.district, wasteType: q.waste_type, size: q.size, bin: q.bin_code ?? '' }))
     .sort((a, b) => (a.address ?? '￿').localeCompare(b.address ?? '￿') || a.bin.localeCompare(b.bin) || a.code.localeCompare(b.code))
 
-/* Print sheet for pilot labels: 63 × 68 mm, 12 to an A4 sheet (laminate the whole sheet, then cut) */
+/* Print sheet for pilot labels: one label per A5 page, the QR as big as the page allows (laminate each page) */
 export function PrintLabels({ labels, onDone }: { labels: PrintLabel[] | null; onDone: (codes: string[]) => void }) {
   useEffect(() => {
     if (!labels?.length) return
@@ -242,7 +242,7 @@ export function PrintLabels({ labels, onDone }: { labels: PrintLabel[] | null; o
   }, [labels]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!labels?.length) return null
   return createPortal(
-    <div className="swas-print" aria-hidden>
+    <div className="swas-print a5-sheet" aria-hidden>
       {labels.map((l) => (
         <PrintedLabel key={l.code} l={l} />
       ))}
@@ -255,7 +255,7 @@ export function PrintLabels({ labels, onDone }: { labels: PrintLabel[] | null; o
 export function PrintedLabel({ l }: { l: PrintLabel }) {
   const own = !!l.address
   return (
-    <div className="swas-label">
+    <div className="swas-label a5">
       <div className="swas-label-head">
         <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden>
           <rect width="32" height="32" rx="10" fill="#063B19" />
@@ -266,7 +266,7 @@ export function PrintedLabel({ l }: { l: PrintLabel }) {
       </div>
       {own && <div className="swas-label-addr">{l.address}</div>}
       {own && l.district && <div className="swas-label-meta">{l.district}</div>}
-      <QrSvg code={l.code} size={own ? '31mm' : '40mm'} />
+      <QrSvg code={l.code} size={own ? '118mm' : '128mm'} className="swas-label-qr" />
       {own && (l.wasteType || l.size) && <div className="swas-label-bin">{[l.wasteType, l.size].filter(Boolean).join(' ')}</div>}
       <div className="swas-label-code">{l.code}</div>
       {!own && <div className="swas-label-meta">Urbanice waste collection pilot</div>}
