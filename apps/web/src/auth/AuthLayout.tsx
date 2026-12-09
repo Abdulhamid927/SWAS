@@ -56,7 +56,7 @@ export function AuthLayout({
   focus?: string
   card: ReactNode
   caption?: string
-  /** A small link at the top right of the form side ("Back to home page" is always at the top left) */
+  /** A small link at the top right of the form side (e.g. "Back to sign in"). The logo on the photo leads to the website. */
   top?: ReactNode
   foot?: ReactNode
   children: ReactNode
@@ -88,10 +88,7 @@ export function AuthLayout({
 
       {/* The form */}
       <section className="relative z-10 -mt-7 flex min-h-[calc(100svh-34svh+28px)] flex-col rounded-t-[28px] bg-[#07120c] px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-[clamp(28px,5vw,72px)] lg:pt-9 lg:pb-8">
-        <div className="mx-auto flex w-full max-w-[480px] items-center justify-between gap-4 lg:mx-0 lg:max-w-none">
-          <TopLink href={HOME_URL}>Back to home page</TopLink>
-          {top}
-        </div>
+        {top && <div className="mx-auto flex w-full max-w-[480px] items-center justify-end gap-4 lg:mx-0 lg:max-w-none">{top}</div>}
         <div className="swas-auth-body mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-8 lg:mx-0 lg:max-w-[430px] lg:py-12">{children}</div>
         {foot && <p className="mx-auto w-full max-w-[480px] text-[13px] leading-relaxed text-white/45 lg:mx-0 lg:max-w-none">{foot}</p>}
       </section>
