@@ -167,5 +167,7 @@ export type SignUpBody = {
 export const signUp = (b: SignUpBody) => res<CodeSent>('/auth/sign-up', { body: b })
 
 /** Signed in, or (for a new sign-up) email confirmed and waiting for the office */
-export type Verified = { token: string; resident: Resident & { status: string }; pending?: undefined } | { pending: true; name: string; message: string }
+export type Verified = { token: string; resident: Resident & { status: string }; pending?: undefined } | ({ pending: true; message: string } & Pending)
+/** A sign-up waiting for the office: who they are and how they registered (for the waiting screen) */
+export type Pending = { name: string; kind: 'household' | 'resident'; unit: string | null }
 export const verifyCode = (email: string, code: string) => res<Verified>('/auth/verify', { body: { email, code } })

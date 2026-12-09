@@ -1,19 +1,19 @@
 /* Sign in: type your email, then the 6-digit code sent to it. */
 import { useState } from 'react'
 import { Loader2, Mail } from 'lucide-react'
-import { ApiError, requestCode } from '../api'
+import { ApiError, requestCode, type Pending } from '../api'
 import { carry, go } from '../route'
 import { Button, ErrorNote, cx } from '../ui'
 import { AuthFrame, BigTitle, DrawnTick, FloatCard, GoButton, HELP, authField } from '../AuthFrame'
 import { CodeStep } from './Code'
 import { Waiting } from './Waiting'
 
-type Step = { s: 'email' } | { s: 'code'; email: string; resendIn: number } | { s: 'waiting'; email: string; name: string }
+type Step = { s: 'email' } | { s: 'code'; email: string; resendIn: number } | ({ s: 'waiting'; email: string } & Pending)
 
 export function SignIn() {
   const [step, setStep] = useState<Step>({ s: 'email' })
-  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'email' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
-  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => setStep({ s: 'email' })} />
+  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'email' })} onPending={(p) => setStep({ s: 'waiting', email: step.email, ...p })} />
+  if (step.s === 'waiting') return <Waiting email={step.email} who={step} onSignIn={() => setStep({ s: 'email' })} />
   return <EmailStep onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
 

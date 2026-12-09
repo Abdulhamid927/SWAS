@@ -2,12 +2,12 @@
    One real input (so phones can paste or auto-fill the code), drawn as 6 boxes. */
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Mail } from 'lucide-react'
-import { ApiError, requestCode, session, verifyCode } from '../api'
+import { ApiError, requestCode, session, verifyCode, type Pending } from '../api'
 import { Button, ErrorNote, cx, maskEmail } from '../ui'
 import { AuthFrame, BigTitle, FloatCard, GoButton, HELP } from '../AuthFrame'
 import { codeFrom } from '../words'
 
-export function CodeStep({ email, resendIn, onChangeEmail, onPending }: { email: string; resendIn: number; onChangeEmail: () => void; onPending: (name: string) => void }) {
+export function CodeStep({ email, resendIn, onChangeEmail, onPending }: { email: string; resendIn: number; onChangeEmail: () => void; onPending: (p: Pending) => void }) {
   const [code, setCode] = useState('')
   const [resendAt, setResendAt] = useState(Date.now() + resendIn * 1000)
   const [now, setNow] = useState(Date.now())
@@ -29,7 +29,7 @@ export function CodeStep({ email, resendIn, onChangeEmail, onPending }: { email:
     setError('')
     try {
       const r = await verifyCode(email, c)
-      if (r.pending) onPending(r.name)
+      if (r.pending) onPending({ name: r.name, kind: r.kind ?? 'household', unit: r.unit ?? null })
       else session.set({ token: r.token, resident: { id: r.resident.id, name: r.resident.name, email: r.resident.email, propertyId: r.resident.propertyId } })
     } catch (x) {
       setError((x as ApiError).message)

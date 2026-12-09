@@ -213,7 +213,7 @@ export class AuthService {
 
   /** Finds a resident account by email and stops sign-in for unknown or rejected accounts, with a clear reason */
   private async residentByEmail(email: string) {
-    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; propertyId: string | null; email_verified_at: string | null; self_signup: boolean; signup: { address?: string } | null }>(
+    const r = await this.db.one<{ id: string; name: string; email: string; status: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; propertyId: string | null; email_verified_at: string | null; self_signup: boolean; signup: { address?: string; kind?: 'household' | 'resident'; unit?: string | null } | null }>(
       'select id, name, email, status, reject_reason, property_id as "propertyId", email_verified_at, self_signup, signup from resident_accounts where lower(email) = $1 and closed_at is null',
       [email.trim().toLowerCase()],
     )
@@ -281,7 +281,8 @@ export class AuthService {
           console.error('Could not record a resident sign-up', e)
         }
       }
-      return { pending: true as const, name: r.name, message: RES_PENDING }
+      // How they registered, so the waiting screen can speak to them (office-made accounts have no sign-up: a household)
+      return { pending: true as const, name: r.name, message: RES_PENDING, kind: r.signup?.kind ?? 'household', unit: r.signup?.kind === 'resident' ? (r.signup.unit ?? null) : null }
     }
     await this.db.query('update resident_accounts set email_verified_at = coalesce(email_verified_at, now()), first_signed_in_at = coalesce(first_signed_in_at, now()), last_seen_at = now() where id = $1', [r.id])
     const token = await this.createSession('resident', r.id, RESIDENT_SESSION_DAYS)

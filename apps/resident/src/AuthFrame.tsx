@@ -3,7 +3,6 @@
    and one floating white card. Phones and tablets: the photo on top, the form slides up over it.
    Pictures: public/auth/ (copied from the website, see public/auth/CREDITS.md). */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { ArrowLeft } from 'lucide-react'
 import { Logo, cx } from './ui'
 
 export type Photo = 'porch' | 'scan' | 'gate' | 'estate' | 'label' | 'office'
@@ -18,15 +17,6 @@ const ALT: Record<Photo, string> = {
 }
 /** The public website's home page. Always the full address: on resident.swaswaste.com, "/" is the dashboard itself. */
 export const HOME_URL = 'https://swaswaste.com/'
-
-/** "Back to home page", top left of every sign-in screen */
-export function HomeLink() {
-  return (
-    <a href={HOME_URL} className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-ink-2 hover:text-ink">
-      <ArrowLeft className="size-4" /> Back to home page
-    </a>
-  )
-}
 
 const src = (p: Photo, w: 800 | 1600) => `${import.meta.env.BASE_URL}auth/${p}-${w}.jpg`
 
@@ -56,7 +46,7 @@ export function AuthFrame({
   cardAt?: CardAt
   caption?: string
   captionSub?: string
-  /** A small link at the top of the form side (e.g. back, or "Already registered? Sign in") */
+  /** A small link at the top of the form side (e.g. "Already registered? Sign in"), top right */
   top?: ReactNode
   foot?: ReactNode
   children: ReactNode
@@ -97,10 +87,7 @@ export function AuthFrame({
 
       {/* The form: a sheet over the photo on phones, the left-hand side on a computer */}
       <main className="relative z-10 -mt-7 flex min-h-[calc(100svh-38svh+28px)] flex-col rounded-t-[28px] bg-canvas px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-[clamp(28px,5vw,72px)] lg:pt-9 lg:pb-8">
-        <div className="mx-auto flex w-full max-w-[480px] flex-wrap items-center justify-between gap-x-4 lg:mx-0 lg:max-w-none">
-          <HomeLink />
-          {top}
-        </div>
+        {top && <div className="mx-auto flex w-full max-w-[480px] flex-wrap items-center justify-end gap-x-4 lg:mx-0 lg:max-w-none">{top}</div>}
         <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-7 lg:mx-0 lg:max-w-[430px] lg:py-12">{children}</div>
         {foot && <p className="mx-auto w-full max-w-[480px] text-[13px] leading-relaxed text-ink-3 lg:mx-0 lg:max-w-none">{foot}</p>}
       </main>

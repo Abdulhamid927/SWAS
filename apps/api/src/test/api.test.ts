@@ -2332,7 +2332,9 @@ describe('households and residents: self sign-up', () => {
     assert.equal(bad.status, 400)
     assert.match(JSON.stringify(bad.data), /house or flat/)
     assert.equal((await call('/res/auth/sign-up', { body: { ...r, unit: 'Flat 2' } })).status, 200)
-    await call('/res/auth/verify', { body: { email: r.email, code: lastCode() } })
+    const v = await call('/res/auth/verify', { body: { email: r.email, code: lastCode() } })
+    // The waiting screen says how they registered
+    assert.deepEqual([v.data.pending, v.data.kind, v.data.unit], [true, 'resident', 'Flat 2'])
     const s = (await call('/api/review', { cookie })).data.signups.find((x: any) => x.email === r.email)
     assert.deepEqual([s.kind, s.unit, s.same_address], ['resident', 'Flat 2', 0])
     const link = await call(`/api/review/signups/${s.id}/link`, { cookie, body: { propertyId: H2 } })

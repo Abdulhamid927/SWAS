@@ -95,10 +95,6 @@ function SideMenu({ active }: { active: ReturnType<typeof navFor> }) {
         <button type="button" onClick={() => void signOut()} className="-ml-2 mt-1 flex h-10 items-center gap-2 rounded-full px-2 text-[14px] font-semibold text-ink-2 hover:bg-sunken hover:text-ink">
           <LogOut className="size-4" /> Sign out
         </button>
-        {/* Back to the public website (same address, outside this app) */}
-        <a href="/" className="-ml-2 mt-1 flex h-10 items-center gap-2 rounded-full px-2 text-[14px] font-semibold text-ink-2 hover:bg-sunken hover:text-ink">
-          ← swaswaste.com
-        </a>
       </div>
     </aside>
   )

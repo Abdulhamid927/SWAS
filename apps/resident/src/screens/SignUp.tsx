@@ -3,7 +3,7 @@
    Then the code step, then Waiting. One form; the request sent to the server is the same as before. */
 import { useState } from 'react'
 import { ArrowLeft, Building2, Home as HomeIcon, Loader2, LocateFixed, MapPin, Plus, QrCode, X } from 'lucide-react'
-import { ApiError, signUp, type SignUpBody } from '../api'
+import { ApiError, signUp, type Pending, type SignUpBody } from '../api'
 import { PinMap, type Pin } from '../PinMap'
 import { carry, go } from '../route'
 import { Button, ErrorNote, cx } from '../ui'
@@ -16,12 +16,12 @@ const WASTE = ['General', 'Recyclable', 'Organic']
 const SIZES = ['120 L', '240 L', '1,100 L']
 const MAX_BINS = 6
 
-type Step = { s: 'form' } | { s: 'code'; email: string; resendIn: number } | { s: 'waiting'; email: string; name: string }
+type Step = { s: 'form' } | { s: 'code'; email: string; resendIn: number } | ({ s: 'waiting'; email: string } & Pending)
 
 export function SignUp() {
   const [step, setStep] = useState<Step>({ s: 'form' })
-  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'form' })} onPending={(name) => setStep({ s: 'waiting', email: step.email, name })} />
-  if (step.s === 'waiting') return <Waiting email={step.email} name={step.name} onSignIn={() => go({ page: 'sign-in' })} />
+  if (step.s === 'code') return <CodeStep email={step.email} resendIn={step.resendIn} onChangeEmail={() => setStep({ s: 'form' })} onPending={(p) => setStep({ s: 'waiting', email: step.email, ...p })} />
+  if (step.s === 'waiting') return <Waiting email={step.email} who={step} onSignIn={() => go({ page: 'sign-in' })} />
   return <Form onSent={(email, resendIn) => setStep({ s: 'code', email, resendIn })} />
 }
 
